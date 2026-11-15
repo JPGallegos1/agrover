@@ -4,6 +4,8 @@ function statusLabel(status: PowerRegionalContext['status']): string {
   switch (status) {
     case 'ready':
       return 'disponible';
+    case 'absent':
+      return 'sin contexto';
     case 'rate_limited':
       return 'límite de solicitudes (429)';
     case 'unavailable':
@@ -15,9 +17,15 @@ function statusLabel(status: PowerRegionalContext['status']): string {
   }
 }
 
-function readingDisplay(value: number | null, validity: 'valid' | 'missing'): string {
+function readingDisplay(
+  value: number | null,
+  validity: 'valid' | 'missing' | 'invalid',
+): string {
   if (validity === 'missing' || value === null) {
     return 'faltante';
+  }
+  if (validity === 'invalid') {
+    return 'inválido';
   }
   return String(value);
 }

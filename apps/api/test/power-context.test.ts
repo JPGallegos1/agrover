@@ -198,8 +198,11 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
     const emptySeries = (await (
       await getPowerContext(emptySeriesRun.runId)
     ).json()) as GetPowerContextResponse;
-    expect(emptySeries.power.status).toBe('provider_error');
+    expect(emptySeries.power.status).toBe('absent');
     expect(emptySeries.power.error?.code).toBe('power_no_usable_values');
+    expect(emptySeries.power.series.every((day) =>
+      day.readings.every((reading) => reading.validity !== 'valid'),
+    )).toBe(true);
   });
 
   it('rechaza metadata incompatible (time_standard / units) sin relabelarla', async () => {
@@ -350,6 +353,171 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
     const body = (await response.json()) as { code?: string };
     expect(body.code).toBe('run_not_found');
   });
+
+  it('contexto completamente ausente (sin vínculo ni datos) no se acepta como válido', async () => {
+    const created = await createRun();
+    const db = createDb(env.DB);
+    // Tras crear la ejecución, aún no hay contexto POWER asociado.
+    expect(await findPowerContextForRun(db, created.runId)).toBeUndefined();
+
+    // Respuesta sin estructura usable → error/absent, nunca ready.
+    installPowerHttpFetch(createPowerFixtureFetch({ body: {} }));
+    const body = (await (
+      await getPowerContext(created.runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).not.toBe('ready');
+    expect(['absent', 'provider_error']).toContain(body.power.status);
+    expect(body.power.error?.code).toBeTruthy();
+    expect(body.power.series).toEqual([]);
+
+    const contextResponse = await exports.default.fetch(
+      new Request(
+        `https://example.com/runs/${encodeURIComponent(created.runId)}/available-context`,
+        { headers: { Origin: origin } },
+      ),
+    );
+    const context = (await contextResponse.json()) as MissionAvailableContext;
+    expect(context.power).not.toBeNull();
+    expect(context.power?.status).not.toBe('ready');
+  });
+});
+
+describe('Validación endurecida POWER (valores / metadata)', () => {
+  it('marca fill −999 como missing y no como valid', async () => {
+    installPowerHttpFetch(createPowerFixtureFetch({ includeMissingDay: true }));
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('ready');
+    const fillDay = body.power.series.find((day) => day.date === '2025-12-08');
+    expect(fillDay?.readings.every((r) => r.validity === 'missing' && r.value === null)).toBe(
+      true,
+    );
+  });
+
+  it('valores fuera de rango físico → invalid y sin ready si un parámetro queda vacío', async () => {
+    const base = fixturePowerDailyOk();
+    const t2mOutOfRange: Record<string, number> = {};
+    for (const key of Object.keys(base.properties!.parameter!.T2M!)) {
+      t2mOutOfRange[key] = 999;
+    }
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...base,
+          properties: {
+            parameter: {
+              ...base.properties!.parameter,
+              T2M: t2mOutOfRange,
+            },
+          },
+        },
+      }),
+    );
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('absent');
+    expect(body.power.error?.code).toBe('power_missing_parameters');
+    expect(body.power.error?.message).toMatch(/T2M/);
+    const invalids = body.power.series.flatMap((day) =>
+      day.readings.filter((r) => r.key === 'T2M'),
+    );
+    expect(invalids.every((r) => r.validity === 'invalid' && r.value === null)).toBe(true);
+  });
+
+  it('parámetro faltante en el payload → absent (power_missing_parameters)', async () => {
+    const base = fixturePowerDailyOk();
+    const { PRECTOTCORR: _omit, ...rest } = base.properties!.parameter!;
+    void _omit;
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...base,
+          properties: { parameter: rest },
+        },
+      }),
+    );
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('absent');
+    expect(body.power.error?.code).toBe('power_missing_parameters');
+    expect(body.power.error?.message).toMatch(/PRECTOTCORR/);
+    expect(body.power.status).not.toBe('ready');
+  });
+
+  it('header ausente → provider_error (metadata faltante)', async () => {
+    const base = fixturePowerDailyOk();
+    const { header: _h, ...withoutHeader } = base;
+    void _h;
+    installPowerHttpFetch(createPowerFixtureFetch({ body: withoutHeader }));
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('provider_error');
+    expect(body.power.error?.code).toBe('power_malformed_payload');
+  });
+
+  it('metadata temporal inconsistente → provider_error', async () => {
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...fixturePowerDailyOk(),
+          header: {
+            ...fixturePowerDailyOk().header,
+            start: '20240101',
+            end: '20240131',
+          },
+        },
+      }),
+    );
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('provider_error');
+    expect(body.power.error?.code).toBe('power_incompatible_metadata');
+    expect(body.power.error?.message).toMatch(/header\.end|período/i);
+  });
+
+  it('respuesta sin ningún valor usable (todo fill) → absent, nunca ready', async () => {
+    const base = fixturePowerDailyOk();
+    const filled: Record<string, number> = {};
+    for (const key of Object.keys(base.properties!.parameter!.T2M!)) {
+      filled[key] = -999;
+    }
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...base,
+          properties: {
+            parameter: {
+              T2M: { ...filled },
+              RH2M: { ...filled },
+              WS2M: { ...filled },
+              PRECTOTCORR: { ...filled },
+            },
+          },
+        },
+      }),
+    );
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('absent');
+    expect(body.power.error?.code).toBe('power_no_usable_values');
+    expect(body.power.status).not.toBe('ready');
+  });
+
+  it('objeto vacío {} → error explícito, nunca ready', async () => {
+    installPowerHttpFetch(createPowerFixtureFetch({ body: {} }));
+    const body = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('provider_error');
+    expect(body.power.error?.code).toBe('power_malformed_payload');
+    expect(body.power.series).toEqual([]);
+  });
 });
 
 describe('Integración acotada NASA POWER (proveedor real)', () => {
@@ -366,24 +534,33 @@ describe('Integración acotada NASA POWER (proveedor real)', () => {
     expect(body.power.provenance).toBe('external_power');
     expect(body.power.requestUrl).toContain('power.larc.nasa.gov');
 
-    // #3: la comprobación real acredita que la conexión funciona, no la degradación.
+    // Nunca acreditar ready si el contexto está ausente, vacío o degradado.
     if (body.power.status !== 'ready') {
       throw new Error(
         `Integración POWER no disponible (${body.power.status}): ${body.power.error?.message ?? 'sin detalle'}. No se acredita la conexión real.`,
       );
     }
-
+    expect(body.power.status).not.toBe('absent');
     expect(body.power.series.length).toBe(15);
     expect(body.power.parameters.length).toBe(4);
     expect(body.power.apiVersion).toBeTruthy();
     expect(body.power.error).toBeNull();
     expect(['LST', 'UTC']).toContain(body.power.timeStandard);
-    const validReadings = body.power.series.flatMap((day) =>
-      day.readings.filter((reading) => reading.validity === 'valid'),
-    );
-    expect(validReadings.length).toBeGreaterThan(0);
-    expect(validReadings.every((reading) => typeof reading.value === 'number')).toBe(true);
-    // Distinto de la fixture controlada usada en el resto de la suite.
+
+    for (const key of POWER_PARAMETER_KEYS) {
+      const validForParam = body.power.series.flatMap((day) =>
+        day.readings.filter((reading) => reading.key === key && reading.validity === 'valid'),
+      );
+      expect(
+        validForParam.length,
+        `Parámetro ${key} sin lecturas validas en integración real`,
+      ).toBeGreaterThan(0);
+      expect(
+        validForParam.every(
+          (reading) => typeof reading.value === 'number' && Number.isFinite(reading.value),
+        ),
+      ).toBe(true);
+    }
     expect(fixturePowerDailyOk().header?.api?.version).toBeTruthy();
   }, 30_000);
 });
