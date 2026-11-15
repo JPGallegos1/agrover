@@ -9,6 +9,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
  * T3 (#6): findings almacena hallazgos agronómicos y contingencias técnicas (payload JSON).
  * T4 (#7): enlace rover↔plataforma (link_status / last_received_at / source_sequence).
  * T5 (#8): power_contexts reutiliza antecedentes POWER por zona/período; mission_run_power_contexts los asocia a la ejecución.
+ * T6 (#9): conversation_messages conserva consultas/respuestas y estado de generación por conversación.
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -71,12 +72,38 @@ export const findings = sqliteTable('findings', {
   payloadJson: text('payload_json').notNull(),
 });
 
-export const conversations = sqliteTable('conversations', {
+export const conversations = sqliteTable(
+  'conversations',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => missionRuns.id),
+    channel: text('channel').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('conversations_run_channel_uidx').on(table.runId, table.channel)],
+);
+
+/**
+ * Mensajes de una conversación (T6 / #9).
+ * Conservan estado de generación y consumo; no sustituyen registros canónicos de misión.
+ */
+export const conversationMessages = sqliteTable('conversation_messages', {
   id: text('id').primaryKey(),
-  runId: text('run_id')
+  conversationId: text('conversation_id')
     .notNull()
-    .references(() => missionRuns.id),
-  channel: text('channel').notNull(),
+    .references(() => conversations.id),
+  role: text('role').notNull(),
+  content: text('content').notNull().default(''),
+  /** complete | streaming | failed | interrupted */
+  status: text('status').notNull().default('complete'),
+  /** ai_interpretation para asistente; null para user/system. */
+  provenance: text('provenance'),
+  model: text('model'),
+  usageJson: text('usage_json'),
+  errorJson: text('error_json'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });

@@ -1,6 +1,11 @@
 import type { HealthResponse } from '@agrover/contracts';
-import { ROVERTITO_PACKAGE } from '@agrover/rovertito';
+import {
+  DEFAULT_ROVERTITO_MODEL,
+  ROVERTITO_PACKAGE,
+} from '@agrover/rovertito';
 
+import { handleGetConversation, handlePostConversationMessage } from './ai/http';
+import { isOpenAiConfigured } from './ai/service';
 import { corsHeaders, withCors } from './cors';
 import { MissionRunCoordinator } from './durable-objects/mission-run-coordinator';
 import { handleGetEvidence } from './evidence/http';
@@ -19,7 +24,7 @@ import { isAllowedWebSocketOrigin } from './ws-origin';
 export { MissionRunCoordinator };
 
 export default {
-  async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(env, request) });
     }
@@ -35,12 +40,13 @@ export default {
       return withCors(Response.json(body), env, request);
     }
 
-    // Stub: confirma que el paquete de servidor está disponible sin exponer secretos.
+    // Estado de RoVertito sin exponer secretos.
     if (url.pathname === '/ai/status') {
       return withCors(
         Response.json({
           package: ROVERTITO_PACKAGE,
-          openaiConfigured: Boolean(env.OPENAI_API_KEY),
+          openaiConfigured: isOpenAiConfigured(env),
+          model: env.ROVERTITO_MODEL?.trim() || DEFAULT_ROVERTITO_MODEL,
         }),
         env,
         request,
@@ -67,6 +73,20 @@ export default {
     if (runAvailableContextMatch && request.method === 'GET') {
       const runId = decodeURIComponent(runAvailableContextMatch[1] ?? '');
       return handleGetAvailableContext(request, env, runId);
+    }
+
+    const runConversationMessageMatch = url.pathname.match(
+      /^\/runs\/([^/]+)\/conversation\/messages$/,
+    );
+    if (runConversationMessageMatch && request.method === 'POST') {
+      const runId = decodeURIComponent(runConversationMessageMatch[1] ?? '');
+      return handlePostConversationMessage(request, env, runId, ctx);
+    }
+
+    const runConversationMatch = url.pathname.match(/^\/runs\/([^/]+)\/conversation$/);
+    if (runConversationMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runConversationMatch[1] ?? '');
+      return handleGetConversation(request, env, runId);
     }
 
     const runPowerContextMatch = url.pathname.match(/^\/runs\/([^/]+)\/power-context$/);
