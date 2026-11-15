@@ -233,6 +233,28 @@ h2 {
   color: var(--accent-ink);
 }
 
+.badge-connected {
+  border-color: rgba(31, 107, 58, 0.35);
+  color: var(--accent-ink);
+}
+
+.badge-disconnected {
+  border-color: rgba(138, 47, 47, 0.4);
+  color: var(--danger);
+}
+
+.badge-delayed {
+  border-color: rgba(120, 96, 40, 0.4);
+  color: #6a5418;
+}
+
+.link-callout {
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(138, 47, 47, 0.22);
+  background: rgba(138, 47, 47, 0.06);
+}
+
 .badge-recipient-agronomist {
   border-color: rgba(31, 107, 58, 0.4);
   color: var(--accent-ink);

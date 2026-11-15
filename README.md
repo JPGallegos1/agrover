@@ -90,9 +90,9 @@ Los informes de investigación reflejan su fecha y pueden incluir recomendacione
 
 ## Estado del trabajo
 
-El monorepo incluye las entregas T1 ([issue #4](https://github.com/JPGallegos1/agrover/issues/4)) y T2 ([issue #5](https://github.com/JPGallegos1/agrover/issues/5)): crear/recuperar una ejecución y reproducir el recorrido simulado con mediciones persistentes. La [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3) guía el resto de tickets. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
+El monorepo incluye T1–T4 de la [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3): crear/recuperar ejecución, misión viva, hallazgos/contingencias y corte de comunicación con recuperación de pendientes. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
 
-### Probar misión viva (T1 + T2)
+### Probar misión viva (T1–T4)
 
 1. Aplicar migraciones D1 locales:  
    `pnpm --filter @agrover/api db:migrate:local`
@@ -100,4 +100,7 @@ El monorepo incluye las entregas T1 ([issue #4](https://github.com/JPGallegos1/a
 3. En otra: `pnpm --filter @agrover/dashboard dev`.
 4. Abrir `http://127.0.0.1:5173`, pulsar **Crear ejecución de demostración**.
 5. En `/runs/<runId>`, pulsar **Iniciar simulación**: el mapa y las lecturas avanzan con novedades WebSocket tras persistir en D1.
-6. Recargar la página: el progreso confirmado vuelve desde la API. **Reiniciar** crea un `runId` nuevo sin mezclar historiales.
+6. Durante el corte de comunicación del guion (pasos 3–5): el panel **Comunicación con la fuente** muestra desconexión, antigüedad de la última recepción y última ubicación conocida; los avisos/capturas pendientes no aparecen hasta recuperar.
+7. Tras la recuperación: llegan las observaciones y el indicio de daño con captura ≠ recepción (`entrega tardía` en el historial).
+8. Recargar la página: el progreso confirmado vuelve desde la API. **Reiniciar** crea un `runId` nuevo sin mezclar historiales.
+9. Frontera para IA: `GET /runs/<runId>/available-context` lista sólo lo recibido por la plataforma.

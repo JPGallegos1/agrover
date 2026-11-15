@@ -104,12 +104,14 @@ async function drainAlarms(runId: string, max = 40): Promise<number> {
         stepWallMs: number;
         roverCount: number;
         localConfirmedSequence: number;
+        sourceSequence?: number;
         totalSequences: number;
       }>('checkpoint');
       if (!checkpoint) {
         return;
       }
-      const stepsDone = Math.floor(checkpoint.localConfirmedSequence / checkpoint.roverCount);
+      const source = checkpoint.sourceSequence ?? checkpoint.localConfirmedSequence;
+      const stepsDone = Math.floor(source / checkpoint.roverCount);
       checkpoint.startedAtWallMs = Date.now() - stepsDone * checkpoint.stepWallMs;
       await storage.put('checkpoint', checkpoint);
       if ((await storage.getAlarm()) == null) {

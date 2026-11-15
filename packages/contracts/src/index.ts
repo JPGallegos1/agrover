@@ -125,6 +125,65 @@ export interface MissionRunSummary {
   status: MissionRunStatus;
 }
 
+/**
+ * Estado del enlace de la fuente rover con la plataforma.
+ * El corte es del rover, no una caída de toda la plataforma (ADR-0005 / T4).
+ */
+export type RoverLinkStatus = 'connected' | 'disconnected';
+
+/** Última ubicación conocida recibida por la plataforma para un T.A.T.U. */
+export interface LastKnownRoverFix {
+  roverId: string;
+  roverLabel: string;
+  position: GeoPosition;
+  /** Momento de captura en la fuente (ISO). */
+  capturedAt: string;
+  /** Momento de recepción en la plataforma (ISO). */
+  receivedAt: string;
+  sequence: number;
+}
+
+/**
+ * Vista pública del enlace rover↔plataforma.
+ * Durante un corte: desconexión + antigüedad de la última información recibida.
+ * `pendingCaptureCount` cuenta capturas de la fuente aún no recibidas (sin exponer su contenido).
+ */
+export interface MissionLinkState {
+  status: RoverLinkStatus;
+  /** Última recepción confirmada por la plataforma; null si aún no hubo. */
+  lastReceivedAt: string | null;
+  /**
+   * Antigüedad en ms de la última recepción respecto del reloj de pared.
+   * Presente cuando hay `lastReceivedAt` (útil durante el corte).
+   */
+  lastReceivedAgeMs: number | null;
+  /** Última ubicación conocida por rover, sólo con datos ya recibidos. */
+  lastKnownByRover: LastKnownRoverFix[];
+  /** Capturas en la fuente simulada todavía no recibidas por la plataforma. */
+  pendingCaptureCount: number;
+  /** Secuencia capturada en fuente (puede adelantar a confirmedSequence durante un corte). */
+  sourceSequence: number;
+}
+
+/**
+ * Frontera explícita de consulta para consumidores de IA (RoVertito u otros).
+ * Sólo incluye lo ya recibido por la plataforma; nunca capturas pendientes del rover.
+ */
+export interface MissionAvailableContext {
+  runId: RunId;
+  availability: 'platform_received_only';
+  link: MissionLinkState;
+  confirmedSequence: number;
+  totalSequences: number | null;
+  observationIds: string[];
+  noticeIds: string[];
+  /**
+   * Nota contractual: qué puede usarse como contexto y qué queda fuera
+   * mientras el rover no haya entregado capturas pendientes.
+   */
+  note: string;
+}
+
 /** Vista pública de una ejecución: identidad, estado, escenario, rovers y cursor. */
 export interface MissionRunDetail {
   runId: RunId;
@@ -135,6 +194,8 @@ export interface MissionRunDetail {
   confirmedSequence: number;
   /** Total de secuencias planificadas; null mientras la ejecución no arrancó. */
   totalSequences: number | null;
+  /** Enlace rover↔plataforma (corte/recuperación). */
+  link: MissionLinkState;
   createdAt: string;
   updatedAt: string;
 }
@@ -152,6 +213,8 @@ export interface ListObservationsResponse {
   runId: RunId;
   confirmedSequence: number;
   totalSequences: number | null;
+  /** Enlace al momento de la consulta (sólo datos recibidos en `observations`). */
+  link: MissionLinkState;
   observations: MissionObservation[];
 }
 
@@ -243,6 +306,8 @@ export interface MissionNotice {
 
 export interface ListNoticesResponse {
   runId: RunId;
+  /** Enlace al momento de la consulta (avisos = sólo los recibidos). */
+  link: MissionLinkState;
   notices: MissionNotice[];
 }
 
@@ -257,6 +322,7 @@ export type MissionWsServerMessage =
       status: MissionRunStatus;
       confirmedSequence: number;
       totalSequences: number | null;
+      link: MissionLinkState;
       observations: MissionObservation[];
       notices: MissionNotice[];
     }
@@ -269,11 +335,17 @@ export type MissionWsServerMessage =
       notice: MissionNotice;
     }
   | {
+      type: 'link';
+      runId: RunId;
+      link: MissionLinkState;
+    }
+  | {
       type: 'status';
       runId: RunId;
       status: MissionRunStatus;
       confirmedSequence: number;
       totalSequences: number | null;
+      link: MissionLinkState;
     }
   | {
       type: 'error';

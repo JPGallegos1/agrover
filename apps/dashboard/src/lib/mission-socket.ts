@@ -1,4 +1,5 @@
 import type {
+  MissionLinkState,
   MissionNotice,
   MissionObservation,
   MissionRunStatus,
@@ -13,6 +14,7 @@ export interface MissionLiveState {
   totalSequences: number | null;
   observations: MissionObservation[];
   notices: MissionNotice[];
+  link: MissionLinkState | null;
   connected: boolean;
 }
 
@@ -61,6 +63,7 @@ export function connectMissionSocket(
     totalSequences: null,
     observations: [],
     notices: [],
+    link: null,
     connected: false,
   };
 
@@ -69,6 +72,7 @@ export function connectMissionSocket(
       ...state,
       observations: [...state.observations],
       notices: [...state.notices],
+      link: state.link ? { ...state.link, lastKnownByRover: [...state.link.lastKnownByRover] } : null,
     });
 
   const applyMessage = (message: MissionWsServerMessage) => {
@@ -76,8 +80,9 @@ export function connectMissionSocket(
       state.status = message.status;
       state.confirmedSequence = message.confirmedSequence;
       state.totalSequences = message.totalSequences;
-      state.observations = mergeObservations(state.observations, message.observations);
-      state.notices = mergeNotices(state.notices, message.notices ?? []);
+      state.link = message.link;
+      state.observations = mergeObservations([], message.observations);
+      state.notices = mergeNotices([], message.notices ?? []);
       emit();
       return;
     }
@@ -92,10 +97,16 @@ export function connectMissionSocket(
       emit();
       return;
     }
+    if (message.type === 'link') {
+      state.link = message.link;
+      emit();
+      return;
+    }
     if (message.type === 'status') {
       state.status = message.status;
       state.confirmedSequence = message.confirmedSequence;
       state.totalSequences = message.totalSequences;
+      state.link = message.link;
       emit();
     }
   };

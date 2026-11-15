@@ -12,9 +12,13 @@ import type {
 import { visibleDamageEvidenceReference } from '../evidence/catalog';
 import { DEMO_STEP_COUNT, sequenceToStepRover } from './demo-timeline';
 
-/** Paso de misión (0-based) en el que el guion emite el indicio de daño visible. */
+/**
+ * Paso de misión (0-based) en el que el guion emite el indicio de daño visible.
+ * Coincide con el inicio del corte de comunicación (T4): se captura en fuente y
+ * sólo aparece en consultas públicas tras la recuperación.
+ */
 export const DEMO_DAMAGE_STEP_INDEX = 3;
-/** Paso de misión en el que el guion emite la contingencia técnica. */
+/** Paso de misión en el que el guion emite la contingencia técnica (post-recuperación). */
 export const DEMO_CONTINGENCY_STEP_INDEX = 7;
 
 const MEASUREMENTS_ASSOCIATION_NOTE =

@@ -4,6 +4,7 @@ import type {
   CreateMissionRunResponse,
   ListNoticesResponse,
   ListObservationsResponse,
+  MissionAvailableContext,
   MissionNotice,
   MissionRunDetail,
 } from '@agrover/contracts';
@@ -96,6 +97,18 @@ export async function fetchMissionNotice(
     throw await readError(response);
   }
   return (await response.json()) as MissionNotice;
+}
+
+export async function fetchMissionAvailableContext(
+  runId: string,
+): Promise<MissionAvailableContext> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/available-context`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as MissionAvailableContext;
 }
 
 export function evidenceContentUrl(contentPath: string): string {

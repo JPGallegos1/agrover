@@ -40,6 +40,10 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
     expect(detail.status).toBe('pending');
     expect(detail.confirmedSequence).toBe(0);
     expect(detail.totalSequences).toBeNull();
+    expect(detail.link.status).toBe('connected');
+    expect(detail.link.pendingCaptureCount).toBe(0);
+    expect(detail.link.sourceSequence).toBe(0);
+    expect(detail.link.lastReceivedAt).toBeNull();
     expect(detail.scenario.provenance).toBe('synthetic');
     expect(detail.scenario.crop.length).toBeGreaterThan(0);
     expect(detail.scenario.growthStage.length).toBeGreaterThan(0);

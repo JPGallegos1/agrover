@@ -7,6 +7,7 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
  * T1 (#4): mission_runs conserva el snapshot de escenario y de rovers iniciales.
  * T2 (#5): cursor canónico (confirmed_sequence / total_sequences) y observaciones idempotentes.
  * T3 (#6): findings almacena hallazgos agronómicos y contingencias técnicas (payload JSON).
+ * T4 (#7): enlace rover↔plataforma (link_status / last_received_at / source_sequence).
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -22,6 +23,12 @@ export const missionRuns = sqliteTable('mission_runs', {
   confirmedSequence: integer('confirmed_sequence').notNull().default(0),
   /** Total de secuencias planificadas al iniciar; null mientras pending. */
   totalSequences: integer('total_sequences'),
+  /** Enlace de la fuente rover: connected | disconnected. */
+  linkStatus: text('link_status').notNull().default('connected'),
+  /** Momento de la última recepción confirmada por la plataforma. */
+  lastReceivedAt: integer('last_received_at', { mode: 'timestamp_ms' }),
+  /** Última secuencia capturada en la fuente (puede adelantar a confirmed durante un corte). */
+  sourceSequence: integer('source_sequence').notNull().default(0),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
