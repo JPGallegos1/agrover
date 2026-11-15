@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import * as schema from './schema';
 
 export * from './schema';
+export * from './mission-runs';
 
 /** Crea el cliente Drizzle sobre el binding D1 del Worker. */
 export function createDb(d1: D1Database) {

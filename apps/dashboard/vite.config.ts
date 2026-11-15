@@ -12,4 +12,6 @@ export default defineConfig({
     react(),
     cloudflare(),
   ],
+  // Coincide con el origen permitido por defecto en DASHBOARD_ORIGIN de la API.
+  server: { host: '127.0.0.1', port: 5173, strictPort: true },
 });

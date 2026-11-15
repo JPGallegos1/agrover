@@ -42,6 +42,9 @@ pnpm build
 Levantar cada superficie (en terminales distintas):
 
 ```bash
+# Una vez (y tras cada migración nueva): aplicar migraciones a la D1 local
+pnpm --filter @agrover/api db:migrate:local
+
 # API — http://127.0.0.1:8787
 pnpm --filter @agrover/api dev
 

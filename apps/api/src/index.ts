@@ -3,6 +3,7 @@ import { ROVERTITO_PACKAGE } from '@agrover/rovertito';
 
 import { corsHeaders, withCors } from './cors';
 import { MissionRunCoordinator } from './durable-objects/mission-run-coordinator';
+import { handleCreateRun, handleGetRun, handleListRuns, handleListScenarios } from './runs';
 import { isAllowedWebSocketOrigin } from './ws-origin';
 
 export { MissionRunCoordinator };
@@ -34,6 +35,24 @@ export default {
         env,
         request,
       );
+    }
+
+    if (url.pathname === '/scenarios' && request.method === 'GET') {
+      return withCors(handleListScenarios(), env, request);
+    }
+
+    if (url.pathname === '/runs') {
+      if (request.method === 'POST') {
+        return withCors(await handleCreateRun(request, env), env, request);
+      }
+      if (request.method === 'GET') {
+        return withCors(await handleListRuns(env), env, request);
+      }
+    }
+
+    const runMatch = url.pathname.match(/^\/runs\/([^/]+)$/);
+    if (runMatch && request.method === 'GET') {
+      return withCors(await handleGetRun(decodeURIComponent(runMatch[1] ?? ''), env), env, request);
     }
 
     // WebSocket hacia el DO de una ejecución: /runs/:runId/ws
