@@ -33,6 +33,8 @@ CREATE TABLE `mission_runs` (
 	`scenario_key` text NOT NULL,
 	`status` text DEFAULT 'pending' NOT NULL,
 	`seed` text,
+	`scenario_json` text NOT NULL,
+	`rovers_json` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );
