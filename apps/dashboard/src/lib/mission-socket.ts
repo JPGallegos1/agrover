@@ -18,6 +18,29 @@ export interface MissionLiveState {
 
 export type MissionLiveListener = (state: MissionLiveState) => void;
 
+/** Orden monótono del ciclo de vida; evita que un snapshot atrasado restaure pending. */
+const STATUS_RANK: Record<MissionRunStatus, number> = {
+  pending: 0,
+  paused: 1,
+  running: 2,
+  completed: 3,
+  failed: 3,
+};
+
+/**
+ * Acepta status entrante sólo si no regresa el ciclo de vida.
+ * Un hello/snapshot que leyó pending no puede pisar un broadcast running/completed.
+ */
+export function shouldAcceptMissionStatus(
+  current: MissionRunStatus | null,
+  incoming: MissionRunStatus,
+): boolean {
+  if (current === null) {
+    return true;
+  }
+  return STATUS_RANK[incoming] >= STATUS_RANK[current];
+}
+
 function mergeObservations(
   current: MissionObservation[],
   incoming: MissionObservation[],
@@ -81,12 +104,22 @@ export function connectMissionSocket(
       return;
     }
     if (message.type === 'snapshot') {
-      state.status = message.status;
-      state.confirmedSequence = message.confirmedSequence;
-      state.totalSequences = message.totalSequences;
-      // Snapshot es la proyección canónica de esta sesión (puede ser vacío).
-      state.observations = message.observations.filter((item) => item.runId === runId);
-      state.notices = (message.notices ?? []).filter((item) => item.runId === runId);
+      if (shouldAcceptMissionStatus(state.status, message.status)) {
+        state.status = message.status;
+      }
+      state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
+      if (message.totalSequences != null) {
+        state.totalSequences = message.totalSequences;
+      }
+      // Merge: un snapshot atrasado no borra novedades ya acumuladas en esta sesión.
+      state.observations = mergeObservations(
+        state.observations,
+        message.observations.filter((item) => item.runId === runId),
+      );
+      state.notices = mergeNotices(
+        state.notices,
+        (message.notices ?? []).filter((item) => item.runId === runId),
+      );
       emit();
       return;
     }
@@ -108,9 +141,13 @@ export function connectMissionSocket(
       return;
     }
     if (message.type === 'status') {
-      state.status = message.status;
-      state.confirmedSequence = message.confirmedSequence;
-      state.totalSequences = message.totalSequences;
+      if (shouldAcceptMissionStatus(state.status, message.status)) {
+        state.status = message.status;
+      }
+      state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
+      if (message.totalSequences != null) {
+        state.totalSequences = message.totalSequences;
+      }
       emit();
     }
   };
