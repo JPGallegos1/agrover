@@ -17,3 +17,43 @@ export async function insertMissionRun(db: Db, row: NewMissionRunRow): Promise<M
 export async function findMissionRunById(db: Db, runId: string): Promise<MissionRunRow | undefined> {
   return db.select().from(missionRuns).where(eq(missionRuns.id, runId)).get();
 }
+
+export async function updateMissionRunLifecycle(
+  db: Db,
+  runId: string,
+  patch: {
+    status: string;
+    confirmedSequence?: number;
+    totalSequences?: number | null;
+    updatedAt: Date;
+  },
+): Promise<MissionRunRow | undefined> {
+  const values: Partial<NewMissionRunRow> = {
+    status: patch.status,
+    updatedAt: patch.updatedAt,
+  };
+  if (patch.confirmedSequence !== undefined) {
+    values.confirmedSequence = patch.confirmedSequence;
+  }
+  if (patch.totalSequences !== undefined) {
+    values.totalSequences = patch.totalSequences;
+  }
+  return db.update(missionRuns).set(values).where(eq(missionRuns.id, runId)).returning().get();
+}
+
+export async function updateMissionRunCursor(
+  db: Db,
+  runId: string,
+  confirmedSequence: number,
+  updatedAt: Date,
+  status?: string,
+): Promise<MissionRunRow | undefined> {
+  const values: Partial<NewMissionRunRow> = {
+    confirmedSequence,
+    updatedAt,
+  };
+  if (status !== undefined) {
+    values.status = status;
+  }
+  return db.update(missionRuns).set(values).where(eq(missionRuns.id, runId)).returning().get();
+}

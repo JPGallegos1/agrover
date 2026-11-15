@@ -1,11 +1,11 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Esquema D1 alineado con ADR-0010 / issue #3:
  * registros canónicos de ejecuciones, observaciones, eventos, hallazgos y conversaciones.
  *
  * T1 (#4): mission_runs conserva el snapshot de escenario y de rovers iniciales.
- * Tablas posteriores se amplían en entregas siguientes sin mezclar historiales.
+ * T2 (#5): cursor canónico (confirmed_sequence / total_sequences) y observaciones idempotentes.
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -17,20 +17,28 @@ export const missionRuns = sqliteTable('mission_runs', {
   scenarioJson: text('scenario_json').notNull(),
   /** Snapshot JSON de RepresentedRover[] al crear la ejecución. */
   roversJson: text('rovers_json').notNull(),
+  /** Última secuencia confirmada en D1 (0 = sin observaciones). */
+  confirmedSequence: integer('confirmed_sequence').notNull().default(0),
+  /** Total de secuencias planificadas al iniciar; null mientras pending. */
+  totalSequences: integer('total_sequences'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
 
-export const observations = sqliteTable('observations', {
-  id: text('id').primaryKey(),
-  runId: text('run_id')
-    .notNull()
-    .references(() => missionRuns.id),
-  sequence: integer('sequence').notNull(),
-  capturedAt: integer('captured_at', { mode: 'timestamp_ms' }).notNull(),
-  receivedAt: integer('received_at', { mode: 'timestamp_ms' }),
-  payloadJson: text('payload_json').notNull(),
-});
+export const observations = sqliteTable(
+  'observations',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => missionRuns.id),
+    sequence: integer('sequence').notNull(),
+    capturedAt: integer('captured_at', { mode: 'timestamp_ms' }).notNull(),
+    receivedAt: integer('received_at', { mode: 'timestamp_ms' }),
+    payloadJson: text('payload_json').notNull(),
+  },
+  (table) => [uniqueIndex('observations_run_sequence_uidx').on(table.runId, table.sequence)],
+);
 
 export const missionEvents = sqliteTable('mission_events', {
   id: text('id').primaryKey(),

@@ -28,7 +28,7 @@ function DashboardHome() {
         <h2 id="start-run-heading">Nueva ejecución</h2>
         <p className="meta">
           Crea una ejecución del escenario de demostración (datos sintéticos, visión multicultivo).
-          Todavía no avanza en el tiempo: eso corresponde a entregas posteriores.
+          Desde la ficha de la ejecución podés iniciar el recorrido simulado y ver mediciones en vivo.
         </p>
         <button
           type="button"

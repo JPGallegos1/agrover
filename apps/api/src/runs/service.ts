@@ -1,8 +1,19 @@
-import type { CreateMissionRunRequest, MissionRunDetail } from '@agrover/contracts';
-import { createDb, findMissionRunById, insertMissionRun } from '@agrover/db';
+import type {
+  CreateMissionRunRequest,
+  ListObservationsResponse,
+  MissionRunDetail,
+} from '@agrover/contracts';
+import {
+  createDb,
+  findMissionRunById,
+  insertMissionRun,
+  listObservationsByRun,
+  updateMissionRunLifecycle,
+} from '@agrover/db';
 
+import { buildSimulationPlan } from '../simulation/demo-timeline';
 import { resolveScenario } from '../scenarios/demo';
-import { rowToMissionRunDetail } from './serialize';
+import { rowToMissionObservation, rowToMissionRunDetail } from './serialize';
 
 export class RunServiceError extends Error {
   constructor(
@@ -15,7 +26,7 @@ export class RunServiceError extends Error {
   }
 }
 
-async function notifyCoordinator(env: Env, runId: string): Promise<void> {
+async function notifyCoordinatorBind(env: Env, runId: string): Promise<void> {
   const id = env.MISSION_RUN.idFromName(runId);
   const stub = env.MISSION_RUN.get(id);
   await stub.fetch(
@@ -25,6 +36,35 @@ async function notifyCoordinator(env: Env, runId: string): Promise<void> {
       body: JSON.stringify({ runId }),
     }),
   );
+}
+
+async function notifyCoordinatorStart(
+  env: Env,
+  args: {
+    runId: string;
+    seed: string;
+    scenarioJson: string;
+    roversJson: string;
+  },
+): Promise<{ totalSequences: number; stepWallMs: number }> {
+  const id = env.MISSION_RUN.idFromName(args.runId);
+  const stub = env.MISSION_RUN.get(id);
+  const response = await stub.fetch(
+    new Request('https://do/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        runId: args.runId,
+        seed: args.seed,
+        scenario: JSON.parse(args.scenarioJson),
+        rovers: JSON.parse(args.roversJson),
+      }),
+    }),
+  );
+  if (!response.ok) {
+    throw new RunServiceError('No se pudo armar el coordinador', 502, 'coordinator_start_failed');
+  }
+  return (await response.json()) as { totalSequences: number; stepWallMs: number };
 }
 
 export async function createMissionRun(
@@ -47,12 +87,13 @@ export async function createMissionRun(
     seed: crypto.randomUUID(),
     scenarioJson: JSON.stringify(resolved.scenario),
     roversJson: JSON.stringify(resolved.rovers),
+    confirmedSequence: 0,
+    totalSequences: null,
     createdAt: now,
     updatedAt: now,
   });
 
-  // Costura mínima para entregas posteriores: un DO por runId.
-  await notifyCoordinator(env, runId);
+  await notifyCoordinatorBind(env, runId);
 
   return rowToMissionRunDetail(row);
 }
@@ -64,4 +105,70 @@ export async function getMissionRun(env: Env, runId: string): Promise<MissionRun
     throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
   }
   return rowToMissionRunDetail(row);
+}
+
+export async function startMissionRun(env: Env, runId: string): Promise<MissionRunDetail> {
+  const db = createDb(env.DB);
+  const row = await findMissionRunById(db, runId);
+  if (!row) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  if (row.status === 'running' || row.status === 'completed') {
+    return rowToMissionRunDetail(row);
+  }
+
+  if (row.status !== 'pending' && row.status !== 'paused') {
+    throw new RunServiceError('La ejecución no puede iniciarse', 409, 'run_not_startable');
+  }
+
+  if (!row.seed) {
+    throw new RunServiceError('La ejecución no tiene semilla', 500, 'run_missing_seed');
+  }
+
+  const rovers = JSON.parse(row.roversJson) as unknown[];
+  const plan = buildSimulationPlan(Array.isArray(rovers) ? rovers.length : 0);
+  if (plan.roverCount < 1) {
+    throw new RunServiceError('La ejecución no tiene rovers', 500, 'run_missing_rovers');
+  }
+
+  // Confirmar estado canónico en D1 antes de presentar el arranque como listo.
+  const updated = await updateMissionRunLifecycle(db, runId, {
+    status: 'running',
+    confirmedSequence: row.confirmedSequence ?? 0,
+    totalSequences: plan.totalSequences,
+    updatedAt: new Date(),
+  });
+  if (!updated) {
+    throw new RunServiceError('No se pudo actualizar la ejecución', 500, 'run_update_failed');
+  }
+
+  await notifyCoordinatorStart(env, {
+    runId,
+    seed: row.seed,
+    scenarioJson: row.scenarioJson,
+    roversJson: row.roversJson,
+  });
+
+  return rowToMissionRunDetail(updated);
+}
+
+export async function listMissionObservations(
+  env: Env,
+  runId: string,
+  afterSequence = 0,
+): Promise<ListObservationsResponse> {
+  const db = createDb(env.DB);
+  const row = await findMissionRunById(db, runId);
+  if (!row) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  const observations = await listObservationsByRun(db, runId, afterSequence);
+  return {
+    runId,
+    confirmedSequence: row.confirmedSequence ?? 0,
+    totalSequences: row.totalSequences ?? null,
+    observations: observations.map(rowToMissionObservation),
+  };
 }

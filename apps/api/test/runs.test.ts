@@ -38,6 +38,8 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
     expect(detail.status).toBe('pending');
+    expect(detail.confirmedSequence).toBe(0);
+    expect(detail.totalSequences).toBeNull();
     expect(detail.scenario.provenance).toBe('synthetic');
     expect(detail.scenario.crop.length).toBeGreaterThan(0);
     expect(detail.scenario.growthStage.length).toBeGreaterThan(0);
