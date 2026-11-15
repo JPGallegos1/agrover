@@ -250,15 +250,21 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const newlyPersistedNotices: MissionNotice[] = [];
     let linkChanged = false;
     let lastReceivedAt: Date | undefined;
+    const sourceSequenceBefore = sourceSequence;
 
-    const persistSequence = async (sequence: number, receivedAt: Date): Promise<void> => {
-      const payload = generateRoverSample({
+    const persistSequence = async (
+      sequence: number,
+      receivedAt: Date,
+      delayedDelivery: boolean,
+    ): Promise<void> => {
+      const sample = generateRoverSample({
         seed,
         sequence,
         scenario,
         rovers,
         stepCount,
       });
+      const payload = { ...sample, delayedDelivery };
       const capturedAt = new Date(payload.simulatedAt);
       const observationId = observationIdFor(checkpoint.runId, sequence);
 
@@ -303,10 +309,10 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       }
     };
 
-    /** Entrega capturas pendientes (confirmed+1 … upTo) con recepción actual. */
+    /** Entrega capturas pendientes (confirmed+1 … upTo) marcadas como entrega tardía. */
     const flushPendingUpTo = async (upTo: number, receivedAt: Date): Promise<void> => {
       for (let sequence = confirmedSequence + 1; sequence <= upTo; sequence += 1) {
-        await persistSequence(sequence, receivedAt);
+        await persistSequence(sequence, receivedAt, true);
       }
     };
 
@@ -334,7 +340,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       }
 
       const receivedAt = new Date();
-      await persistSequence(sequence, receivedAt);
+      await persistSequence(sequence, receivedAt, false);
       sourceSequence = Math.max(sourceSequence, sequence);
       if (linkStatus !== 'connected') {
         linkStatus = 'connected';
@@ -380,7 +386,14 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         ? buildMissionLinkStateFromRows(refreshed, observationRows)
         : this.fallbackLink(checkpoint, confirmedSequence);
 
-    if (linkChanged || newlyPersisted.length > 0 || newlyPersistedNotices.length > 0) {
+    // Incluir avances de fuente/pending durante el corte (no sólo el cambio connected→disconnected).
+    const sourceAdvanced = sourceSequence !== sourceSequenceBefore;
+    if (
+      linkChanged ||
+      sourceAdvanced ||
+      newlyPersisted.length > 0 ||
+      newlyPersistedNotices.length > 0
+    ) {
       this.broadcast({ type: 'link', runId: checkpoint.runId, link });
     }
 

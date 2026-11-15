@@ -48,7 +48,8 @@ function formatAge(ageMs: number | null | undefined): string {
 }
 
 function isDelayedDelivery(observation: MissionObservation): boolean {
-  return observation.capturedAt !== observation.receivedAt;
+  // Flag explícito del coordinador; no comparar reloj simulado vs pared.
+  return observation.delayedDelivery === true;
 }
 
 function MissionRunPage() {
