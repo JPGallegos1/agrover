@@ -72,6 +72,9 @@ function buildFactualReply(outputs: Array<{ output: string }>): string {
       if (typeof parsed.runStatus === 'string') {
         snippets.push(`estado canónico ${parsed.runStatus}`);
       }
+      if (typeof parsed.confirmedSequence === 'number') {
+        snippets.push(`secuencia confirmada ${parsed.confirmedSequence}`);
+      }
       if (typeof parsed.linkStatus === 'string') {
         snippets.push(
           `enlace ${parsed.linkStatus}` +
@@ -105,7 +108,15 @@ function buildFactualReply(outputs: Array<{ output: string }>): string {
           typeof parsed.observation.observationId === 'string'
             ? parsed.observation.observationId
             : 'desconocido';
-        snippets.push(`detalle de observación ${observationId} (sintético)`);
+        const sequence =
+          typeof parsed.observation.sequence === 'number'
+            ? ` seq ${parsed.observation.sequence}`
+            : '';
+        const capturedAt =
+          typeof parsed.observation.capturedAt === 'string'
+            ? ` capturada ${parsed.observation.capturedAt}`
+            : '';
+        snippets.push(`detalle de observación ${observationId}${sequence}${capturedAt} (sintético)`);
       }
       if (parsed.found === true && isRecord(parsed.notice)) {
         const noticeId =
@@ -113,8 +124,25 @@ function buildFactualReply(outputs: Array<{ output: string }>): string {
         snippets.push(`detalle de aviso ${noticeId}`);
       }
       if (parsed.available === true && isRecord(parsed.power)) {
+        const units: string[] = [];
+        if (Array.isArray(parsed.power.parameters)) {
+          for (const parameter of parsed.power.parameters) {
+            if (isRecord(parameter) && typeof parameter.unit === 'string') {
+              units.push(parameter.unit);
+            }
+          }
+        }
+        const firstDate =
+          Array.isArray(parsed.power.series) &&
+          isRecord(parsed.power.series[0]) &&
+          typeof parsed.power.series[0].date === 'string'
+            ? parsed.power.series[0].date
+            : null;
         snippets.push(
-          `contexto POWER regional disponible (procedencia ${String(parsed.power.provenance ?? 'external_power')})`,
+          `contexto POWER regional disponible (procedencia ${String(parsed.power.provenance ?? 'external_power')}` +
+            (units.length > 0 ? `; unidades ${units.join(', ')}` : '') +
+            (firstDate ? `; desde ${firstDate}` : '') +
+            ')',
         );
       }
       if (typeof parsed.note === 'string' && parsed.note.length > 0 && snippets.length < 2) {
@@ -292,9 +320,39 @@ export interface ControlledOpenAiFetchOptions {
   errorMessage?: string;
 }
 
+function classifyToolOutputs(outputs: Array<{ output: string }>): {
+  available: JsonRecord | null;
+  observation: JsonRecord | null;
+  power: JsonRecord | null;
+} {
+  let available: JsonRecord | null = null;
+  let observation: JsonRecord | null = null;
+  let power: JsonRecord | null = null;
+  for (const item of outputs) {
+    try {
+      const parsed: unknown = JSON.parse(item.output);
+      if (!isRecord(parsed)) {
+        continue;
+      }
+      if (parsed.availability === 'platform_received_only' && typeof parsed.runId === 'string') {
+        available = parsed;
+      }
+      if (parsed.found === true && isRecord(parsed.observation)) {
+        observation = parsed;
+      }
+      if (parsed.available === true && isRecord(parsed.power)) {
+        power = parsed;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return { available, observation, power };
+}
+
 /**
  * Sustituto controlado de la frontera HTTP de OpenAI Responses.
- * Primera vuelta: solicita get_available_context; luego responde citando salidas de herramientas.
+ * Tool loop: available-context → observación (si hay ids) → POWER → texto factual.
  */
 export function createControlledOpenAiFetch(
   options: ControlledOpenAiFetchOptions = {},
@@ -330,14 +388,40 @@ export function createControlledOpenAiFetch(
       body = {};
     }
 
+    const names = toolNames(body);
     if (!inputHasFunctionOutput(body)) {
-      const names = toolNames(body);
       const preferred = names.includes('get_available_context')
         ? 'get_available_context'
         : (names[0] ?? 'get_available_context');
       return functionCallSse(preferred, 'call_ctrl_1', '{}');
     }
 
-    return textSse(buildFactualReply(extractFunctionOutputs(body)));
+    const outputs = extractFunctionOutputs(body);
+    const classified = classifyToolOutputs(outputs);
+
+    if (
+      classified.available &&
+      !classified.observation &&
+      Array.isArray(classified.available.observationIds) &&
+      classified.available.observationIds.length > 0 &&
+      names.includes('get_observation')
+    ) {
+      const observationId = classified.available.observationIds.find(
+        (id): id is string => typeof id === 'string',
+      );
+      if (observationId) {
+        return functionCallSse(
+          'get_observation',
+          'call_ctrl_obs',
+          JSON.stringify({ observationId }),
+        );
+      }
+    }
+
+    if (classified.available && !classified.power && names.includes('get_power_context')) {
+      return functionCallSse('get_power_context', 'call_ctrl_power', '{}');
+    }
+
+    return textSse(buildFactualReply(outputs));
   };
 }
