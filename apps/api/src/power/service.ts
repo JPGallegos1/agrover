@@ -8,7 +8,7 @@ import {
   type PowerContextRow,
 } from '@agrover/db';
 
-import { fetchPowerDailyPoint } from './client';
+import { fetchPowerDailyPoint, type PowerDailyRequest } from './client';
 import {
   POWER_COMMUNITY,
   POWER_PARAMETER_KEYS,
@@ -18,6 +18,29 @@ import { buildCacheKey, normalizePowerOutcome, powerContextFromPayloadJson } fro
 
 function rowToContext(row: PowerContextRow): PowerRegionalContext {
   return powerContextFromPayloadJson(row.id, row.payloadJson);
+}
+
+function resolvePowerRequest(scenario: ScenarioContext): {
+  request: PowerDailyRequest;
+  cacheKey: string;
+} {
+  const request: PowerDailyRequest = {
+    zone: scenario.zone,
+    period: scenario.period,
+    parameters: POWER_PARAMETER_KEYS,
+    timeStandard: POWER_TIME_STANDARD,
+    community: POWER_COMMUNITY,
+  };
+  const cacheKey = buildCacheKey({
+    latitude: request.zone.latitude,
+    longitude: request.zone.longitude,
+    startDate: request.period.startDate,
+    endDate: request.period.endDate,
+    timeStandard: request.timeStandard ?? POWER_TIME_STANDARD,
+    community: request.community ?? POWER_COMMUNITY,
+    parameters: request.parameters ?? POWER_PARAMETER_KEYS,
+  });
+  return { request, cacheKey };
 }
 
 /**
@@ -38,15 +61,7 @@ export async function ensurePowerContextForScenario(
     return rowToContext(existingForRun);
   }
 
-  const cacheKey = buildCacheKey({
-    latitude: args.scenario.zone.latitude,
-    longitude: args.scenario.zone.longitude,
-    startDate: args.scenario.period.startDate,
-    endDate: args.scenario.period.endDate,
-    timeStandard: POWER_TIME_STANDARD,
-    community: POWER_COMMUNITY,
-    parameters: POWER_PARAMETER_KEYS,
-  });
+  const { request, cacheKey } = resolvePowerRequest(args.scenario);
 
   const reusable = await findReusableReadyPowerContext(db, cacheKey);
   if (reusable) {
@@ -58,13 +73,7 @@ export async function ensurePowerContextForScenario(
     return rowToContext(attached.context);
   }
 
-  const outcome = await fetchPowerDailyPoint({
-    zone: args.scenario.zone,
-    period: args.scenario.period,
-    parameters: POWER_PARAMETER_KEYS,
-    timeStandard: POWER_TIME_STANDARD,
-    community: POWER_COMMUNITY,
-  });
+  const outcome = await fetchPowerDailyPoint(request);
 
   // Otra carrera puede haber persistido un ready mientras consultábamos.
   const racedReady = await findReusableReadyPowerContext(db, cacheKey);
@@ -80,19 +89,15 @@ export async function ensurePowerContextForScenario(
   const contextId = crypto.randomUUID();
   const normalized = normalizePowerOutcome({
     contextId,
-    zone: args.scenario.zone,
-    period: args.scenario.period,
+    zone: request.zone,
+    period: request.period,
     queriedAt: now,
     outcome,
   });
 
   const requestJson = JSON.stringify({
     cacheKey,
-    zone: args.scenario.zone,
-    period: args.scenario.period,
-    parameters: POWER_PARAMETER_KEYS,
-    timeStandard: POWER_TIME_STANDARD,
-    community: POWER_COMMUNITY,
+    ...request,
     requestUrl: normalized.requestUrl,
   });
 
