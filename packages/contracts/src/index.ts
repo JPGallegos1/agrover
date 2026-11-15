@@ -380,3 +380,71 @@ export interface ApiErrorBody {
   error: string;
   code?: string;
 }
+
+/**
+ * Watermark de metadata de enlace en el cliente WS.
+ * Evita que un snapshot/status atrasado restaure desconexión, pendientes
+ * u olvide recepción/ubicaciones ya vistas tras la recuperación.
+ */
+export function shouldReplaceLink(
+  current: MissionLinkState | null,
+  incoming: MissionLinkState | null | undefined,
+): boolean {
+  if (!incoming) {
+    return false;
+  }
+  if (!current) {
+    return true;
+  }
+
+  if (incoming.sourceSequence !== current.sourceSequence) {
+    return incoming.sourceSequence > current.sourceSequence;
+  }
+
+  // Misma fuente: más confirmado ⇒ menos pending.
+  if (incoming.pendingCaptureCount !== current.pendingCaptureCount) {
+    return incoming.pendingCaptureCount < current.pendingCaptureCount;
+  }
+
+  // No borrar recepción/ubicaciones conocidas con un fallback vacío.
+  if (current.lastReceivedAt != null && incoming.lastReceivedAt == null) {
+    return false;
+  }
+  if (incoming.lastKnownByRover.length < current.lastKnownByRover.length) {
+    return false;
+  }
+
+  // Preferir connected (post-recuperación) sobre disconnected obsoleto.
+  if (incoming.status !== current.status) {
+    return incoming.status === 'connected';
+  }
+
+  // Empate: aceptar para refrescar antigüedad.
+  return true;
+}
+
+/** Aplica status sólo si no es una proyección más vieja que la ya vista. */
+export function shouldReplaceStatus(
+  currentConfirmed: number,
+  currentStatus: MissionRunStatus | null,
+  incomingConfirmed: number,
+  incomingStatus: MissionRunStatus,
+): boolean {
+  if (incomingConfirmed > currentConfirmed) {
+    return true;
+  }
+  if (incomingConfirmed < currentConfirmed) {
+    return false;
+  }
+  if (currentStatus == null) {
+    return true;
+  }
+  if (incomingStatus === 'completed') {
+    return true;
+  }
+  if (currentStatus === 'completed') {
+    return false;
+  }
+  return true;
+}
+

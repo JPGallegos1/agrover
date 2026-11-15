@@ -1,4 +1,9 @@
-import type { MissionAvailableContext } from '@agrover/contracts';
+import type {
+  MissionAvailableContext,
+  MissionLinkState,
+  MissionWsServerMessage,
+} from '@agrover/contracts';
+import { shouldReplaceLink, shouldReplaceStatus } from '@agrover/contracts';
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
@@ -256,5 +261,148 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     const context = await availableContext(created.runId);
     expect(context.observationIds.length).toBe(history.observations.length);
     expect(context.noticeIds.length).toBe(notices.notices.length);
+  });
+
+  it('reintentar start durante el corte conserva recepción y ubicaciones en el link WS', async () => {
+    const created = await createRun();
+
+    const upgrade = await exports.default.fetch(
+      new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/ws`, {
+        headers: {
+          Upgrade: 'websocket',
+          Origin: TEST_ORIGIN,
+        },
+      }),
+    );
+    expect(upgrade.status).toBe(101);
+    const socket = upgrade.webSocket;
+    expect(socket).toBeTruthy();
+    if (!socket) {
+      return;
+    }
+    socket.accept();
+
+    const messages: MissionWsServerMessage[] = [];
+    socket.addEventListener('message', (event) => {
+      if (typeof event.data === 'string') {
+        messages.push(JSON.parse(event.data) as MissionWsServerMessage);
+      }
+    });
+
+    const waitFor = async (
+      predicate: (message: MissionWsServerMessage) => boolean,
+    ): Promise<MissionWsServerMessage> => {
+      const existing = messages.find(predicate);
+      if (existing) {
+        return existing;
+      }
+      return new Promise<MissionWsServerMessage>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          socket.removeEventListener('message', onMessage);
+          reject(new Error('Timeout esperando mensaje WebSocket'));
+        }, 2_000);
+        const onMessage = (event: MessageEvent) => {
+          if (typeof event.data !== 'string') {
+            return;
+          }
+          const parsed = JSON.parse(event.data) as MissionWsServerMessage;
+          if (predicate(parsed)) {
+            clearTimeout(timer);
+            socket.removeEventListener('message', onMessage);
+            resolve(parsed);
+          }
+        };
+        socket.addEventListener('message', onMessage);
+      });
+    };
+
+    await waitFor((item) => item.type === 'snapshot');
+    await startRun(created.runId);
+    await waitFor((item) => item.type === 'status' && item.status === 'running');
+
+    for (let step = 0; step <= DEMO_DISCONNECT_START_STEP_INDEX; step += 1) {
+      await advanceWallToStep(created.runId, step);
+    }
+
+    const during = await getRun(created.runId);
+    expect(during.link.status).toBe('disconnected');
+    expect(during.link.lastReceivedAt).not.toBeNull();
+    expect(during.link.lastKnownByRover.length).toBeGreaterThan(0);
+
+    messages.length = 0;
+    await startRun(created.runId);
+    const resumed = await waitFor(
+      (item) => item.type === 'status' && item.status === 'running',
+    );
+    expect(resumed.type).toBe('status');
+    if (resumed.type !== 'status') {
+      return;
+    }
+    expect(resumed.link.status).toBe('disconnected');
+    expect(resumed.link.lastReceivedAt).toBe(during.link.lastReceivedAt);
+    expect(resumed.link.lastKnownByRover.length).toBe(during.link.lastKnownByRover.length);
+    expect(resumed.link.lastReceivedAgeMs).toBeTypeOf('number');
+    socket.close(1000, 'done');
+  });
+});
+
+describe('Watermark de link/status en el cliente vivo', () => {
+  const baseLink = (overrides: Partial<MissionLinkState> = {}): MissionLinkState => ({
+    status: 'disconnected',
+    lastReceivedAt: '2025-12-01T00:00:10.000Z',
+    lastReceivedAgeMs: 5_000,
+    lastKnownByRover: [
+      {
+        roverId: 'rover-1',
+        roverLabel: 'T.A.T.U. 1',
+        position: { latitude: -32.9, longitude: -60.7 },
+        capturedAt: '2025-12-01T00:00:10.000Z',
+        receivedAt: '2025-12-01T00:00:10.000Z',
+        sequence: 2,
+      },
+    ],
+    pendingCaptureCount: 4,
+    sourceSequence: 6,
+    ...overrides,
+  });
+
+  it('rechaza un link de snapshot atrasado tras la recuperación', () => {
+    const current = baseLink({
+      status: 'connected',
+      pendingCaptureCount: 0,
+      sourceSequence: 14,
+      lastKnownByRover: [
+        {
+          roverId: 'rover-1',
+          roverLabel: 'T.A.T.U. 1',
+          position: { latitude: -32.91, longitude: -60.71 },
+          capturedAt: '2025-12-01T00:00:40.000Z',
+          receivedAt: '2025-12-01T00:00:40.000Z',
+          sequence: 14,
+        },
+      ],
+    });
+    const stale = baseLink({
+      status: 'disconnected',
+      pendingCaptureCount: 4,
+      sourceSequence: 6,
+    });
+    expect(shouldReplaceLink(current, stale)).toBe(false);
+  });
+
+  it('rechaza un fallback vacío que borraría recepción conocida', () => {
+    const current = baseLink();
+    const emptyFallback = baseLink({
+      lastReceivedAt: null,
+      lastReceivedAgeMs: null,
+      lastKnownByRover: [],
+    });
+    expect(shouldReplaceLink(current, emptyFallback)).toBe(false);
+  });
+
+  it('no aplica status con confirmedSequence menor', () => {
+    expect(shouldReplaceStatus(10, 'running', 6, 'running')).toBe(false);
+    expect(shouldReplaceStatus(10, 'running', 10, 'running')).toBe(true);
+    expect(shouldReplaceStatus(10, 'completed', 10, 'running')).toBe(false);
   });
 });

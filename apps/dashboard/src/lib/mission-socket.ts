@@ -5,6 +5,7 @@ import type {
   MissionRunStatus,
   MissionWsServerMessage,
 } from '@agrover/contracts';
+import { shouldReplaceLink, shouldReplaceStatus } from '@agrover/contracts';
 
 import { missionWebSocketUrl } from './api';
 
@@ -85,11 +86,22 @@ export function connectMissionSocket(
       return;
     }
     if (message.type === 'snapshot') {
-      state.status = message.status;
-      // Conservar novedades más nuevas que un snapshot atrasado (merge por identidad).
+      // Observaciones/avisos: merge por identidad. Link/status: watermark (no restaurar corte viejo).
+      if (
+        shouldReplaceStatus(
+          state.confirmedSequence,
+          state.status,
+          message.confirmedSequence,
+          message.status,
+        )
+      ) {
+        state.status = message.status;
+      }
       state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
       state.totalSequences = message.totalSequences ?? state.totalSequences;
-      state.link = message.link ?? state.link;
+      if (shouldReplaceLink(state.link, message.link)) {
+        state.link = message.link;
+      }
       const snapshotObservations = message.observations.filter((item) => item.runId === runId);
       const snapshotNotices = (message.notices ?? []).filter((item) => item.runId === runId);
       state.observations = mergeObservations(state.observations, snapshotObservations);
@@ -115,15 +127,28 @@ export function connectMissionSocket(
       return;
     }
     if (message.type === 'link') {
-      state.link = message.link;
+      if (shouldReplaceLink(state.link, message.link)) {
+        state.link = message.link;
+      }
       emit();
       return;
     }
     if (message.type === 'status') {
-      state.status = message.status;
-      state.confirmedSequence = message.confirmedSequence;
-      state.totalSequences = message.totalSequences;
-      state.link = message.link;
+      if (
+        shouldReplaceStatus(
+          state.confirmedSequence,
+          state.status,
+          message.confirmedSequence,
+          message.status,
+        )
+      ) {
+        state.status = message.status;
+      }
+      state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
+      state.totalSequences = message.totalSequences ?? state.totalSequences;
+      if (shouldReplaceLink(state.link, message.link)) {
+        state.link = message.link;
+      }
       emit();
     }
   };
