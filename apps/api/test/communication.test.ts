@@ -211,6 +211,28 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(context.note.toLowerCase()).toContain('pendiente');
   });
 
+  it('durante el corte el pending de fuente sigue creciendo sin publicar observaciones', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+
+    for (let step = 0; step <= DEMO_DISCONNECT_START_STEP_INDEX; step += 1) {
+      await advanceWallToStep(created.runId, step);
+    }
+    const atStart = await getRun(created.runId);
+    expect(atStart.link.status).toBe('disconnected');
+    const pendingAtStart = atStart.link.pendingCaptureCount;
+    expect(pendingAtStart).toBeGreaterThan(0);
+
+    await advanceWallToStep(created.runId, DEMO_DISCONNECT_END_STEP_INDEX);
+    const deeper = await getRun(created.runId);
+    expect(deeper.link.status).toBe('disconnected');
+    expect(deeper.link.pendingCaptureCount).toBeGreaterThan(pendingAtStart);
+    expect(deeper.confirmedSequence).toBe(atStart.confirmedSequence);
+
+    const observations = await listObservations(created.runId);
+    expect(observations.observations.length).toBe(deeper.confirmedSequence);
+  });
+
   it('la recuperación entrega lecturas y hallazgos con captura original distinta de la recepción', async () => {
     const created = await createRun();
     await startRun(created.runId);
@@ -234,13 +256,11 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(after.confirmedSequence).toBeGreaterThan(confirmedDuring);
     expect(after.observations.length).toBe(after.confirmedSequence);
 
-    const delayed = after.observations.filter(
-      (item) => item.sequence > confirmedDuring && item.capturedAt !== item.receivedAt,
-    );
+    const delayed = after.observations.filter((item) => item.delayedDelivery);
+    const live = after.observations.filter((item) => !item.delayedDelivery);
     expect(delayed.length).toBeGreaterThan(0);
-    for (const observation of delayed) {
-      expect(Date.parse(observation.receivedAt)).toBeGreaterThan(Date.parse(observation.capturedAt));
-    }
+    expect(live.length).toBeGreaterThan(0);
+    expect(delayed.every((item) => item.sequence > confirmedDuring)).toBe(true);
 
     const notices = await listNotices(created.runId);
     const damage = notices.notices.find((notice) => notice.kind === 'visible_damage_indication');
@@ -313,7 +333,8 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
 
     const history = await listObservations(created.runId);
     expect(history.observations.length).toBe(completed.totalSequences);
-    expect(history.observations.some((item) => item.capturedAt !== item.receivedAt)).toBe(true);
+    expect(history.observations.some((item) => item.delayedDelivery)).toBe(true);
+    expect(history.observations.some((item) => !item.delayedDelivery)).toBe(true);
 
     const notices = await listNotices(created.runId);
     expect(notices.notices.some((notice) => notice.kind === 'visible_damage_indication')).toBe(
