@@ -143,6 +143,33 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const totalSequences = stepCount * body.rovers.length;
     const nowWall = Date.now();
 
+    const existing = await this.ctx.storage.get<CoordinatorCheckpoint>('checkpoint');
+    if (existing && existing.runId === body.runId) {
+      // Reconciliar handoff sin resetear el progreso: alinear cursor local con D1 y rearmar alarma.
+      const db = createDb(this.env.DB);
+      const run = await findMissionRunById(db, body.runId);
+      const confirmed = run?.confirmedSequence ?? existing.localConfirmedSequence;
+      existing.localConfirmedSequence = Math.max(existing.localConfirmedSequence, confirmed);
+      await this.ctx.storage.put('checkpoint', existing);
+      await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
+      await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
+      if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
+        await this.ctx.storage.setAlarm(nowWall);
+      }
+      return Response.json({
+        ok: true,
+        runId: body.runId,
+        totalSequences: existing.totalSequences,
+        stepWallMs: existing.stepWallMs,
+        resumed: true,
+      });
+    }
+
+    const db = createDb(this.env.DB);
+    const run = await findMissionRunById(db, body.runId);
+    const confirmedSequence = run?.confirmedSequence ?? 0;
+    const stepsDone = Math.floor(confirmedSequence / body.rovers.length);
+
     const checkpoint: CoordinatorCheckpoint = {
       runId: body.runId,
       seed: body.seed,
@@ -150,8 +177,9 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       stepCount,
       roverCount: body.rovers.length,
       totalSequences,
-      startedAtWallMs: nowWall,
-      localConfirmedSequence: 0,
+      // Conserva el ritmo de pared respecto del cursor ya confirmado en D1.
+      startedAtWallMs: nowWall - stepsDone * stepWallMs,
+      localConfirmedSequence: confirmedSequence,
     };
 
     await this.ctx.storage.put('runId', body.runId);
@@ -159,7 +187,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
     await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
 
-    // Primera alarma inmediata: el handler calcula el atraso (0) y emite el primer paso.
+    // Primera alarma inmediata: el handler calcula el atraso y emite el siguiente paso.
     await this.ctx.storage.setAlarm(nowWall);
 
     return Response.json({
@@ -167,6 +195,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       runId: body.runId,
       totalSequences,
       stepWallMs,
+      resumed: false,
     });
   }
 
