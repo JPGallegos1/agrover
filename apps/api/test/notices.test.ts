@@ -11,6 +11,7 @@ import {
 } from '../src/simulation/demo-notices';
 import {
   TEST_ORIGIN,
+  advanceWallToStep,
   createRun,
   drainAlarms,
   listNotices,
@@ -153,10 +154,19 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
   it('expone el efecto de la contingencia (sector pendiente) sin exigir observación continua', async () => {
     const created = await createRun();
     await startRun(created.runId);
+    // Llevar el reloj operativo hasta el paso de contingencia y drenar el resto.
+    await advanceWallToStep(created.runId, DEMO_CONTINGENCY_STEP_INDEX);
     await drainAlarms(created.runId);
 
-    const listed = await listNotices(created.runId);
-    const contingency = listed.notices.find((notice) => notice.kind === 'technical_contingency');
+    let contingency = (await listNotices(created.runId)).notices.find(
+      (notice) => notice.kind === 'technical_contingency',
+    );
+    for (let i = 0; i < 10 && !contingency; i += 1) {
+      await drainAlarms(created.runId, 5);
+      contingency = (await listNotices(created.runId)).notices.find(
+        (notice) => notice.kind === 'technical_contingency',
+      );
+    }
     expect(contingency).toBeTruthy();
     if (!contingency) {
       return;
