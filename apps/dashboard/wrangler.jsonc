@@ -7,5 +7,5 @@
     "not_found_handling": "single-page-application"
   }
   // Custom Domains (aprovisionar después):
-  // "routes": [{ "pattern": "dash.agrover.ar", "custom_domain": true }]
+  // "routes": [{ "pattern": "dash.agrover.lat", "custom_domain": true }]
 }

@@ -6,7 +6,11 @@
   "assets": {
     "directory": "./public",
     "not_found_handling": "404-page"
-  }
-  // Custom Domains (aprovisionar después; no cablear zonas reales en el scaffold):
-  // "routes": [{ "pattern": "agrover.ar", "custom_domain": true }]
+  },
+  "workers_dev": true,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "agrover.lat", "custom_domain": true },
+    { "pattern": "www.agrover.lat", "custom_domain": true }
+  ]
 }

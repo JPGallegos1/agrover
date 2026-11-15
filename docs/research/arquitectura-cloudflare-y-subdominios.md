@@ -8,22 +8,22 @@
 
 ## 1. Recomendación ejecutiva
 
-Para esta demo recomiendo **Workers + Workers Static Assets, una D1 canónica y un Durable Object por ejecución de misión**. Incorporar **R2 cuando haya archivos de evidencia propios o un video que convenga servir fuera del build**. Mantener **RoVertito como paquete privado de código de servidor dentro de la API**, sin `agent.agrover.ar` inicialmente.
+Para esta demo recomiendo **Workers + Workers Static Assets, una D1 canónica y un Durable Object por ejecución de misión**. Incorporar **R2 cuando haya archivos de evidencia propios o un video que convenga servir fuera del build**. Mantener **RoVertito como paquete privado de código de servidor dentro de la API**, sin `agent.agrover.lat` inicialmente.
 
 La distribución inicial más legible sería:
 
 | Dirección propuesta | Responsabilidad | Unidad recomendada |
 | --- | --- | --- |
-| `agrover.ar` | Landing, explicación y pitch; video/modelo 3D independiente de la simulación | Worker de landing con Static Assets |
-| `dash.agrover.ar` | Dashboard y canal WhatsApp simulado; ambos clientes del mismo backend | Worker de dashboard con Static Assets; SPA Vite + TanStack Router + Query |
-| `api.agrover.ar` | API de lecturas, historial, conversaciones, consultas IA y acceso al canal de datos en vivo | Un Worker de API que también exporta la clase DO |
-| `agent.agrover.ar` | Sin necesidad funcional inicial | No incorporarlo por ahora |
+| `agrover.lat` | Landing, explicación y pitch; video/modelo 3D independiente de la simulación | Worker de landing con Static Assets |
+| `dash.agrover.lat` | Dashboard y canal WhatsApp simulado; ambos clientes del mismo backend | Worker de dashboard con Static Assets; SPA Vite + TanStack Router + Query |
+| `api.agrover.lat` | API de lecturas, historial, conversaciones, consultas IA y acceso al canal de datos en vivo | Un Worker de API que también exporta la clase DO |
+| `agent.agrover.lat` | Sin necesidad funcional inicial | No incorporarlo por ahora |
 | WhatsApp simulado | Vista/canal de la demo dentro del dashboard | Sin dominio, Worker ni integración WhatsApp propios |
 
 Son **tres unidades recomendadas de publicación, no tres microservicios obligatorios**, y la clase DO puede pertenecer al Worker de API: no requiere un cuarto Worker. Workers admite aplicaciones estáticas, SPA y full-stack; la documentación también presenta la integración del DO como más simple en Workers que en Pages. No hay una necesidad de crear proyectos Pages nuevos para este alcance.[^assets][^pages][^do-ws]
 
 ```text
-Visitante ───────────────────> agrover.ar: landing + pitch visual
+Visitante ───────────────────> agrover.lat: landing + pitch visual
 
 Dashboard / WhatsApp simulado
         ├── HTTPS: consultas, comandos y conversaciones ──> API Worker
@@ -268,11 +268,11 @@ La complejidad de un monorepo se justifica por código y contratos compartidos. 
 
 ### 9.1 Custom Domain frente a Route
 
-Para un Worker que es el origen de la aplicación, recomiendo **Workers Custom Domains**: un hostname exacto, como `api.agrover.ar`, dirige todos sus paths al Worker. Cloudflare documenta creación de DNS y certificados al asociarlo. Se requiere una zona activa de Cloudflare y control de ésta; no se puede crear sobre un hostname con CNAME existente sin resolver ese conflicto. Un Worker puede tener varios Custom Domains.[^custom-domains]
+Para un Worker que es el origen de la aplicación, recomiendo **Workers Custom Domains**: un hostname exacto, como `api.agrover.lat`, dirige todos sus paths al Worker. Cloudflare documenta creación de DNS y certificados al asociarlo. Se requiere una zona activa de Cloudflare y control de ésta; no se puede crear sobre un hostname con CNAME existente sin resolver ese conflicto. Un Worker puede tener varios Custom Domains.[^custom-domains]
 
-Una **Route** coincide con patrones de URL y suele colocarse frente a un origen ya definido en DNS; exige registro proxied. Puede resultar útil para middleware o reparto de paths, pero no es necesaria para inventar un origen externo en esta arquitectura serverless. No confundir un Custom Domain completo con un patrón como `api.agrover.ar/*`: la selección por path ocurre en el router del Worker o mediante Routes si se decide usarlas.[^routes][^custom-domains]
+Una **Route** coincide con patrones de URL y suele colocarse frente a un origen ya definido en DNS; exige registro proxied. Puede resultar útil para middleware o reparto de paths, pero no es necesaria para inventar un origen externo en esta arquitectura serverless. No confundir un Custom Domain completo con un patrón como `api.agrover.lat/*`: la selección por path ocurre en el router del Worker o mediante Routes si se decide usarlas.[^routes][^custom-domains]
 
-No se consultó el DNS actual, titularidad ni cuenta de `agrover.ar`; los hostnames aquí son propuestas. El apex no incluye automáticamente `www`, y los Custom Domains no usan coincidencia wildcard. Tampoco hay un dominio público obligatorio para D1, el namespace DO, el bucket R2 o el WhatsApp simulado.[^custom-domains][^d1-api][^r2]
+No se consultó el DNS actual, titularidad ni cuenta de `agrover.lat`; los hostnames aquí son propuestas. El apex no incluye automáticamente `www`, y los Custom Domains no usan coincidencia wildcard. Tampoco hay un dominio público obligatorio para D1, el namespace DO, el bucket R2 o el WhatsApp simulado.[^custom-domains][^d1-api][^r2]
 
 ### 9.2 Entre Workers: binding privado, fetch público y RPC
 
@@ -281,7 +281,7 @@ Los Service Bindings permiten invocar un Worker de la misma cuenta **sin pasar p
 - **HTTP sobre binding:** `fetch` con `Request`/`Response`, útil para conservar semántica HTTP y propagar una respuesta/stream. La URL de un `Request` construido manualmente debe ser válida y absoluta, pero su hostname no decide el destino del binding ni exige provisionar ese dominio.
 - **RPC:** métodos de un `WorkerEntrypoint`, útil para una interfaz interna tipada y acotada. No es “RPC del navegador” ni exige publicar esos métodos como endpoints HTTP.
 
-Una SPA en el navegador no puede utilizar un Service Binding: llama a la API pública. Si se añade un handler/BFF en el Worker de dashboard o Start, ese código de servidor sí puede usarlo. Para la topología inicial, recomiendo llamada directa del navegador a `api.agrover.ar`, con política cross-origin explícita; si se prefiere mismo origen, `dash.agrover.ar/api/...` puede actuar como proxy por binding, asumiendo la configuración adicional de routing y streaming.
+Una SPA en el navegador no puede utilizar un Service Binding: llama a la API pública. Si se añade un handler/BFF en el Worker de dashboard o Start, ese código de servidor sí puede usarlo. Para la topología inicial, recomiendo llamada directa del navegador a `api.agrover.lat`, con política cross-origin explícita; si se prefiere mismo origen, `dash.agrover.lat/api/...` puede actuar como proxy por binding, asumiendo la configuración adicional de routing y streaming.
 
 **Privacidad:** tener un binding no elimina otros accesos públicos del Worker destino. Para un servicio realmente interno se deben omitir dominios/routes públicos y deshabilitar o proteger las superficies `workers.dev` y URLs de versión/preview que correspondan. La documentación advierte expresamente que deshabilitar `workers.dev` no deshabilita por sí solo esas otras URLs.[^services][^workers-dev]
 
@@ -296,23 +296,23 @@ La privacidad de transporte no sustituye la autorización del ámbito de datos. 
 | **Recomendada: tres Workers** | Landing, dash y API; DO dentro de API | Separación clara de assets y backend; hay que manejar CORS/sesión cross-origin si el navegador llama a API |
 | **Compacta: dos Workers** | Landing aparte; un Worker sirve dash y API en sus dos Custom Domains | Menos unidades, pero selección por hostname, acceso a assets y fallbacks deben ser explícitos; mismo ciclo de publicación de dash/API |
 | **Mínimo absoluto: un Worker** | Los tres Custom Domains sobre una unidad; salidas estáticas organizadas por app y routing de host/path | Posible por múltiples dominios y assets, pero agrega composición de builds/router y acopla las tres publicaciones |
-| **Mismo origen para la app** | Landing más dash con API bajo path; backend separado por binding o integrado | Simplifica interacción del navegador; `api.agrover.ar` puede quedar opcional como superficie pública |
+| **Mismo origen para la app** | Landing más dash con API bajo path; backend separado por binding o integrado | Simplifica interacción del navegador; `api.agrover.lat` puede quedar opcional como superficie pública |
 
 Las variantes compactas son inferencias arquitectónicas sobre capacidades documentadas, no recetas de configuración verificadas. En particular, **añadir varios dominios no selecciona mágicamente distintos directorios de assets**: hay que diseñar ese routing y evitar servir el shell de dashboard en respuestas API. Si se usa selección por host en el script, el modo assets-first no puede saltarse esa selección; requiere routing Worker-first apropiado.[^assets][^custom-domains]
 
-Compartir el dominio registrable no hace que `dash.agrover.ar` y `api.agrover.ar` sean el mismo origen. Para llamadas directas, definir CORS/credenciales y validación de origen de WS coherentes; CORS no es autenticación. Un alias `agent` añadiría otro origen si el navegador lo consume, aunque reutilice exactamente el mismo Worker. Cloudflare documenta el tratamiento de cabeceras y preflight en su ejemplo CORS; para esta API se recomienda permitir explícitamente el origen del dashboard, en lugar de copiar un proxy genérico abierto.[^cors]
+Compartir el dominio registrable no hace que `dash.agrover.lat` y `api.agrover.lat` sean el mismo origen. Para llamadas directas, definir CORS/credenciales y validación de origen de WS coherentes; CORS no es autenticación. Un alias `agent` añadiría otro origen si el navegador lo consume, aunque reutilice exactamente el mismo Worker. Cloudflare documenta el tratamiento de cabeceras y preflight en su ejemplo CORS; para esta API se recomienda permitir explícitamente el origen del dashboard, en lugar de copiar un proxy genérico abierto.[^cors]
 
-## 10. ¿Tiene sentido `agent.agrover.ar`?
+## 10. ¿Tiene sentido `agent.agrover.lat`?
 
-**Recomendación inicial: devolver RoVertito a la API como módulo de servidor.** Endpoints conceptuales bajo `api.agrover.ar` para consultas, historial y respuesta en streaming bastan. La UI de RoVertito sigue en `dash`; trasladar una vista al front no significa trasladar allí el proveedor o la clave.
+**Recomendación inicial: devolver RoVertito a la API como módulo de servidor.** Endpoints conceptuales bajo `api.agrover.lat` para consultas, historial y respuesta en streaming bastan. La UI de RoVertito sigue en `dash`; trasladar una vista al front no significa trasladar allí el proveedor o la clave.
 
 | Variante | Qué aporta | Complejidad que realmente introduce |
 | --- | --- | --- |
 | Paquete `rovertito` dentro de API | Reutilización de herramientas/repositorios, un secret y un límite HTTP | Menor superficie operativa; recomendada |
-| `agent.agrover.ar` como alias del mismo Worker | Nombre público o enlace diferenciado | DNS/TLS, routing/contrato y eventualmente otro origen; **no** aislamiento de ejecución, secretos ni despliegue |
+| `agent.agrover.lat` como alias del mismo Worker | Nombre público o enlace diferenciado | DNS/TLS, routing/contrato y eventualmente otro origen; **no** aislamiento de ejecución, secretos ni despliegue |
 | Worker RoVertito privado por Service Binding, sin dominio | Separación de despliegue, bindings y secret del proveedor | Otro artefacto, contratos internos, trazas/cancelación entre Workers y coordinación de versiones |
-| Worker público separado en `agent.agrover.ar` | Superficie IA independiente para clientes externos reales | Lo anterior más autenticación pública, política cross-origin, límites y exposición de API propios |
-| Frontend separado en `agent.agrover.ar` | Producto/interfaz independiente | Otro build/navegación/sesión; el backend proveedor sigue siendo necesario |
+| Worker público separado en `agent.agrover.lat` | Superficie IA independiente para clientes externos reales | Lo anterior más autenticación pública, política cross-origin, límites y exposición de API propios |
+| Frontend separado en `agent.agrover.lat` | Producto/interfaz independiente | Otro build/navegación/sesión; el backend proveedor sigue siendo necesario |
 
 Un Worker separado se justifica cuando exista una causa concreta: consumidores independientes de RoVertito, equipo/cadencia de publicación diferente, necesidad de aislar bindings y credenciales, perfiles de recursos medidos muy distintos o contrato público de agente que deba evolucionar por separado. **El dominio público sólo se justifica si alguien necesita acceder a esa superficie pública**; una separación interna puede permanecer sin hostname.[^services][^custom-domains]
 

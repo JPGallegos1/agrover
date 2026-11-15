@@ -1,6 +1,6 @@
 # Landing de Agrover
 
-Superficie pública en `agrover.ar` ([ADR-0010](../../docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md)). Es HTML y CSS estáticos servidos con Workers Static Assets desde `public/`: no hay build ni framework, y se publica por separado del dashboard y de la API.
+Superficie pública en `agrover.lat` ([ADR-0010](../../docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md)). Es HTML y CSS estáticos servidos con Workers Static Assets desde `public/`: no hay build ni framework, y se publica por separado del dashboard y de la API.
 
 ## Desarrollo
 
@@ -11,7 +11,7 @@ pnpm --filter @agrover/landing test   # recorrido visitante → servicio → dem
 
 ## Acceso a la demo
 
-Los enlaces marcados con `data-dashboard-link` apuntan a `https://dash.agrover.ar`, el valor de `<meta name="agrover:dashboard-url">`. Funcionan sin JavaScript. En `localhost` o `127.0.0.1`, `public/app.js` los dirige a `http://127.0.0.1:5173` (`vite dev` del dashboard). Para publicar la landing en otro destino, cambiar ese meta y el `href` por defecto de los enlaces.
+Los enlaces marcados con `data-dashboard-link` apuntan a `https://dash.agrover.lat`, el valor de `<meta name="agrover:dashboard-url">`. Funcionan sin JavaScript. En `localhost` o `127.0.0.1`, `public/app.js` los dirige a `http://127.0.0.1:5173` (`vite dev` del dashboard). Para publicar la landing en otro destino, cambiar ese meta y el `href` por defecto de los enlaces.
 
 ## Video de fondo del hero
 

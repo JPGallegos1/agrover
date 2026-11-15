@@ -56,6 +56,10 @@ Esta es la organización mínima derivada de la separación aceptada; todavía n
 
 Las alarmas DO no garantizan un tick exacto y pueden repetirse o retrasarse. El progreso simulado debe poder reconstruirse y recuperarse; tampoco hay una transacción única que abarque D1, storage del DO y un envío WebSocket. Estas restricciones se desarrollan en la investigación técnica, sin imponer ahora una plataforma adicional de colas o jobs.
 
+## Nota posterior: dominio registrable
+
+Los hostnames de este ADR se redactaron como `*.agrover.ar`. El dominio registrable vigente para la publicación es **`agrover.lat`** (`agrover.lat` / `www.agrover.lat`, `dash.agrover.lat`, `api.agrover.lat`). Se conserva el texto histórico de la tabla; la configuración operativa y los enlaces públicos usan `.lat`.
+
 ## Evidencia
 
 - [Arquitectura Cloudflare, subdominios y fuentes primarias](../research/arquitectura-cloudflare-y-subdominios.md).

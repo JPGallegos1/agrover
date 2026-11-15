@@ -453,7 +453,7 @@ describe('acceso a la demo', () => {
       assert.equal(link.href, DEFAULT_DASHBOARD_URL);
     }
     assert.ok(links.some((link) => link.id === 'cta-demo'));
-    assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.ar"/);
+    assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.lat"/);
   });
 
   it('en local apunta al dashboard de vite dev', () => {
@@ -467,8 +467,8 @@ describe('acceso a la demo', () => {
 
   it('en cualquier otro host usa la URL configurada', () => {
     assert.equal(
-      resolveDashboardUrl({ hostname: 'agrover.ar', configured: 'https://dash.agrover.ar' }),
-      'https://dash.agrover.ar',
+      resolveDashboardUrl({ hostname: 'agrover.lat', configured: 'https://dash.agrover.lat' }),
+      'https://dash.agrover.lat',
     );
     assert.equal(
       resolveDashboardUrl({

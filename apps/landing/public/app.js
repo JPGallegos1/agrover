@@ -3,7 +3,7 @@
  * publicado y el video muestra su estado "en preparación".
  */
 
-export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.ar';
+export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.lat';
 export const LOCAL_DASHBOARD_URL = 'http://127.0.0.1:5173';
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
