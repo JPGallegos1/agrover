@@ -187,6 +187,7 @@ export async function postConversationMessageStream(
   runId: string,
   content: string,
   channel: ConversationChannel = 'dashboard',
+  signal?: AbortSignal,
 ): Promise<Response> {
   const url = new URL(
     `${apiBase}/runs/${encodeURIComponent(runId)}/conversation/messages`,
@@ -198,6 +199,7 @@ export async function postConversationMessageStream(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ content, channel }),
+    signal,
   });
   if (!response.ok) {
     throw await readError(response);

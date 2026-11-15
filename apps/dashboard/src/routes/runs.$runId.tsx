@@ -491,9 +491,10 @@ function MissionRunPage() {
           )}
           {powerQuery.data && <PowerContextPanel power={powerQuery.data.power} />}
 
-          <RoveritoChat runId={runId} />
+          <RoveritoChat key={runId} runId={runId} />
 
           <WhatsAppSimulated
+            key={`wa-${runId}`}
             runId={runId}
             notices={notices}
             observations={observations}

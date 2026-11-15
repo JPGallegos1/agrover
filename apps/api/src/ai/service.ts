@@ -15,13 +15,13 @@ import {
 } from '@agrover/db';
 import {
   createRoveritoChatStream,
-  DEFAULT_ROVERTITO_MODEL,
   resolveRoveritoConfig,
   type ChatTurnMessage,
 } from '@agrover/rovertito';
 
 import { RunServiceError } from '../runs/service';
 import { createMissionDataAccess } from './data-access';
+import { modelFromEnv } from './model';
 import { rowToMissionConversation } from './serialize';
 import {
   readChunkDelta,
@@ -29,13 +29,18 @@ import {
   readChunkType,
   readChunkUsage,
 } from './stream-chunks';
+import { accumulateTokenUsage } from './usage';
 
 export const DEFAULT_CONVERSATION_CHANNEL: ConversationChannel = 'dashboard';
 
-function modelFromEnv(env: Env): string {
-  const configured = env.ROVERTITO_MODEL?.trim();
-  return configured && configured.length > 0 ? configured : DEFAULT_ROVERTITO_MODEL;
-}
+/** Mensajes `streaming` sin actualización reciente se marcan interrupted al recargar. */
+const ABANDONED_STREAMING_MS = 90_000;
+
+const CLIENT_DISCONNECTED_ERROR = {
+  code: 'client_disconnected',
+  message:
+    'La generación se interrumpió porque el cliente cerró el stream. El contenido parcial queda guardado; no se reanuda cada chunk.',
+} as const;
 
 export function isOpenAiConfigured(env: Env): boolean {
   return Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 0);
@@ -71,6 +76,36 @@ async function ensureConversation(
   };
 }
 
+/**
+ * Si el Worker se cortó antes del finally (sin waitUntil efectivo),
+ * al recargar la conversación reconciliamos mensajes `streaming` abandonados.
+ */
+async function reconcileAbandonedStreaming(
+  db: ReturnType<typeof createDb>,
+  conversationId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const messages = await listMessagesByConversation(db, conversationId);
+  const cutoff = now.getTime() - ABANDONED_STREAMING_MS;
+  for (const message of messages) {
+    if (message.status !== 'streaming') {
+      continue;
+    }
+    if (message.updatedAt.getTime() > cutoff) {
+      continue;
+    }
+    await updateMessage(db, message.id, {
+      status: 'interrupted',
+      errorJson: JSON.stringify({
+        code: 'generation_abandoned',
+        message:
+          'La generación quedó en streaming sin cierre terminal (p. ej. desconexión del Worker). Se marca como interrumpida al recargar; el contenido parcial se conserva.',
+      }),
+      updatedAt: now,
+    });
+  }
+}
+
 export async function getOrCreateConversation(
   env: Env,
   runId: string,
@@ -78,6 +113,7 @@ export async function getOrCreateConversation(
 ): Promise<GetMissionConversationResponse> {
   const db = createDb(env.DB);
   const ensured = await ensureConversation(env, runId, channel);
+  await reconcileAbandonedStreaming(db, ensured.conversationId);
   const conversation = {
     id: ensured.conversationId,
     runId,
@@ -113,14 +149,30 @@ function isClientDisconnectError(error: unknown): boolean {
 }
 
 /**
+ * Marca interrupted/client_disconnected sólo si aún no hay un fallo terminal.
+ */
+function markClientDisconnected(state: {
+  terminalStatus: 'complete' | 'failed' | 'interrupted';
+  terminalError: { code: string; message: string } | null;
+}): void {
+  if (state.terminalStatus !== 'complete') {
+    return;
+  }
+  state.terminalStatus = 'interrupted';
+  state.terminalError = { ...CLIENT_DISCONNECTED_ERROR };
+}
+
+/**
  * Persiste la consulta, genera la respuesta con RoVertito y emite SSE
  * (meta propia + chunks TanStack AI). Actualiza el mensaje asistente al cerrar.
  * El canal sólo aísla el hilo; las herramientas consultan los mismos registros.
+ * `ctx.waitUntil` mantiene la generación/persistencia aunque el cliente desconecte.
  */
 export async function streamConversationMessage(
   env: Env,
   runId: string,
   content: string,
+  ctx: ExecutionContext,
   channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
 ): Promise<Response> {
   const trimmed = content.trim();
@@ -195,6 +247,11 @@ export async function streamConversationMessage(
   const userMessageId = userMessage.id;
   const assistantMessageId = assistantMessage.id;
 
+  let resolveGeneration!: () => void;
+  const generationDone = new Promise<void>((resolve) => {
+    resolveGeneration = resolve;
+  });
+
   const readable = new ReadableStream<Uint8Array>({
     async start(controller) {
       let clientOpen = true;
@@ -235,9 +292,11 @@ export async function streamConversationMessage(
       safeEnqueue(meta);
 
       let assembled = '';
-      let lastUsage: AiTokenUsage | null = null;
-      let terminalStatus: 'complete' | 'failed' | 'interrupted' = 'complete';
-      let terminalError: { code: string; message: string } | null = null;
+      let accumulatedUsage: AiTokenUsage | null = null;
+      const terminal = {
+        terminalStatus: 'complete' as 'complete' | 'failed' | 'interrupted',
+        terminalError: null as { code: string; message: string } | null,
+      };
 
       try {
         for await (const chunk of stream) {
@@ -246,39 +305,23 @@ export async function streamConversationMessage(
             assembled += readChunkDelta(chunk);
           }
           if (type === 'RUN_FINISHED') {
-            const usage = readChunkUsage(chunk);
-            if (usage) {
-              lastUsage = usage;
-            }
+            accumulatedUsage = accumulateTokenUsage(accumulatedUsage, readChunkUsage(chunk));
           }
           if (type === 'RUN_ERROR') {
-            terminalStatus = 'failed';
-            terminalError = readChunkError(chunk);
+            terminal.terminalStatus = 'failed';
+            terminal.terminalError = readChunkError(chunk);
           }
-          if (!safeEnqueue(chunk) && terminalStatus === 'complete') {
-            // Cliente canceló: seguimos acumulando hasta cerrar el generador, pero
-            // el estado final será interrupted (no reintentamos escribir al body).
-            terminalStatus = 'interrupted';
-            terminalError = {
-              code: 'client_disconnected',
-              message:
-                'La generación se interrumpió porque el cliente cerró el stream. El contenido parcial queda guardado; no se reanuda cada chunk.',
-            };
+          if (!safeEnqueue(chunk) && terminal.terminalStatus === 'complete') {
+            // Cliente canceló: seguimos acumulando hasta cerrar el generador.
+            markClientDisconnected(terminal);
           }
         }
       } catch (error) {
         if (isClientDisconnectError(error) || !clientOpen) {
-          if (terminalStatus === 'complete') {
-            terminalStatus = 'interrupted';
-            terminalError = {
-              code: 'client_disconnected',
-              message:
-                'La generación se interrumpió porque el cliente cerró el stream. El contenido parcial queda guardado; no se reanuda cada chunk.',
-            };
-          }
+          markClientDisconnected(terminal);
         } else {
-          terminalStatus = 'failed';
-          terminalError = {
+          terminal.terminalStatus = 'failed';
+          terminal.terminalError = {
             code: 'stream_error',
             message:
               error instanceof Error
@@ -287,8 +330,8 @@ export async function streamConversationMessage(
           };
           safeEnqueue({
             type: 'RUN_ERROR',
-            message: terminalError.message,
-            code: terminalError.code,
+            message: terminal.terminalError.message,
+            code: terminal.terminalError.code,
           });
         }
       } finally {
@@ -297,16 +340,16 @@ export async function streamConversationMessage(
         try {
           await updateMessage(db, assistantMessageId, {
             content: assembled,
-            status: terminalStatus,
+            status: terminal.terminalStatus,
             provenance: 'ai_interpretation',
             model,
-            usageJson: lastUsage ? JSON.stringify(lastUsage) : null,
-            errorJson: terminalError ? JSON.stringify(terminalError) : null,
+            usageJson: accumulatedUsage ? JSON.stringify(accumulatedUsage) : null,
+            errorJson: terminal.terminalError ? JSON.stringify(terminal.terminalError) : null,
             updatedAt: finishedAt,
           });
           await touchConversation(db, conversationId, finishedAt);
 
-          if (lastUsage) {
+          if (accumulatedUsage) {
             console.info(
               JSON.stringify({
                 type: 'rovertito.usage',
@@ -314,8 +357,8 @@ export async function streamConversationMessage(
                 conversationId,
                 channel,
                 model,
-                usage: lastUsage,
-                status: terminalStatus,
+                usage: accumulatedUsage,
+                status: terminal.terminalStatus,
               }),
             );
           }
@@ -325,15 +368,19 @@ export async function streamConversationMessage(
 
         const statusEvent: RoveritoSseEvent = {
           type: 'rovertito.status',
-          status: terminalStatus,
-          usage: lastUsage,
-          error: terminalError,
+          status: terminal.terminalStatus,
+          usage: accumulatedUsage,
+          error: terminal.terminalError,
         };
         safeEnqueue(statusEvent);
         safeClose();
+        resolveGeneration();
       }
     },
   });
+
+  // Mantiene la isolate hasta persistir, aunque el cliente cierre el SSE.
+  ctx.waitUntil(generationDone);
 
   return new Response(readable, {
     status: 200,

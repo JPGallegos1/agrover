@@ -113,12 +113,13 @@ export async function handlePostConversationMessage(
   request: Request,
   env: Env,
   runId: string,
+  ctx: ExecutionContext,
 ): Promise<Response> {
   try {
     const url = new URL(request.url);
     const body = await parseMessageBody(request);
     const channel = resolveChannel(url.searchParams.get('channel'), body.channel);
-    const response = await streamConversationMessage(env, runId, body.content, channel);
+    const response = await streamConversationMessage(env, runId, body.content, ctx, channel);
     return withCors(response, env, request);
   } catch (error) {
     const known = handleKnownErrors(error, env, request);

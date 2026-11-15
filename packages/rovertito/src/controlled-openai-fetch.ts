@@ -100,6 +100,9 @@ function buildFactualReply(outputs: Array<{ output: string }>): string {
       if (typeof parsed.runId === 'string') {
         snippets.push(`Ejecución ${parsed.runId}`);
       }
+      if (typeof parsed.runStatus === 'string') {
+        snippets.push(`estado canónico ${parsed.runStatus}`);
+      }
       if (typeof parsed.linkStatus === 'string') {
         snippets.push(
           `enlace ${parsed.linkStatus}` +
@@ -309,15 +312,44 @@ function textSse(text: string): Response {
   );
 }
 
+export type ControlledOpenAiFetchMode = 'ok' | 'http_error';
+
+export interface ControlledOpenAiFetchOptions {
+  /** `http_error` simula un fallo HTTP del proveedor (p. ej. 429) sin llamar a OpenAI real. */
+  mode?: ControlledOpenAiFetchMode;
+  /** Código HTTP del fallo cuando `mode === 'http_error'` (por defecto 429). */
+  errorStatus?: number;
+  /** Mensaje de error expuesto al cliente. */
+  errorMessage?: string;
+}
+
 /**
  * Sustituto controlado de la frontera HTTP de OpenAI Responses.
  * Primera vuelta: solicita get_available_context; luego responde citando salidas de herramientas.
  */
-export function createControlledOpenAiFetch(): OpenAiHttpFetch {
+export function createControlledOpenAiFetch(
+  options: ControlledOpenAiFetchOptions = {},
+): OpenAiHttpFetch {
+  const mode = options.mode ?? 'ok';
   return async (input, init) => {
     const url = String(input);
     if (!url.includes('/v1/responses')) {
       return new Response(JSON.stringify({ error: 'not_found' }), { status: 404 });
+    }
+
+    if (mode === 'http_error') {
+      const status = options.errorStatus ?? 429;
+      const message = options.errorMessage ?? 'Cuota del proveedor agotada (fixture controlado)';
+      return new Response(
+        JSON.stringify({
+          error: {
+            message,
+            type: 'insufficient_quota',
+            code: 'insufficient_quota',
+          },
+        }),
+        { status, headers: { 'Content-Type': 'application/json' } },
+      );
     }
 
     const rawBody = init?.body ? String(init.body) : '{}';

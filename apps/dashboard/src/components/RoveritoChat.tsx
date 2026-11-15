@@ -32,6 +32,10 @@ export function RoveritoChat({ runId }: { runId: string }) {
   } = useRoveritoConversation(runId, 'dashboard');
 
   useEffect(() => {
+    setDraft('');
+  }, [runId]);
+
+  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages.length, streamingText, isStreaming]);
 

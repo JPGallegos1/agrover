@@ -56,6 +56,10 @@ export function WhatsAppSimulated({
     sendMessage,
   } = useRoveritoConversation(runId, WHATSAPP_CHANNEL);
 
+  useEffect(() => {
+    setDraft('');
+  }, [runId]);
+
   const observationsById = useMemo(
     () => indexObservationsById(observations),
     [observations],
