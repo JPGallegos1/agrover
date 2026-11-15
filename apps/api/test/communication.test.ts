@@ -1,9 +1,16 @@
 import type {
   MissionAvailableContext,
   MissionLinkState,
+  MissionObservation,
   MissionWsServerMessage,
 } from '@agrover/contracts';
-import { shouldReplaceLink, shouldReplaceStatus } from '@agrover/contracts';
+import {
+  createEmptyMissionLiveState,
+  isSnapshotMetaStale,
+  reduceMissionLiveMessage,
+  shouldReplaceLink,
+  shouldReplaceStatus,
+} from '@agrover/contracts';
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
@@ -263,7 +270,7 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(context.noticeIds.length).toBe(notices.notices.length);
   });
 
-  it('reintentar start durante el corte conserva recepción y ubicaciones en el link WS', async () => {
+  it('reintentar start durante el corte no borra recepción/ubicación del estado vivo', async () => {
     const created = await createRun();
 
     const upgrade = await exports.default.fetch(
@@ -323,30 +330,58 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     for (let step = 0; step <= DEMO_DISCONNECT_START_STEP_INDEX; step += 1) {
       await advanceWallToStep(created.runId, step);
     }
+    await waitFor((item) => item.type === 'link' && item.link.status === 'disconnected');
 
     const during = await getRun(created.runId);
     expect(during.link.status).toBe('disconnected');
     expect(during.link.lastReceivedAt).not.toBeNull();
     expect(during.link.lastKnownByRover.length).toBeGreaterThan(0);
 
+    // Estado vivo del cliente tras el corte (recepción + ubicación).
+    let live = createEmptyMissionLiveState();
+    for (const message of messages) {
+      live = reduceMissionLiveMessage(live, message, created.runId);
+    }
+    expect(live.link?.lastReceivedAt).toBe(during.link.lastReceivedAt);
+    expect(live.link?.lastKnownByRover.length).toBeGreaterThan(0);
+    const liveReceivedAt = live.link?.lastReceivedAt;
+    const liveKnown = live.link?.lastKnownByRover;
+
     messages.length = 0;
     await startRun(created.runId);
-    const resumed = await waitFor(
-      (item) => item.type === 'status' && item.status === 'running',
-    );
-    expect(resumed.type).toBe('status');
-    if (resumed.type !== 'status') {
-      return;
-    }
-    expect(resumed.link.status).toBe('disconnected');
-    expect(resumed.link.lastReceivedAt).toBe(during.link.lastReceivedAt);
-    expect(resumed.link.lastKnownByRover.length).toBe(during.link.lastKnownByRover.length);
-    expect(resumed.link.lastReceivedAgeMs).toBeTypeOf('number');
+
+    // El start repetido no debe rebroadcast status/link que pise el estado vivo.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(messages.some((item) => item.type === 'status')).toBe(false);
+
+    // Aun si llegara un status con la misma secuencia y link vacío, el reducer conserva.
+    const wipingStatus: MissionWsServerMessage = {
+      type: 'status',
+      runId: created.runId,
+      status: 'running',
+      confirmedSequence: live.confirmedSequence,
+      totalSequences: live.totalSequences,
+      link: {
+        status: 'disconnected',
+        lastReceivedAt: null,
+        lastReceivedAgeMs: null,
+        lastKnownByRover: [],
+        pendingCaptureCount: during.link.pendingCaptureCount,
+        sourceSequence: during.link.sourceSequence,
+      },
+    };
+    live = reduceMissionLiveMessage(live, wipingStatus, created.runId);
+    expect(live.link?.lastReceivedAt).toBe(liveReceivedAt);
+    expect(live.link?.lastKnownByRover).toEqual(liveKnown);
+
+    const afterRetry = await getRun(created.runId);
+    expect(afterRetry.link.lastReceivedAt).toBe(during.link.lastReceivedAt);
+    expect(afterRetry.link.lastKnownByRover.length).toBe(during.link.lastKnownByRover.length);
     socket.close(1000, 'done');
   });
 });
 
-describe('Watermark de link/status en el cliente vivo', () => {
+describe('Watermark de link/status en el cliente vivo (casos bloqueantes)', () => {
   const baseLink = (overrides: Partial<MissionLinkState> = {}): MissionLinkState => ({
     status: 'disconnected',
     lastReceivedAt: '2025-12-01T00:00:10.000Z',
@@ -366,8 +401,69 @@ describe('Watermark de link/status en el cliente vivo', () => {
     ...overrides,
   });
 
-  it('rechaza un link de snapshot atrasado tras la recuperación', () => {
-    const current = baseLink({
+  const observation = (sequence: number, runId = 'run-1'): MissionObservation => ({
+    observationId: `obs-${sequence}`,
+    runId,
+    sequence,
+    roverId: 'rover-1',
+    capturedAt: '2025-12-01T00:00:00.000Z',
+    receivedAt: '2025-12-01T00:00:00.000Z',
+    delayedDelivery: false,
+    payload: {
+      kind: 'rover_sample',
+      provenance: 'synthetic',
+      roverId: 'rover-1',
+      roverLabel: 'T.A.T.U. 1',
+      position: { latitude: -32.9, longitude: -60.7 },
+      batteryPercent: 90,
+      roverStatus: 'active',
+      measurements: [],
+      simulatedAt: '2025-12-01T00:00:00.000Z',
+      stepIndex: sequence,
+    },
+  });
+
+  it('start repetido con misma secuencia no borra recepción/ubicación del estado vivo', () => {
+    const rich = baseLink();
+    let state = createEmptyMissionLiveState();
+    state = reduceMissionLiveMessage(
+      state,
+      {
+        type: 'link',
+        runId: 'run-1',
+        link: rich,
+      },
+      'run-1',
+    );
+    expect(state.link?.lastReceivedAt).toBe(rich.lastReceivedAt);
+
+    state = reduceMissionLiveMessage(
+      state,
+      {
+        type: 'status',
+        runId: 'run-1',
+        status: 'running',
+        confirmedSequence: linkCursorConfirmed(rich),
+        totalSequences: 24,
+        link: {
+          ...rich,
+          lastReceivedAt: null,
+          lastReceivedAgeMs: null,
+          lastKnownByRover: [],
+        },
+      },
+      'run-1',
+    );
+
+    expect(state.link?.lastReceivedAt).toBe(rich.lastReceivedAt);
+    expect(state.link?.lastKnownByRover).toEqual(rich.lastKnownByRover);
+    expect(shouldReplaceLink(rich, { ...rich, lastReceivedAt: null, lastKnownByRover: [] })).toBe(
+      false,
+    );
+  });
+
+  it('snapshot viejo no revierte el link tras recuperación (orden por secuencia)', () => {
+    const recovered = baseLink({
       status: 'connected',
       pendingCaptureCount: 0,
       sourceSequence: 14,
@@ -382,27 +478,64 @@ describe('Watermark de link/status en el cliente vivo', () => {
         },
       ],
     });
-    const stale = baseLink({
+    const staleOutage = baseLink({
       status: 'disconnected',
       pendingCaptureCount: 4,
       sourceSequence: 6,
     });
-    expect(shouldReplaceLink(current, stale)).toBe(false);
-  });
 
-  it('rechaza un fallback vacío que borraría recepción conocida', () => {
-    const current = baseLink();
-    const emptyFallback = baseLink({
-      lastReceivedAt: null,
-      lastReceivedAgeMs: null,
-      lastKnownByRover: [],
-    });
-    expect(shouldReplaceLink(current, emptyFallback)).toBe(false);
-  });
+    let state = createEmptyMissionLiveState();
+    state = reduceMissionLiveMessage(
+      state,
+      {
+        type: 'link',
+        runId: 'run-1',
+        link: recovered,
+      },
+      'run-1',
+    );
+    state = reduceMissionLiveMessage(
+      state,
+      {
+        type: 'observation',
+        observation: observation(14),
+      },
+      'run-1',
+    );
+    expect(state.link?.status).toBe('connected');
+    expect(state.confirmedSequence).toBe(14);
 
-  it('no aplica status con confirmedSequence menor', () => {
-    expect(shouldReplaceStatus(10, 'running', 6, 'running')).toBe(false);
-    expect(shouldReplaceStatus(10, 'running', 10, 'running')).toBe(true);
-    expect(shouldReplaceStatus(10, 'completed', 10, 'running')).toBe(false);
+    expect(
+      isSnapshotMetaStale(
+        { confirmedSequence: state.confirmedSequence, link: state.link },
+        { confirmedSequence: 6, link: staleOutage },
+      ),
+    ).toBe(true);
+
+    state = reduceMissionLiveMessage(
+      state,
+      {
+        type: 'snapshot',
+        runId: 'run-1',
+        status: 'running',
+        confirmedSequence: 6,
+        totalSequences: 24,
+        link: staleOutage,
+        observations: [observation(1), observation(2)],
+        notices: [],
+      },
+      'run-1',
+    );
+
+    expect(state.link?.status).toBe('connected');
+    expect(state.link?.sourceSequence).toBe(14);
+    expect(state.link?.pendingCaptureCount).toBe(0);
+    expect(state.observations.some((item) => item.sequence === 14)).toBe(true);
+    expect(shouldReplaceLink(recovered, staleOutage)).toBe(false);
+    expect(shouldReplaceStatus(14, 'running', 6, 'running')).toBe(false);
   });
 });
+
+function linkCursorConfirmed(link: MissionLinkState): number {
+  return Math.max(0, link.sourceSequence - link.pendingCaptureCount);
+}

@@ -381,10 +381,18 @@ export interface ApiErrorBody {
   code?: string;
 }
 
+/** Cursor de enlace para ordenar por secuencia (fuente, luego confirmados). */
+export function linkCursor(link: MissionLinkState): { source: number; confirmed: number } {
+  return {
+    source: link.sourceSequence,
+    confirmed: Math.max(0, link.sourceSequence - link.pendingCaptureCount),
+  };
+}
+
 /**
  * Watermark de metadata de enlace en el cliente WS.
- * Evita que un snapshot/status atrasado restaure desconexión, pendientes
- * u olvide recepción/ubicaciones ya vistas tras la recuperación.
+ * Sólo acepta link con secuencia estrictamente mayor; en empate preserva el estado vivo
+ * (un start repetido o snapshot viejo no debe borrar recepción/ubicación).
  */
 export function shouldReplaceLink(
   current: MissionLinkState | null,
@@ -397,33 +405,24 @@ export function shouldReplaceLink(
     return true;
   }
 
-  if (incoming.sourceSequence !== current.sourceSequence) {
-    return incoming.sourceSequence > current.sourceSequence;
+  const currentCursor = linkCursor(current);
+  const incomingCursor = linkCursor(incoming);
+
+  if (incomingCursor.source !== currentCursor.source) {
+    return incomingCursor.source > currentCursor.source;
+  }
+  if (incomingCursor.confirmed !== currentCursor.confirmed) {
+    return incomingCursor.confirmed > currentCursor.confirmed;
   }
 
-  // Misma fuente: más confirmado ⇒ menos pending.
-  if (incoming.pendingCaptureCount !== current.pendingCaptureCount) {
-    return incoming.pendingCaptureCount < current.pendingCaptureCount;
-  }
-
-  // No borrar recepción/ubicaciones conocidas con un fallback vacío.
-  if (current.lastReceivedAt != null && incoming.lastReceivedAt == null) {
-    return false;
-  }
-  if (incoming.lastKnownByRover.length < current.lastKnownByRover.length) {
-    return false;
-  }
-
-  // Preferir connected (post-recuperación) sobre disconnected obsoleto.
-  if (incoming.status !== current.status) {
-    return incoming.status === 'connected';
-  }
-
-  // Empate: aceptar para refrescar antigüedad.
-  return true;
+  // Misma secuencia: conservar el estado vivo existente.
+  return false;
 }
 
-/** Aplica status sólo si no es una proyección más vieja que la ya vista. */
+/**
+ * Aplica status sólo si el confirmedSequence entrante no es anterior.
+ * En empate de secuencia no pisa un completed ya visto.
+ */
 export function shouldReplaceStatus(
   currentConfirmed: number,
   currentStatus: MissionRunStatus | null,
@@ -439,12 +438,198 @@ export function shouldReplaceStatus(
   if (currentStatus == null) {
     return true;
   }
+  if (currentStatus === 'completed') {
+    return incomingStatus === 'completed';
+  }
   if (incomingStatus === 'completed') {
     return true;
   }
-  if (currentStatus === 'completed') {
+  // Empate running/pending: no hay razón para pisar el status vivo.
+  return false;
+}
+
+/**
+ * ¿El snapshot trae metadata (status/link) anterior al estado vivo?
+ * Orden: confirmedSequence; si hay link, también su cursor de fuente/confirmados.
+ */
+export function isSnapshotMetaStale(
+  current: {
+    confirmedSequence: number;
+    link: MissionLinkState | null;
+  },
+  snapshot: {
+    confirmedSequence: number;
+    link: MissionLinkState | null | undefined;
+  },
+): boolean {
+  if (snapshot.confirmedSequence < current.confirmedSequence) {
+    return true;
+  }
+  if (!current.link || !snapshot.link) {
     return false;
   }
-  return true;
+  const currentCursor = linkCursor(current.link);
+  const snapshotCursor = linkCursor(snapshot.link);
+  if (snapshotCursor.source < currentCursor.source) {
+    return true;
+  }
+  if (
+    snapshotCursor.source === currentCursor.source &&
+    snapshotCursor.confirmed < currentCursor.confirmed
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Estado vivo acumulado por el cliente WS (sin el flag connected del socket). */
+export interface MissionLiveReduceState {
+  status: MissionRunStatus | null;
+  confirmedSequence: number;
+  totalSequences: number | null;
+  observations: MissionObservation[];
+  notices: MissionNotice[];
+  link: MissionLinkState | null;
+}
+
+function mergeLiveObservations(
+  current: MissionObservation[],
+  incoming: MissionObservation[],
+): MissionObservation[] {
+  const bySequence = new Map<number, MissionObservation>();
+  for (const observation of current) {
+    bySequence.set(observation.sequence, observation);
+  }
+  for (const observation of incoming) {
+    bySequence.set(observation.sequence, observation);
+  }
+  return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
+}
+
+function mergeLiveNotices(
+  current: MissionNotice[],
+  incoming: MissionNotice[],
+): MissionNotice[] {
+  const byId = new Map<string, MissionNotice>();
+  for (const notice of current) {
+    byId.set(notice.noticeId, notice);
+  }
+  for (const notice of incoming) {
+    byId.set(notice.noticeId, notice);
+  }
+  return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+}
+
+export function createEmptyMissionLiveState(): MissionLiveReduceState {
+  return {
+    status: null,
+    confirmedSequence: 0,
+    totalSequences: null,
+    observations: [],
+    notices: [],
+    link: null,
+  };
+}
+
+/**
+ * Aplica un mensaje WS al estado vivo.
+ * - Observaciones/avisos: merge por identidad (filtrados por runId).
+ * - Link/status: watermark por secuencia; start repetido o snapshot viejo no pisan.
+ */
+export function reduceMissionLiveMessage(
+  state: MissionLiveReduceState,
+  message: MissionWsServerMessage,
+  runId: string,
+): MissionLiveReduceState {
+  if (message.type === 'snapshot') {
+    const next: MissionLiveReduceState = {
+      ...state,
+      observations: mergeLiveObservations(
+        state.observations,
+        message.observations.filter((item) => item.runId === runId),
+      ),
+      notices: mergeLiveNotices(
+        state.notices,
+        (message.notices ?? []).filter((item) => item.runId === runId),
+      ),
+      confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
+      totalSequences: message.totalSequences ?? state.totalSequences,
+    };
+
+    if (
+      !isSnapshotMetaStale(
+        { confirmedSequence: state.confirmedSequence, link: state.link },
+        { confirmedSequence: message.confirmedSequence, link: message.link },
+      )
+    ) {
+      if (
+        shouldReplaceStatus(
+          state.confirmedSequence,
+          state.status,
+          message.confirmedSequence,
+          message.status,
+        )
+      ) {
+        next.status = message.status;
+      }
+      if (shouldReplaceLink(state.link, message.link)) {
+        next.link = message.link;
+      }
+    }
+
+    return next;
+  }
+
+  if (message.type === 'observation') {
+    if (message.observation.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      observations: mergeLiveObservations(state.observations, [message.observation]),
+      confirmedSequence: Math.max(state.confirmedSequence, message.observation.sequence),
+    };
+  }
+
+  if (message.type === 'notice') {
+    if (message.notice.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      notices: mergeLiveNotices(state.notices, [message.notice]),
+    };
+  }
+
+  if (message.type === 'link') {
+    if (!shouldReplaceLink(state.link, message.link)) {
+      return state;
+    }
+    return { ...state, link: message.link };
+  }
+
+  if (message.type === 'status') {
+    const next: MissionLiveReduceState = {
+      ...state,
+      confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
+      totalSequences: message.totalSequences ?? state.totalSequences,
+    };
+    if (
+      shouldReplaceStatus(
+        state.confirmedSequence,
+        state.status,
+        message.confirmedSequence,
+        message.status,
+      )
+    ) {
+      next.status = message.status;
+    }
+    if (shouldReplaceLink(state.link, message.link)) {
+      next.link = message.link;
+    }
+    return next;
+  }
+
+  return state;
 }
 
