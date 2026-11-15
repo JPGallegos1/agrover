@@ -1,9 +1,12 @@
 import type { PowerDailyApiJson } from './client';
 import { POWER_FILL_VALUE } from './constants';
 
-/** Respuesta diaria controlada (histórico completo) para pruebas repetibles. */
+/** Respuesta diaria controlada alineada al período demo (2025-12-01 → 2025-12-15). */
 export function fixturePowerDailyOk(args?: {
-  includeMissingDay?: boolean;
+  /** Día con fill −999 explícito (cobertura parcial marcada como faltante). */
+  missingDateKey?: string;
+  /** Si true, omite días del body (la reconciliación del período los marca missing). */
+  omitFromDateKey?: string;
 }): PowerDailyApiJson {
   const days = [
     '20251201',
@@ -13,6 +16,14 @@ export function fixturePowerDailyOk(args?: {
     '20251205',
     '20251206',
     '20251207',
+    '20251208',
+    '20251209',
+    '20251210',
+    '20251211',
+    '20251212',
+    '20251213',
+    '20251214',
+    '20251215',
   ];
 
   const t2m: Record<string, number> = {};
@@ -21,18 +32,20 @@ export function fixturePowerDailyOk(args?: {
   const prectot: Record<string, number> = {};
 
   for (const [index, day] of days.entries()) {
+    if (args?.omitFromDateKey && day >= args.omitFromDateKey) {
+      continue;
+    }
+    if (args?.missingDateKey && day === args.missingDateKey) {
+      t2m[day] = POWER_FILL_VALUE;
+      rh2m[day] = POWER_FILL_VALUE;
+      ws2m[day] = POWER_FILL_VALUE;
+      prectot[day] = POWER_FILL_VALUE;
+      continue;
+    }
     t2m[day] = 20 + index * 0.5;
     rh2m[day] = 55 + index;
     ws2m[day] = 2 + index * 0.1;
     prectot[day] = index === 3 ? 12.5 : 0;
-  }
-
-  if (args?.includeMissingDay) {
-    const missing = '20251208';
-    t2m[missing] = POWER_FILL_VALUE;
-    rh2m[missing] = POWER_FILL_VALUE;
-    ws2m[missing] = POWER_FILL_VALUE;
-    prectot[missing] = POWER_FILL_VALUE;
   }
 
   return {
@@ -53,7 +66,7 @@ export function fixturePowerDailyOk(args?: {
       fill_value: POWER_FILL_VALUE,
       time_standard: 'UTC',
       start: '20251201',
-      end: args?.includeMissingDay ? '20251208' : '20251207',
+      end: '20251215',
     },
     messages: [],
   };
@@ -62,6 +75,8 @@ export function fixturePowerDailyOk(args?: {
 /** Fetch controlado que sirve la fixture OK (frontera HTTP de POWER). */
 export function createPowerFixtureFetch(options?: {
   includeMissingDay?: boolean;
+  omitTrailingDays?: boolean;
+  malformedBody?: boolean;
   status?: number;
   body?: unknown;
 }): (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> {
@@ -79,9 +94,16 @@ export function createPowerFixtureFetch(options?: {
       return new Response(`POWER error ${status}`, { status });
     }
 
-    const body = options?.body ?? fixturePowerDailyOk({
-      includeMissingDay: options?.includeMissingDay,
-    });
+    if (options?.malformedBody) {
+      return Response.json({}, { status: 200 });
+    }
+
+    const body =
+      options?.body ??
+      fixturePowerDailyOk({
+        missingDateKey: options?.includeMissingDay ? '20251208' : undefined,
+        omitFromDateKey: options?.omitTrailingDays ? '20251208' : undefined,
+      });
     return Response.json(body, { status: 200 });
   };
 }
