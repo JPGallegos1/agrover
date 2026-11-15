@@ -1,9 +1,11 @@
 import type {
+  MissionLinkState,
   MissionNotice,
   MissionObservation,
   MissionRunStatus,
   MissionWsServerMessage,
 } from '@agrover/contracts';
+import { isSnapshotMetaStale, shouldReplaceLink } from '@agrover/contracts';
 
 export interface MissionLiveState {
   status: MissionRunStatus | null;
@@ -11,6 +13,7 @@ export interface MissionLiveState {
   totalSequences: number | null;
   observations: MissionObservation[];
   notices: MissionNotice[];
+  link: MissionLinkState | null;
   connected: boolean;
 }
 
@@ -39,9 +42,12 @@ export function shouldAcceptMissionStatus(
   if (STATUS_RANK[incoming] < STATUS_RANK[current]) {
     return false;
   }
-  // Misma o mayor etapa, pero con cursor anterior: metadata obsoleta.
   if (incomingSequence < currentSequence) {
     return false;
+  }
+  // Empate de secuencia: no pisar el status vivo (p. ej. start repetido).
+  if (incomingSequence === currentSequence && current !== null) {
+    return STATUS_RANK[incoming] > STATUS_RANK[current];
   }
   return true;
 }
@@ -73,7 +79,7 @@ export function mergeNotices(current: MissionNotice[], incoming: MissionNotice[]
 
 /**
  * Aplica un mensaje del coordinador al estado vivo de la sesión.
- * Puro: usable en tests para reproducir carreras hello/start/snapshot.
+ * Puro: usable en tests para reproducir carreras hello/start/snapshot y link.
  */
 export function applyMissionLiveMessage(
   state: MissionLiveState,
@@ -81,20 +87,6 @@ export function applyMissionLiveMessage(
   runId: string,
 ): MissionLiveState {
   if (message.type === 'snapshot') {
-    if (
-      shouldAcceptMissionStatus(
-        state.status,
-        message.status,
-        state.confirmedSequence,
-        message.confirmedSequence,
-      )
-    ) {
-      state.status = message.status;
-    }
-    state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
-    if (message.totalSequences != null) {
-      state.totalSequences = message.totalSequences;
-    }
     state.observations = mergeObservations(
       state.observations,
       message.observations.filter((item) => item.runId === runId),
@@ -103,6 +95,32 @@ export function applyMissionLiveMessage(
       state.notices,
       (message.notices ?? []).filter((item) => item.runId === runId),
     );
+
+    const staleMeta = isSnapshotMetaStale(
+      { confirmedSequence: state.confirmedSequence, link: state.link },
+      { confirmedSequence: message.confirmedSequence, link: message.link },
+    );
+
+    if (!staleMeta) {
+      if (
+        shouldAcceptMissionStatus(
+          state.status,
+          message.status,
+          state.confirmedSequence,
+          message.confirmedSequence,
+        )
+      ) {
+        state.status = message.status;
+      }
+      if (shouldReplaceLink(state.link, message.link)) {
+        state.link = message.link;
+      }
+    }
+
+    state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
+    if (message.totalSequences != null) {
+      state.totalSequences = message.totalSequences;
+    }
     return state;
   }
 
@@ -123,6 +141,13 @@ export function applyMissionLiveMessage(
     return state;
   }
 
+  if (message.type === 'link') {
+    if (shouldReplaceLink(state.link, message.link)) {
+      state.link = message.link;
+    }
+    return state;
+  }
+
   if (message.type === 'status') {
     if (
       shouldAcceptMissionStatus(
@@ -133,6 +158,10 @@ export function applyMissionLiveMessage(
       )
     ) {
       state.status = message.status;
+    }
+    // Start repetido / misma secuencia: no reemplazar link (preserva recepción/ubicación).
+    if (shouldReplaceLink(state.link, message.link)) {
+      state.link = message.link;
     }
     state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
     if (message.totalSequences != null) {
@@ -150,6 +179,7 @@ export function createEmptyMissionLiveState(): MissionLiveState {
     totalSequences: null,
     observations: [],
     notices: [],
+    link: null,
     connected: false,
   };
 }

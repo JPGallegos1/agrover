@@ -20,6 +20,7 @@ export type MissionLiveListener = (state: MissionLiveState) => void;
  * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades.
  * No inventa observaciones ni avisos: sólo refleja lo que el coordinador ya persistió.
  * Tras `close()`, ignora open/message/close encolados para no mezclar ejecuciones.
+ * Link/status respetan watermark por secuencia (start repetido / snapshot viejo no pisan).
  */
 export function connectMissionSocket(
   runId: string,
@@ -39,6 +40,9 @@ export function connectMissionSocket(
       ...state,
       observations: [...state.observations],
       notices: [...state.notices],
+      link: state.link
+        ? { ...state.link, lastKnownByRover: [...state.link.lastKnownByRover] }
+        : null,
     });
   };
 
