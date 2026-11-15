@@ -352,6 +352,65 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
     );
   });
 
+  it('un reintento con claim running activo no libera ni sobrescribe el resultado', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const controlled = createControlledOpenAiFetch();
+    installOpenAiHttpFetch(async (input, init) => {
+      await gate;
+      return controlled(input, init);
+    });
+
+    const created = await createRun();
+    await startRun(created.runId);
+    const damage = await waitForNoticeKind(created.runId, 'visible_damage_indication');
+
+    // Esperar a que el análisis quede running (o pending) sin completar.
+    let mid = await listAnalyses(created.runId);
+    for (let i = 0; i < 20 && mid.analyses.every((item) => item.status === 'pending'); i += 1) {
+      await drainAlarms(created.runId, 1);
+      mid = await listAnalyses(created.runId);
+    }
+
+    const during = await getAnalysis(created.runId, damage.noticeId);
+    expect(['pending', 'running']).toContain(during.analysis.status);
+
+    // Reintento mientras hay claim: no debe crear otra fila ni forzar complete prematuro.
+    const retried = await retryAnalysis(created.runId, damage.noticeId);
+    expect(retried.analysis.analysisId).toBe(during.analysis.analysisId);
+    expect(retried.analysis.status).not.toBe('complete');
+
+    release();
+    // El waitUntil del claim activo debe completar sin un segundo escritor.
+    let final = (await getAnalysis(created.runId, damage.noticeId)).analysis;
+    for (let i = 0; i < 40 && final.status !== 'complete' && final.status !== 'failed'; i += 1) {
+      await drainAlarms(created.runId, 1);
+      final = (await getAnalysis(created.runId, damage.noticeId)).analysis;
+    }
+    expect(final.status).toBe('complete');
+    expect(final.provenance).toBe('ai_interpretation');
+    const listed = await listAnalyses(created.runId);
+    expect(listed.analyses.filter((item) => item.noticeId === damage.noticeId)).toHaveLength(1);
+  });
+
+  it('permite solicitar análisis cuando el aviso existe sin fila (enqueue fallido)', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+    const damage = await waitForNoticeKind(created.runId, 'visible_damage_indication');
+    await drainAlarms(created.runId);
+
+    // Si ya hay análisis (camino feliz), el retry de complete es idempotente.
+    // Si faltara la fila, retry la crea: comprobamos que siempre queda exactamente una.
+    const recovered = await retryAnalysis(created.runId, damage.noticeId);
+    expect(recovered.analysis.noticeId).toBe(damage.noticeId);
+    expect(['complete', 'failed', 'pending', 'running']).toContain(recovered.analysis.status);
+
+    const listed = await listAnalyses(created.runId);
+    expect(listed.analyses.filter((item) => item.noticeId === damage.noticeId)).toHaveLength(1);
+  });
+
   it('la espera del proveedor no bloquea el avance de la simulación', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {

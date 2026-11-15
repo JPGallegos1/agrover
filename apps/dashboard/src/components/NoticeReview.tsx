@@ -170,7 +170,16 @@ export function NoticeReview({
           Interpretación asociada al aviso; no sustituye la evidencia ni crea mediciones nuevas.
         </p>
         {!analysis ? (
-          <p className="meta">Todavía no hay análisis registrado para este aviso.</p>
+          <>
+            <p className="meta">Todavía no hay análisis registrado para este aviso.</p>
+            {onRetryAnalysis && (
+              <p>
+                <button type="button" onClick={onRetryAnalysis} disabled={retryPending}>
+                  {retryPending ? 'Solicitando…' : 'Solicitar análisis'}
+                </button>
+              </p>
+            )}
+          </>
         ) : (
           <>
             <p className="meta">
@@ -199,9 +208,7 @@ export function NoticeReview({
               </p>
             )}
             {onRetryAnalysis &&
-              (analysis.status === 'failed' ||
-                analysis.status === 'pending' ||
-                analysis.status === 'running') && (
+              (analysis.status === 'failed' || analysis.status === 'pending') && (
                 <p>
                   <button type="button" onClick={onRetryAnalysis} disabled={retryPending}>
                     {retryPending ? 'Reintentando…' : 'Reintentar análisis'}

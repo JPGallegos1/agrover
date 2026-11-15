@@ -98,6 +98,7 @@ export function connectMissionSocket(
       state.link = message.link;
       state.observations = mergeObservations([], message.observations);
       state.notices = mergeNotices([], message.notices ?? []);
+      state.analyses = mergeAnalyses([], message.analyses ?? []);
       emit();
       return;
     }

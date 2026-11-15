@@ -15,13 +15,19 @@ import {
   findMissionRunById,
   insertFindingIfAbsent,
   insertObservationIfAbsent,
+  listEventAnalysesByRun,
   listFindingsByRun,
   listObservationsByRun,
   updateMissionRunLinkState,
 } from '@agrover/db';
 import { DurableObject } from 'cloudflare:workers';
 
-import { enqueueEventAnalysis, processEventAnalysis } from '../ai/event-analysis';
+import {
+  enqueueEventAnalysis,
+  processEventAnalysis,
+  reconcileMissingEventAnalyses,
+  rowToEventAnalysis,
+} from '../ai/event-analysis';
 import { buildMissionLinkStateFromRows } from '../runs/link-state';
 import { rowToMissionNotice, rowToMissionObservation } from '../runs/serialize';
 import { isDisconnectedStep } from '../simulation/demo-link';
@@ -438,20 +444,21 @@ export class MissionRunCoordinator extends DurableObject<Env> {
 
     // Análisis de avisos relevantes: encolar en D1 y procesar fuera de la sección crítica
     // (waitUntil). La espera de OpenAI no debe frenar el tick ni el tablero (ADR-0008 / T7).
-    const analysesToProcess: EventAnalysis[] = [];
-    for (const notice of newlyPersistedNotices) {
-      try {
-        const analysis = await enqueueEventAnalysis(this.env, {
-          runId: checkpoint.runId,
-          notice,
-        });
+    const analysesToProcess = await this.enqueueAnalysesForNotices(
+      checkpoint.runId,
+      newlyPersistedNotices,
+    );
+    // Reconciliar avisos ya recibidos cuyo enqueue falló en un tick anterior.
+    try {
+      const reconciled = await reconcileMissingEventAnalyses(this.env, checkpoint.runId);
+      for (const analysis of reconciled) {
         this.broadcast({ type: 'analysis', analysis });
         if (analysis.status === 'pending' || analysis.status === 'failed') {
           analysesToProcess.push(analysis);
         }
-      } catch (error) {
-        console.error('No se pudo encolar el análisis del aviso', notice.noticeId, error);
       }
+    } catch (error) {
+      console.error('No se pudo reconciliar análisis faltantes', checkpoint.runId, error);
     }
 
     if (completed) {
@@ -475,6 +482,25 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const delay = Math.max(50, nextDueWall - Date.now());
     await this.ctx.storage.setAlarm(Date.now() + delay);
     this.scheduleAnalysisWork(analysesToProcess);
+  }
+
+  private async enqueueAnalysesForNotices(
+    runId: string,
+    notices: MissionNotice[],
+  ): Promise<EventAnalysis[]> {
+    const analysesToProcess: EventAnalysis[] = [];
+    for (const notice of notices) {
+      try {
+        const analysis = await enqueueEventAnalysis(this.env, { runId, notice });
+        this.broadcast({ type: 'analysis', analysis });
+        if (analysis.status === 'pending' || analysis.status === 'failed') {
+          analysesToProcess.push(analysis);
+        }
+      } catch (error) {
+        console.error('No se pudo encolar el análisis del aviso', notice.noticeId, error);
+      }
+    }
+    return analysesToProcess;
   }
 
   /**
@@ -532,6 +558,8 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const observations = rows.map(rowToMissionObservation);
     const noticeRows = await listFindingsByRun(db, runId);
     const notices = noticeRows.map(rowToMissionNotice);
+    const analysisRows = await listEventAnalysesByRun(db, runId);
+    const analyses = analysisRows.map(rowToEventAnalysis);
     const status = (run.status as MissionRunStatus) || 'pending';
     const link = buildMissionLinkStateFromRows(run, allRows);
 
@@ -544,6 +572,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       link,
       observations,
       notices,
+      analyses,
     });
   }
 

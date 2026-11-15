@@ -469,6 +469,8 @@ export type MissionWsServerMessage =
       link: MissionLinkState;
       observations: MissionObservation[];
       notices: MissionNotice[];
+      /** Análisis asociados a avisos ya recibidos (recuperación al reconectar). */
+      analyses?: EventAnalysis[];
     }
   | {
       type: 'observation';
