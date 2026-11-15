@@ -119,14 +119,40 @@ describe('recorrido visitante → comprensión del servicio', () => {
 });
 
 describe('video demostrativo', () => {
-  it('muestra su estado honestamente mientras falta el video del pitch', () => {
+  it('muestra la grabación de la demo con controles, poster y marco liquid glass', () => {
     const section = html.match(/<section[^>]*id="video"[\s\S]*?<\/section>/)[0];
+    const tag = section.match(/<video\b[^>]*>/)?.[0] ?? '';
+    for (const attr of ['controls', 'playsinline']) {
+      assert.match(tag, new RegExp(`\\b${attr}\\b`), `falta ${attr}`);
+    }
+    assert.match(tag, /preload="metadata"/);
+    assert.match(tag, /poster="\/assets\/video-rover-poster\.jpg"/);
+    assert.match(section, /<source src="\/assets\/video-rover\.mp4" type="video\/mp4"/);
+    assert.doesNotMatch(section, /Video en preparación|data-video-pending/);
+    assert.match(css, /\.video-frame\s*{[^}]*border-radius:\s*24px[^}]*backdrop-filter/);
+    assert.ok(statSync(join(publicDir, 'assets', 'video-rover.mp4')).size < 20 * 1024 * 1024);
+  });
+
+  it('muestra el video completo, sin zoom ni recorte', () => {
+    const frame = css.match(/\.video-frame\s*{([^}]*)}/)?.[1] ?? '';
+    assert.match(frame, /aspect-ratio:\s*16 \/ 9/);
+    assert.match(frame, /overflow:\s*hidden/);
+    assert.doesNotMatch(frame, /(^|[^-])height:/);
+    const video = css.match(/\.video-frame video\s*{([^}]*)}/)?.[1] ?? '';
+    assert.match(video, /width:\s*100%/);
+    assert.match(video, /height:\s*auto/);
+    assert.match(video, /object-fit:\s*contain/);
+    assert.match(video, /display:\s*block/);
+    assert.doesNotMatch(
+      css,
+      /video-bleed|data-video-modal|object-fit:\s*cover[^;]*;[^}]*}\s*\.video/,
+    );
+  });
+
+  it('describe honestamente lo que muestra', () => {
     const video = sectionText('video');
-    assert.match(video, /Video en preparación/);
-    assert.match(video, /independiente del dashboard/);
-    assert.match(video, /no está sincronizada con la simulación/);
-    assert.doesNotMatch(section, /<video/);
-    assert.match(html, /<meta name="agrover:video-src" content="\/media\/[\w-]+\.mp4"/);
+    assert.match(video, /grabación del dashboard durante una misión simulada/);
+    assert.match(video, /no es una grabación de un rover operativo/);
   });
 });
 

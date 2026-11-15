@@ -499,42 +499,49 @@ strong {
 }
 
 /* ---------- Video ---------- */
+/*
+ * Marco liquid glass, igual que las tarjetas; ocupa todo el ancho del contenedor.
+ * Sin altura fija: toma la proporción del video (1920×1080) y overflow: hidden sólo respeta
+ * el border-radius, sin zoom ni recorte. content-box hace que la proporción sea la del área
+ * interior (sin el borde de 1px), así el video entra justo y el borde no le come un píxel.
+ */
 .video-frame {
   position: relative;
+  isolation: isolate;
+  box-sizing: content-box;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border: 2px dashed rgba(25, 56, 43, 0.35);
-  border-radius: var(--radius);
-  background: var(--salvia);
+  border: 1px solid rgba(245, 241, 231, 0.18);
+  border-radius: 24px;
+  background:
+    linear-gradient(135deg, rgba(245, 241, 231, 0.1), rgba(245, 241, 231, 0.03)), var(--verde-noche);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.video-frame::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: radial-gradient(
+    80% 60% at 0% 0%,
+    rgba(245, 241, 231, 0.08) 0%,
+    rgba(245, 241, 231, 0) 50%
+  );
+  content: '';
+  pointer-events: none;
 }
 
 .video-frame video {
   display: block;
   width: 100%;
-  height: 100%;
-  background: var(--casi-negro);
-}
-
-.video-pending {
-  display: grid;
-  place-content: center;
-  height: 100%;
-  padding: 1.5rem;
-  text-align: center;
-  color: var(--casi-negro);
-}
-
-.video-pending p {
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-.video-pending .video-pending-title {
-  margin-bottom: 0.5rem;
-  color: var(--verde-profundo);
-  font-size: 1.4rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  height: auto;
+  object-fit: contain;
+  background: var(--verde-noche);
 }
 
 /* ---------- Límites y cierre ---------- */
@@ -997,10 +1004,6 @@ strong {
 
   .band {
     padding: 3.5rem 0;
-  }
-
-  .video-frame {
-    aspect-ratio: 4 / 3;
   }
 
   /* La tabla de procedencia se apila para leerse sin desplazamiento lateral. */

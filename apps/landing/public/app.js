@@ -1,6 +1,6 @@
 /**
  * Mejoras progresivas de la landing. Sin JavaScript, los enlaces apuntan al dashboard
- * publicado y el video muestra su estado "en preparación".
+ * publicado y los videos se ven con sus controles nativos.
  */
 
 export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.lat';
@@ -33,32 +33,6 @@ function wireDashboardLinks() {
   for (const link of document.querySelectorAll('a[data-dashboard-link]')) {
     link.setAttribute('href', target);
   }
-}
-
-/** Muestra el video sólo si el activo existe; si no, conserva el estado "en preparación". */
-async function mountVideoIfAvailable() {
-  const slot = document.querySelector('[data-video-slot]');
-  const src = readMeta('agrover:video-src');
-  if (!slot || !src) {
-    return;
-  }
-  try {
-    const response = await fetch(src, { method: 'HEAD' });
-    const type = response.headers.get('content-type') ?? '';
-    if (!response.ok || !type.startsWith('video/')) {
-      return;
-    }
-  } catch {
-    return;
-  }
-  const video = document.createElement('video');
-  video.src = src;
-  video.controls = true;
-  video.preload = 'metadata';
-  video.playsInline = true;
-  video.setAttribute('aria-label', 'Animación 3D de la actuación propuesta de un T.A.T.U.');
-  slot.querySelector('[data-video-pending]')?.remove();
-  slot.append(video);
 }
 
 /**
@@ -332,5 +306,4 @@ if (typeof document !== 'undefined') {
   wireDashboardLinks();
   wireHeroVideo();
   wireContactForm();
-  void mountVideoIfAvailable();
 }

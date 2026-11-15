@@ -9,7 +9,6 @@
       content="Agrover amplía la capacidad de monitoreo del ingeniero agrónomo con rovers terrestres T.A.T.U., evidencia visual georreferenciada y la asistencia de RoVertito."
     />
     <meta name="agrover:dashboard-url" content="https://dash.agrover.lat" />
-    <meta name="agrover:video-src" content="/media/tatu-demo.mp4" />
     <link rel="icon" href="assets/logo/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="assets/logo/favicon-512.png" />
@@ -249,21 +248,17 @@
       <section id="video" class="band" aria-labelledby="video-title">
         <div class="wrap">
           <p class="eyebrow">Video demostrativo</p>
-          <h2 id="video-title">Cómo actuaría un T.A.T.U. en el campo</h2>
+          <h2 id="video-title">Un recorrido por la demo</h2>
           <p class="lede lede-narrow">
-            Una animación 3D que ilustra la actuación propuesta del rover. Es una pieza
-            independiente del dashboard: no está sincronizada con la simulación ni es una grabación
-            de un rover operativo. El fondo de la portada es un fragmento ilustrativo hecho con el
-            modelo 3D del T.A.T.U.
+            Una grabación del dashboard durante una misión simulada: el recorrido de los T.A.T.U.,
+            el contexto meteorológico de NASA POWER y las consultas a RoVertito. Los datos de la
+            misión son simulados; no es una grabación de un rover operativo. El fondo de la portada
+            es un fragmento ilustrativo hecho con el modelo 3D del T.A.T.U.
           </p>
-          <div class="video-frame" data-video-slot>
-            <div class="video-pending" data-video-pending>
-              <p class="video-pending-title">Video en preparación</p>
-              <p>
-                El equipo está produciendo el video completo del pitch. Mientras tanto, la demo
-                interactiva muestra el flujo completo con datos simulados.
-              </p>
-            </div>
+          <div class="video-frame">
+            <video controls preload="metadata" playsinline poster="/assets/video-rover-poster.jpg">
+              <source src="/assets/video-rover.mp4" type="video/mp4" />
+            </video>
           </div>
         </div>
       </section>
