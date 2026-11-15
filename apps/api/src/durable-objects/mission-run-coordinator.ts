@@ -174,17 +174,34 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       await this.ctx.storage.put('checkpoint', existing);
       await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
       await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
-      if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
+
+      // ADR-0010: D1 es canónico. Un start atrasado no puede resucitar running tras completed.
+      const canonicalStatus = this.canonicalRunStatus(run?.status);
+      if (canonicalStatus === 'running' && (await this.ctx.storage.getAlarm()) == null) {
         await this.ctx.storage.setAlarm(nowWall);
       }
-      // Start repetido: no rebroadcast status/link — el estado vivo del cliente ya es la
-      // fuente de verdad; un status con la misma secuencia no debe pisar recepción/ubicación.
+      // Rebroadcast status canónico (p. ej. completed tras handoff atrasado). El link sale de D1;
+      // el cliente ignora reemplazos a igual secuencia para no borrar recepción/ubicación viva.
+      const observationRows = await listObservationsByRun(db, body.runId);
+      const link =
+        run != null
+          ? buildMissionLinkStateFromRows(run, observationRows)
+          : this.fallbackLink(existing, existing.localConfirmedSequence);
+      this.broadcast({
+        type: 'status',
+        runId: body.runId,
+        status: canonicalStatus,
+        confirmedSequence: existing.localConfirmedSequence,
+        totalSequences: existing.totalSequences,
+        link,
+      });
       return Response.json({
         ok: true,
         runId: body.runId,
         totalSequences: existing.totalSequences,
         stepWallMs: existing.stepWallMs,
         resumed: true,
+        status: canonicalStatus,
       });
     }
 
@@ -192,6 +209,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const run = await findMissionRunById(db, body.runId);
     const confirmedSequence = run?.confirmedSequence ?? 0;
     const stepsDone = Math.floor(confirmedSequence / body.rovers.length);
+    const canonicalStatus = this.canonicalRunStatus(run?.status);
 
     const checkpoint: CoordinatorCheckpoint = {
       runId: body.runId,
@@ -212,10 +230,12 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
     await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
 
-    // Primera alarma inmediata: el handler calcula el atraso y emite el siguiente paso.
-    await this.ctx.storage.setAlarm(nowWall);
+    // Sólo rearma si D1 sigue en running (un handoff tardío puede llegar tras completed).
+    if (canonicalStatus === 'running') {
+      await this.ctx.storage.setAlarm(nowWall);
+    }
 
-    // Transición canónica running: evita que el cliente conserve pending del snapshot previo.
+    // Primer arranque: status canónico + link desde D1 (si hay historial).
     const observationRows = await listObservationsByRun(db, body.runId);
     const link =
       run != null
@@ -224,7 +244,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     this.broadcast({
       type: 'status',
       runId: body.runId,
-      status: 'running',
+      status: canonicalStatus,
       confirmedSequence,
       totalSequences,
       link,
@@ -236,7 +256,21 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       totalSequences,
       stepWallMs,
       resumed: false,
+      status: canonicalStatus,
     });
+  }
+
+  private canonicalRunStatus(status: string | null | undefined): MissionRunStatus {
+    if (
+      status === 'pending' ||
+      status === 'running' ||
+      status === 'paused' ||
+      status === 'completed' ||
+      status === 'failed'
+    ) {
+      return status;
+    }
+    return 'pending';
   }
 
   /**
@@ -337,6 +371,22 @@ export class MissionRunCoordinator extends DurableObject<Env> {
 
       confirmedSequence = Math.max(confirmedSequence, sequence);
 
+      // Asociación desde un paso anterior del mismo rover: otro momento/punto, sin simultaneidad.
+      const priorSequence = sequence - rovers.length;
+      const priorAssociation =
+        priorSequence >= 1
+          ? {
+              observationId: observationIdFor(checkpoint.runId, priorSequence),
+              payload: generateRoverSample({
+                seed,
+                sequence: priorSequence,
+                scenario,
+                rovers,
+                stepCount: checkpoint.stepCount || DEMO_STEP_COUNT,
+              }),
+            }
+          : null;
+
       const scripted = scriptedNoticeForSequence({
         runId: checkpoint.runId,
         sequence,
@@ -345,6 +395,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         scenario,
         rovers,
         createdAtIso: receivedAt.toISOString(),
+        priorAssociation,
       });
       if (scripted) {
         const noticeRow = await insertFindingIfAbsent(db, {

@@ -1,15 +1,18 @@
 import type { MissionWsServerMessage } from '@agrover/contracts';
-import {
-  createEmptyMissionLiveState,
-  reduceMissionLiveMessage,
-  type MissionLiveReduceState,
-} from '@agrover/contracts';
 
 import { missionWebSocketUrl } from './api';
+import {
+  applyMissionLiveMessage,
+  createEmptyMissionLiveState,
+  type MissionLiveState,
+} from './mission-live-state';
 
-export interface MissionLiveState extends MissionLiveReduceState {
-  connected: boolean;
-}
+export type { MissionLiveState } from './mission-live-state';
+export {
+  applyMissionLiveMessage,
+  createEmptyMissionLiveState,
+  shouldAcceptMissionStatus,
+} from './mission-live-state';
 
 export type MissionLiveListener = (state: MissionLiveState) => void;
 
@@ -27,21 +30,19 @@ export function connectMissionSocket(
   let socket: WebSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
-  let reduced: MissionLiveReduceState = createEmptyMissionLiveState();
-  let connected = false;
+  const state = createEmptyMissionLiveState();
 
   const emit = () => {
     if (closed) {
       return;
     }
     onChange({
-      ...reduced,
-      observations: [...reduced.observations],
-      notices: [...reduced.notices],
-      link: reduced.link
-        ? { ...reduced.link, lastKnownByRover: [...reduced.link.lastKnownByRover] }
+      ...state,
+      observations: [...state.observations],
+      notices: [...state.notices],
+      link: state.link
+        ? { ...state.link, lastKnownByRover: [...state.link.lastKnownByRover] }
         : null,
-      connected,
     });
   };
 
@@ -49,7 +50,7 @@ export function connectMissionSocket(
     if (closed) {
       return;
     }
-    reduced = reduceMissionLiveMessage(reduced, message, runId);
+    applyMissionLiveMessage(state, message, runId);
     emit();
   };
 
@@ -62,7 +63,7 @@ export function connectMissionSocket(
       if (closed) {
         return;
       }
-      connected = true;
+      state.connected = true;
       emit();
       socket?.send(JSON.stringify({ type: 'hello', afterSequence: 0 }));
     });
@@ -80,7 +81,7 @@ export function connectMissionSocket(
       if (closed) {
         return;
       }
-      connected = false;
+      state.connected = false;
       emit();
       reconnectTimer = setTimeout(connect, 1_200);
     });

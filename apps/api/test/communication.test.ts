@@ -350,9 +350,14 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     messages.length = 0;
     await startRun(created.runId);
 
-    // El start repetido no debe rebroadcast status/link que pise el estado vivo.
+    // El start repetido puede rebroadcast status canónico (p. ej. completed tras handoff
+    // atrasado); el watermark por secuencia no debe borrar recepción/ubicación viva.
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(messages.some((item) => item.type === 'status')).toBe(false);
+    for (const message of messages) {
+      live = reduceMissionLiveMessage(live, message, created.runId);
+    }
+    expect(live.link?.lastReceivedAt).toBe(liveReceivedAt);
+    expect(live.link?.lastKnownByRover).toEqual(liveKnown);
 
     // Aun si llegara un status con la misma secuencia y link vacío, el reducer conserva.
     const wipingStatus: MissionWsServerMessage = {
