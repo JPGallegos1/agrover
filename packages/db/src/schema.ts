@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Esquema D1 alineado con ADR-0010 / issue #3:
@@ -7,6 +7,8 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
  * T1 (#4): mission_runs conserva el snapshot de escenario y de rovers iniciales.
  * T2 (#5): cursor canónico (confirmed_sequence / total_sequences) y observaciones idempotentes.
  * T3 (#6): findings almacena hallazgos agronómicos y contingencias técnicas (payload JSON).
+ * T4 (#7): enlace rover↔plataforma (link_status / last_received_at / source_sequence).
+ * T5 (#8): power_contexts reutiliza antecedentes POWER por zona/período; mission_run_power_contexts los asocia a la ejecución.
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -22,6 +24,12 @@ export const missionRuns = sqliteTable('mission_runs', {
   confirmedSequence: integer('confirmed_sequence').notNull().default(0),
   /** Total de secuencias planificadas al iniciar; null mientras pending. */
   totalSequences: integer('total_sequences'),
+  /** Enlace de la fuente rover: connected | disconnected. */
+  linkStatus: text('link_status').notNull().default('connected'),
+  /** Momento de la última recepción confirmada por la plataforma. */
+  lastReceivedAt: integer('last_received_at', { mode: 'timestamp_ms' }),
+  /** Última secuencia capturada en la fuente (puede adelantar a confirmed durante un corte). */
+  sourceSequence: integer('source_sequence').notNull().default(0),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
@@ -71,4 +79,38 @@ export const conversations = sqliteTable('conversations', {
   channel: text('channel').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/**
+ * Snapshots inmutables de contexto NASA POWER por zona/período/parámetros.
+ * Varias filas pueden compartir cache_key (reintentos / carreras); sólo los `ready`
+ * se reutilizan. Una vez asociado a una ejecución, el snapshot no se reescribe.
+ */
+export const powerContexts = sqliteTable(
+  'power_contexts',
+  {
+    id: text('id').primaryKey(),
+    /** Clave de reutilización: comunidad + estándar temporal + coords + período + parámetros. */
+    cacheKey: text('cache_key').notNull(),
+    status: text('status').notNull(),
+    provider: text('provider').notNull(),
+    queriedAt: integer('queried_at', { mode: 'timestamp_ms' }).notNull(),
+    requestJson: text('request_json').notNull(),
+    /** Snapshot normalizado (serie + metadatos) o detalle de error; suficiente para explicar respuestas. */
+    payloadJson: text('payload_json').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [index('power_contexts_cache_key_idx').on(table.cacheKey)],
+);
+
+/** Asociación ejecución → contexto POWER utilizado (procedencia conservada por run). */
+export const missionRunPowerContexts = sqliteTable('mission_run_power_contexts', {
+  runId: text('run_id')
+    .primaryKey()
+    .references(() => missionRuns.id),
+  powerContextId: text('power_context_id')
+    .notNull()
+    .references(() => powerContexts.id),
+  attachedAt: integer('attached_at', { mode: 'timestamp_ms' }).notNull(),
 });

@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { MissionLinkState } from '@agrover/contracts';
+import { shouldReplaceLink } from '@agrover/contracts';
+
 import {
   applyMissionLiveMessage,
   createEmptyMissionLiveState,
   shouldAcceptMissionStatus,
 } from '../src/lib/mission-live-state.ts';
+
+function emptyLink(overrides: Partial<MissionLinkState> = {}): MissionLinkState {
+  return {
+    status: 'connected',
+    lastReceivedAt: null,
+    lastReceivedAgeMs: null,
+    lastKnownByRover: [],
+    pendingCaptureCount: 0,
+    sourceSequence: 0,
+    ...overrides,
+  };
+}
 
 describe('shouldAcceptMissionStatus', () => {
   it('acepta el primer status', () => {
@@ -39,7 +54,9 @@ describe('bug: snapshot atrasado no restaura pending', () => {
         status: 'pending',
         confirmedSequence: 0,
         totalSequences: null,
+        link: emptyLink(),
         observations: [],
+        notices: [],
       },
       runId,
     );
@@ -54,6 +71,7 @@ describe('bug: snapshot atrasado no restaura pending', () => {
         status: 'running',
         confirmedSequence: 0,
         totalSequences: 24,
+        link: emptyLink(),
       },
       runId,
     );
@@ -69,7 +87,9 @@ describe('bug: snapshot atrasado no restaura pending', () => {
         status: 'pending',
         confirmedSequence: 0,
         totalSequences: null,
+        link: emptyLink(),
         observations: [],
+        notices: [],
       },
       runId,
     );
@@ -88,6 +108,7 @@ describe('bug: snapshot atrasado no restaura pending', () => {
           roverId: 'rover-1',
           capturedAt: new Date(0).toISOString(),
           receivedAt: new Date(0).toISOString(),
+          delayedDelivery: false,
           payload: {
             kind: 'rover_sample',
             provenance: 'synthetic',
@@ -109,6 +130,107 @@ describe('bug: snapshot atrasado no restaura pending', () => {
   });
 });
 
+describe('bug: start repetido no borra recepción/ubicación del link vivo', () => {
+  it('reproduce link rico → status con misma secuencia y link vacío', () => {
+    const runId = 'run-cut';
+    const state = createEmptyMissionLiveState();
+    const rich = emptyLink({
+      status: 'disconnected',
+      lastReceivedAt: '2025-12-01T00:00:10.000Z',
+      lastReceivedAgeMs: 5_000,
+      lastKnownByRover: [
+        {
+          roverId: 'rover-1',
+          roverLabel: 'T.A.T.U. 1',
+          position: { latitude: -32.9, longitude: -60.7 },
+          capturedAt: '2025-12-01T00:00:10.000Z',
+          receivedAt: '2025-12-01T00:00:10.000Z',
+          sequence: 2,
+        },
+      ],
+      pendingCaptureCount: 3,
+      sourceSequence: 5,
+    });
+
+    applyMissionLiveMessage(state, { type: 'link', runId, link: rich }, runId);
+    assert.equal(state.link?.lastReceivedAt, rich.lastReceivedAt);
+
+    applyMissionLiveMessage(
+      state,
+      {
+        type: 'status',
+        runId,
+        status: 'running',
+        confirmedSequence: 2,
+        totalSequences: 24,
+        link: emptyLink({
+          status: 'disconnected',
+          pendingCaptureCount: 3,
+          sourceSequence: 5,
+        }),
+      },
+      runId,
+    );
+
+    assert.equal(state.link?.lastReceivedAt, rich.lastReceivedAt);
+    assert.equal(state.link?.lastKnownByRover.length, 1);
+    assert.equal(shouldReplaceLink(rich, emptyLink({ sourceSequence: 5, pendingCaptureCount: 3 })), false);
+  });
+});
+
+describe('bug: snapshot viejo no revierte link tras recuperación', () => {
+  it('reproduce link connected → snapshot disconnected anterior', () => {
+    const runId = 'run-recovery';
+    const state = createEmptyMissionLiveState();
+    const recovered = emptyLink({
+      status: 'connected',
+      lastReceivedAt: '2025-12-01T00:00:40.000Z',
+      lastReceivedAgeMs: 0,
+      lastKnownByRover: [
+        {
+          roverId: 'rover-1',
+          roverLabel: 'T.A.T.U. 1',
+          position: { latitude: -32.91, longitude: -60.71 },
+          capturedAt: '2025-12-01T00:00:40.000Z',
+          receivedAt: '2025-12-01T00:00:40.000Z',
+          sequence: 14,
+        },
+      ],
+      pendingCaptureCount: 0,
+      sourceSequence: 14,
+    });
+    const stale = emptyLink({
+      status: 'disconnected',
+      lastReceivedAt: '2025-12-01T00:00:10.000Z',
+      lastReceivedAgeMs: 5_000,
+      pendingCaptureCount: 4,
+      sourceSequence: 6,
+    });
+
+    applyMissionLiveMessage(state, { type: 'link', runId, link: recovered }, runId);
+    state.confirmedSequence = 14;
+
+    applyMissionLiveMessage(
+      state,
+      {
+        type: 'snapshot',
+        runId,
+        status: 'running',
+        confirmedSequence: 6,
+        totalSequences: 24,
+        link: stale,
+        observations: [],
+        notices: [],
+      },
+      runId,
+    );
+
+    assert.equal(state.link?.status, 'connected');
+    assert.equal(state.link?.sourceSequence, 14);
+    assert.equal(state.link?.pendingCaptureCount, 0);
+  });
+});
+
 describe('avisos en el estado vivo', () => {
   it('acumula notices del snapshot y del broadcast sin mezclar otro runId', () => {
     const runId = 'run-a';
@@ -122,6 +244,7 @@ describe('avisos en el estado vivo', () => {
         status: 'running',
         confirmedSequence: 4,
         totalSequences: 24,
+        link: emptyLink({ sourceSequence: 4 }),
         observations: [],
         notices: [
           {
@@ -137,6 +260,7 @@ describe('avisos en el estado vivo', () => {
             position: { latitude: 1, longitude: 2 },
             occurredAt: new Date(1_000).toISOString(),
             createdAt: new Date(2_000).toISOString(),
+            delayedDelivery: false,
             observationId: 'obs:run-a:4',
             evidence: null,
             associatedMeasurements: [],
@@ -166,6 +290,7 @@ describe('avisos en el estado vivo', () => {
           position: { latitude: 0, longitude: 0 },
           occurredAt: new Date(3_000).toISOString(),
           createdAt: new Date(4_000).toISOString(),
+          delayedDelivery: false,
           observationId: null,
           evidence: null,
           associatedMeasurements: [],
@@ -194,6 +319,7 @@ describe('avisos en el estado vivo', () => {
           position: { latitude: 3, longitude: 4 },
           occurredAt: new Date(5_000).toISOString(),
           createdAt: new Date(6_000).toISOString(),
+          delayedDelivery: false,
           observationId: 'obs:run-a:6',
           evidence: null,
           associatedMeasurements: [],

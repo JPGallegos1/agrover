@@ -15,11 +15,13 @@ import { sequenceToStepRover } from './demo-timeline';
 /**
  * Paso de misión (0-based) del indicio de daño visible.
  * Coincide con `soil_moisture` missing (`step % 5 === 4`) para ejercitar asociaciones no válidas.
+ * También cae dentro de la ventana de corte T4 (pasos 3–5).
  */
 export const DEMO_DAMAGE_STEP_INDEX = 4;
 /**
  * Paso de la contingencia técnica.
  * Coincide con `soil_ec` invalid (`step % 7 === 6`).
+ * Queda justo después de la recuperación del enlace (paso 6).
  */
 export const DEMO_CONTINGENCY_STEP_INDEX = 6;
 
@@ -102,6 +104,7 @@ function baseNoticeFields(args: {
   | 'position'
   | 'occurredAt'
   | 'createdAt'
+  | 'delayedDelivery'
   | 'observationId'
   | 'associatedMeasurements'
   | 'measurementsAssociationNote'
@@ -128,6 +131,7 @@ function baseNoticeFields(args: {
     position: { ...args.payload.position },
     occurredAt: args.payload.simulatedAt,
     createdAt: args.createdAtIso,
+    delayedDelivery: args.payload.delayedDelivery === true,
     observationId: args.observationId,
     associatedMeasurements,
     measurementsAssociationNote: MEASUREMENTS_ASSOCIATION_NOTE,

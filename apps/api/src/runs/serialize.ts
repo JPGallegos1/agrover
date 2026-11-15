@@ -1,4 +1,5 @@
 import type {
+  MissionLinkState,
   MissionNotice,
   MissionNoticeKind,
   MissionObservation,
@@ -10,6 +11,8 @@ import type {
   ScenarioContext,
 } from '@agrover/contracts';
 import type { FindingRow, MissionRunRow, ObservationRow } from '@agrover/db';
+
+import { buildMissionLinkState } from './link-state';
 
 function isMissionRunStatus(value: string): value is MissionRunStatus {
   return (
@@ -29,7 +32,10 @@ function isNoticeRecipient(value: string): value is NoticeRecipient {
   return value === 'agronomist' || value === 'operations';
 }
 
-export function rowToMissionRunDetail(row: MissionRunRow): MissionRunDetail {
+export function rowToMissionRunDetail(
+  row: MissionRunRow,
+  link?: MissionLinkState,
+): MissionRunDetail {
   const scenario = JSON.parse(row.scenarioJson) as ScenarioContext;
   const rovers = JSON.parse(row.roversJson) as RepresentedRover[];
   const status = isMissionRunStatus(row.status) ? row.status : 'pending';
@@ -41,6 +47,7 @@ export function rowToMissionRunDetail(row: MissionRunRow): MissionRunDetail {
     rovers,
     confirmedSequence: row.confirmedSequence ?? 0,
     totalSequences: row.totalSequences ?? null,
+    link: link ?? buildMissionLinkState(row, []),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -48,6 +55,7 @@ export function rowToMissionRunDetail(row: MissionRunRow): MissionRunDetail {
 
 export function rowToMissionObservation(row: ObservationRow): MissionObservation {
   const payload = JSON.parse(row.payloadJson) as RoverSamplePayload;
+  const delayedDelivery = payload.delayedDelivery === true;
   return {
     observationId: row.id,
     runId: row.runId,
@@ -55,7 +63,11 @@ export function rowToMissionObservation(row: ObservationRow): MissionObservation
     roverId: payload.roverId,
     capturedAt: row.capturedAt.toISOString(),
     receivedAt: (row.receivedAt ?? row.capturedAt).toISOString(),
-    payload,
+    delayedDelivery,
+    payload: {
+      ...payload,
+      delayedDelivery,
+    },
   };
 }
 
@@ -78,6 +90,7 @@ export function rowToMissionNotice(row: FindingRow): MissionNotice {
     runId: row.runId,
     kind,
     recipient,
+    delayedDelivery: payload.delayedDelivery === true,
     observationId: row.observationId ?? payload.observationId ?? null,
     createdAt: row.createdAt.toISOString(),
   };

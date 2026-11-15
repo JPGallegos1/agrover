@@ -1,15 +1,22 @@
-import type { MissionNotice, MissionObservation, MissionRunStatus } from '@agrover/contracts';
+import type {
+  MissionLinkState,
+  MissionNotice,
+  MissionObservation,
+  MissionRunStatus,
+} from '@agrover/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 
 import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
+import { PowerContextPanel } from '../components/PowerContextPanel';
 import {
   ApiClientError,
   createMissionRun,
   fetchMissionNotices,
   fetchMissionObservations,
+  fetchMissionPowerContext,
   fetchMissionRun,
   startMissionRun,
 } from '../lib/api';
@@ -27,6 +34,24 @@ function validityLabel(validity: MissionObservation['payload']['measurements'][n
     return 'faltante';
   }
   return 'inválida';
+}
+
+function formatAge(ageMs: number | null | undefined): string {
+  if (ageMs == null) {
+    return '—';
+  }
+  const seconds = Math.max(0, Math.round(ageMs / 1000));
+  if (seconds < 60) {
+    return `${seconds} s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return `${minutes} min ${rem} s`;
+}
+
+function isDelayedDelivery(observation: MissionObservation): boolean {
+  // Flag explícito del coordinador; no comparar reloj simulado vs pared.
+  return observation.delayedDelivery === true;
 }
 
 function MissionRunPage() {
@@ -54,11 +79,25 @@ function MissionRunPage() {
     enabled: Boolean(runQuery.data),
   });
 
+  const powerQuery = useQuery({
+    queryKey: ['runs', runId, 'power-context'],
+    queryFn: () => fetchMissionPowerContext(runId),
+    retry: false,
+    enabled: Boolean(runQuery.data),
+  });
+
   const [liveStatus, setLiveStatus] = useState<MissionRunStatus | null>(null);
   const [liveObservations, setLiveObservations] = useState<MissionObservation[]>([]);
   const [liveNotices, setLiveNotices] = useState<MissionNotice[]>([]);
+  const [liveLink, setLiveLink] = useState<MissionLinkState | null>(null);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     // Sesión activa: ignora callbacks de un socket ya cerrado al cambiar de runId.
@@ -66,6 +105,7 @@ function MissionRunPage() {
     setLiveStatus(null);
     setLiveObservations([]);
     setLiveNotices([]);
+    setLiveLink(null);
     setSelectedNoticeId(null);
     setSocketConnected(false);
 
@@ -80,13 +120,18 @@ function MissionRunPage() {
       // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
       setLiveObservations(state.observations.filter((item) => item.runId === runId));
       setLiveNotices(state.notices.filter((item) => item.runId === runId));
+      if (state.link) {
+        setLiveLink(state.link);
+      }
       if (state.notices.length > 0) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'notices'] });
       }
       if (
         state.status === 'running' ||
         state.status === 'completed' ||
-        state.confirmedSequence > 0
+        state.confirmedSequence > 0 ||
+        state.link?.status === 'disconnected' ||
+        (state.link?.pendingCaptureCount ?? 0) > 0
       ) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
       }
@@ -138,6 +183,12 @@ function MissionRunPage() {
   }, [notices, selectedNoticeId]);
 
   const status = liveStatus ?? runQuery.data?.status ?? null;
+  const link = liveLink ?? runQuery.data?.link ?? observationsQuery.data?.link ?? null;
+  const linkDisconnected = link?.status === 'disconnected';
+  const lastReceivedAgeMs =
+    link?.lastReceivedAt != null
+      ? Math.max(0, nowMs - new Date(link.lastReceivedAt).getTime())
+      : link?.lastReceivedAgeMs ?? null;
 
   const latestByRover = useMemo(() => {
     const map = new Map<string, MissionObservation>();
@@ -158,7 +209,7 @@ function MissionRunPage() {
       <h1>Ejecución de misión</h1>
       <p className="lede">
         Identidad <code>{runId}</code>. Recorrido y mediciones llegan desde la API/D1; el WebSocket
-        sólo anuncia novedades ya persistidas.
+        sólo anuncia novedades ya recibidas por la plataforma.
       </p>
 
       {runQuery.isPending && <p className="meta">Cargando ejecución…</p>}
@@ -236,6 +287,16 @@ function MissionRunPage() {
                 </dd>
               </div>
               <div>
+                <dt>Enlace rover</dt>
+                <dd>
+                  <span
+                    className={`badge${linkDisconnected ? ' badge-disconnected' : ' badge-connected'}`}
+                  >
+                    {linkDisconnected ? 'desconectado' : 'conectado'}
+                  </span>
+                </dd>
+              </div>
+              <div>
                 <dt>Secuencia confirmada</dt>
                 <dd>
                   {runQuery.data.confirmedSequence}
@@ -251,11 +312,68 @@ function MissionRunPage() {
             </dl>
           </section>
 
+          <section className="panel" aria-labelledby="link-heading">
+            <h2 id="link-heading">Comunicación con la fuente</h2>
+            <p className="meta" style={{ marginTop: 0 }}>
+              El corte simulado es del T.A.T.U., no de la plataforma. La misión predefinida puede
+              seguir capturando; el dashboard sólo muestra lo ya recibido.
+            </p>
+            <dl className="facts">
+              <div>
+                <dt>Estado del enlace</dt>
+                <dd>
+                  <span
+                    className={`badge${linkDisconnected ? ' badge-disconnected' : ' badge-connected'}`}
+                  >
+                    {linkDisconnected ? 'desconectado' : 'conectado'}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Antigüedad de la última recepción</dt>
+                <dd>{formatAge(lastReceivedAgeMs)}</dd>
+              </div>
+              <div>
+                <dt>Capturas pendientes del rover</dt>
+                <dd>{link?.pendingCaptureCount ?? 0}</dd>
+              </div>
+              <div>
+                <dt>Secuencia en fuente</dt>
+                <dd>{link?.sourceSequence ?? 0}</dd>
+              </div>
+            </dl>
+            {linkDisconnected && (
+              <div className="link-callout" role="status">
+                <p className="meta" style={{ margin: 0 }}>
+                  Sin datos recientes del rover. Lo que sigue es la{' '}
+                  <strong>última ubicación conocida</strong>, no la posición actual.
+                </p>
+                {(link?.lastKnownByRover.length ?? 0) === 0 ? (
+                  <p className="meta">Todavía no hubo ninguna recepción confirmada.</p>
+                ) : (
+                  <ul className="list">
+                    {link?.lastKnownByRover.map((fix) => (
+                      <li key={fix.roverId}>
+                        <strong>{fix.roverLabel}</strong>: {fix.position.latitude.toFixed(5)},{' '}
+                        {fix.position.longitude.toFixed(5)} · captura{' '}
+                        {new Date(fix.capturedAt).toLocaleTimeString()} · recibida{' '}
+                        {new Date(fix.receivedAt).toLocaleTimeString()} · antigüedad{' '}
+                        {formatAge(Math.max(0, nowMs - new Date(fix.receivedAt).getTime()))}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+
           <section className="panel" aria-labelledby="scenario-heading">
             <h2 id="scenario-heading">Escenario</h2>
             <p className="meta" style={{ marginTop: 0 }}>
               <span className="badge badge-synthetic">procedencia sintética</span>{' '}
-              {runQuery.data.scenario.name} (<code>{runQuery.data.scenario.key}</code>)
+              {runQuery.data.scenario.name} (<code>{runQuery.data.scenario.key}</code>). Las
+              mediciones locales del recorrido son sintéticas; los antecedentes POWER de abajo son
+              regionales reales y no se presentan como lecturas del rover.
             </p>
             <dl className="facts">
               <div>
@@ -282,6 +400,25 @@ function MissionRunPage() {
               </div>
             </dl>
           </section>
+
+          {powerQuery.isPending && (
+            <p className="meta">Consultando antecedentes regionales NASA POWER…</p>
+          )}
+          {powerQuery.isError && (
+            <section className="panel" aria-labelledby="power-error-heading">
+              <h2 id="power-error-heading">Antecedentes regionales (NASA POWER)</h2>
+              <div className="link-callout" role="status">
+                <p className="meta" style={{ margin: 0 }}>
+                  No se pudo obtener el contexto externo
+                  {powerQuery.error instanceof ApiClientError
+                    ? `: ${powerQuery.error.message}`
+                    : '.'}{' '}
+                  La misión sintética sigue disponible; no se inventan valores meteorológicos.
+                </p>
+              </div>
+            </section>
+          )}
+          {powerQuery.data && <PowerContextPanel power={powerQuery.data.power} />}
 
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>
@@ -327,9 +464,18 @@ function MissionRunPage() {
                           <strong>{notice.title}</strong>
                           <span className="meta">
                             {' '}
-                            · {new Date(notice.occurredAt).toLocaleTimeString()} ·{' '}
-                            {notice.roverLabel}
+                            · captura {new Date(notice.occurredAt).toLocaleTimeString()}
+                            {notice.delayedDelivery
+                              ? ` · recepción ${new Date(notice.createdAt).toLocaleTimeString()}`
+                              : ''}{' '}
+                            · {notice.roverLabel}
                           </span>
+                          {notice.delayedDelivery ? (
+                            <>
+                              {' '}
+                              <span className="badge badge-delayed">entrega tardía</span>
+                            </>
+                          ) : null}
                         </button>
                       </li>
                     );
@@ -341,7 +487,17 @@ function MissionRunPage() {
           </section>
 
           <section className="panel" aria-labelledby="telemetry-heading">
-            <h2 id="telemetry-heading">Estado y mediciones por rover</h2>
+            <h2 id="telemetry-heading">
+              {linkDisconnected
+                ? 'Última información conocida por rover'
+                : 'Estado y mediciones por rover'}
+            </h2>
+            {linkDisconnected && (
+              <p className="meta" style={{ marginTop: 0 }}>
+                Posiciones y lecturas con antigüedad {formatAge(lastReceivedAgeMs)}; no se
+                presentan como telemetría actual.
+              </p>
+            )}
             {latestByRover.length === 0 ? (
               <p className="meta">
                 Todavía no hay muestras confirmadas. Iniciá la simulación para ver el avance.
@@ -366,7 +522,7 @@ function MissionRunPage() {
                         </dd>
                       </div>
                       <div>
-                        <dt>Posición</dt>
+                        <dt>{linkDisconnected ? 'Última ubicación conocida' : 'Posición'}</dt>
                         <dd>
                           {observation.payload.position.latitude.toFixed(5)},{' '}
                           {observation.payload.position.longitude.toFixed(5)}
@@ -390,6 +546,9 @@ function MissionRunPage() {
                           <span className="meta">
                             {' '}
                             · captura {new Date(observation.capturedAt).toLocaleTimeString()}
+                            {isDelayedDelivery(observation)
+                              ? ` · recepción ${new Date(observation.receivedAt).toLocaleTimeString()}`
+                              : ''}
                           </span>
                         </li>
                       ))}
@@ -406,13 +565,21 @@ function MissionRunPage() {
               {observations.length} observación(es) · secuencia hasta{' '}
               {observationsQuery.data?.confirmedSequence ??
                 runQuery.data.confirmedSequence}
+              . Sólo incluye lo recibido por la plataforma.
             </p>
             <ol className="history-list">
               {observations.map((observation) => (
                 <li key={observation.observationId}>
                   <code>#{observation.sequence}</code> {observation.payload.roverLabel} · batería{' '}
-                  {observation.payload.batteryPercent}% ·{' '}
-                  {new Date(observation.payload.simulatedAt).toLocaleTimeString()}
+                  {observation.payload.batteryPercent}% · captura{' '}
+                  {new Date(observation.capturedAt).toLocaleTimeString()}
+                  {isDelayedDelivery(observation) ? (
+                    <>
+                      {' '}
+                      · recepción {new Date(observation.receivedAt).toLocaleTimeString()}{' '}
+                      <span className="badge badge-delayed">entrega tardía</span>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ol>

@@ -3,7 +3,9 @@ import type { ApiErrorBody, CreateMissionRunRequest } from '@agrover/contracts';
 import { withCors } from '../cors';
 import {
   createMissionRun,
+  getMissionAvailableContext,
   getMissionNotice,
+  getMissionPowerContext,
   getMissionRun,
   listMissionNotices,
   listMissionObservations,
@@ -154,6 +156,40 @@ export async function handleGetNotice(
 ): Promise<Response> {
   try {
     const body = await getMissionNotice(env, runId, noticeId);
+    return withCors(Response.json(body), env, request);
+  } catch (error) {
+    const known = handleKnownErrors(error, env, request);
+    if (known) {
+      return known;
+    }
+    throw error;
+  }
+}
+
+export async function handleGetAvailableContext(
+  request: Request,
+  env: Env,
+  runId: string,
+): Promise<Response> {
+  try {
+    const body = await getMissionAvailableContext(env, runId);
+    return withCors(Response.json(body), env, request);
+  } catch (error) {
+    const known = handleKnownErrors(error, env, request);
+    if (known) {
+      return known;
+    }
+    throw error;
+  }
+}
+
+export async function handleGetPowerContext(
+  request: Request,
+  env: Env,
+  runId: string,
+): Promise<Response> {
+  try {
+    const body = await getMissionPowerContext(env, runId);
     return withCors(Response.json(body), env, request);
   } catch (error) {
     const known = handleKnownErrors(error, env, request);

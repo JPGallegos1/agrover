@@ -97,6 +97,11 @@ export interface RoverSamplePayload {
   simulatedAt: string;
   /** Paso de misión (0-based) del que proviene esta muestra. */
   stepIndex: number;
+  /**
+   * true si la plataforma la recibió tras un corte (buffer de la fuente).
+   * No se infiere de capturasimulada ≠ recepción de pared: son relojes distintos.
+   */
+  delayedDelivery?: boolean;
 }
 
 export interface MissionObservation {
@@ -106,6 +111,11 @@ export interface MissionObservation {
   roverId: string;
   capturedAt: string;
   receivedAt: string;
+  /**
+   * true si se entregó después de un corte de comunicación.
+   * Distinto de comparar `capturedAt` (reloj simulado) con `receivedAt` (pared).
+   */
+  delayedDelivery: boolean;
   payload: RoverSamplePayload;
 }
 
@@ -125,6 +135,158 @@ export interface MissionRunSummary {
   status: MissionRunStatus;
 }
 
+/**
+ * Estado del enlace de la fuente rover con la plataforma.
+ * El corte es del rover, no una caída de toda la plataforma (ADR-0005 / T4).
+ */
+export type RoverLinkStatus = 'connected' | 'disconnected';
+
+/** Última ubicación conocida recibida por la plataforma para un T.A.T.U. */
+export interface LastKnownRoverFix {
+  roverId: string;
+  roverLabel: string;
+  position: GeoPosition;
+  /** Momento de captura en la fuente (ISO). */
+  capturedAt: string;
+  /** Momento de recepción en la plataforma (ISO). */
+  receivedAt: string;
+  sequence: number;
+}
+
+/**
+ * Vista pública del enlace rover↔plataforma.
+ * Durante un corte: desconexión + antigüedad de la última información recibida.
+ * `pendingCaptureCount` cuenta capturas de la fuente aún no recibidas (sin exponer su contenido).
+ */
+export interface MissionLinkState {
+  status: RoverLinkStatus;
+  /** Última recepción confirmada por la plataforma; null si aún no hubo. */
+  lastReceivedAt: string | null;
+  /**
+   * Antigüedad en ms de la última recepción respecto del reloj de pared.
+   * Presente cuando hay `lastReceivedAt` (útil durante el corte).
+   */
+  lastReceivedAgeMs: number | null;
+  /** Última ubicación conocida por rover, sólo con datos ya recibidos. */
+  lastKnownByRover: LastKnownRoverFix[];
+  /** Capturas en la fuente simulada todavía no recibidas por la plataforma. */
+  pendingCaptureCount: number;
+  /** Secuencia capturada en fuente (puede adelantar a confirmedSequence durante un corte). */
+  sourceSequence: number;
+}
+
+/**
+ * Parámetros meteorológicos POWER usados en la demo (comunidad AG).
+ * No son mediciones del T.A.T.U. ni umbrales de intervención.
+ */
+export type PowerParameterKey = 'T2M' | 'RH2M' | 'WS2M' | 'PRECTOTCORR';
+
+export interface PowerParameterDescriptor {
+  key: PowerParameterKey;
+  label: string;
+  /** Unidad reportada por POWER / comunidad AG. */
+  unit: string;
+}
+
+/**
+ * Estado de la consulta/persistencia del contexto externo.
+ * `absent` = respuesta sin datos meteorológicos usables (sin contexto); nunca equivale a ready.
+ */
+export type PowerContextStatus =
+  | 'ready'
+  | 'absent'
+  | 'unavailable'
+  | 'provider_error'
+  | 'rate_limited';
+
+/**
+ * Lectura diaria de un parámetro POWER.
+ * `missing` conserva fill (−999) o ausencia; `invalid` valores fuera de rango físico.
+ * Nunca se sustituye por ceros inventados ni se presenta fill como válido.
+ */
+export interface PowerDailyReading {
+  key: PowerParameterKey;
+  label: string;
+  unit: string;
+  value: number | null;
+  validity: Extract<MeasurementValidity, 'valid' | 'missing' | 'invalid'>;
+}
+
+/** Día de la serie regional (fecha en el estándar temporal declarado). */
+export interface PowerDailyPoint {
+  /** Fecha `YYYYMMDD` tal como la entrega POWER. */
+  dateKey: string;
+  /** Fecha ISO `YYYY-MM-DD` del mismo día. */
+  date: string;
+  readings: PowerDailyReading[];
+}
+
+/**
+ * Antecedente meteorológico regional real (NASA POWER) para la zona/período del escenario.
+ * Procedencia `external_power`: no es telemetría del rover, ni pronóstico, ni diagnóstico.
+ */
+export interface PowerRegionalContext {
+  contextId: string;
+  provenance: Extract<DataProvenance, 'external_power'>;
+  status: PowerContextStatus;
+  /** Identidad del servicio consultado (p. ej. POWER Daily API). */
+  provider: string;
+  /** Versión de API cuando el proveedor la informa; null si no hubo respuesta usable. */
+  apiVersion: string | null;
+  /** Fuentes meteorológicas declaradas (p. ej. MERRA2, GEOSIT). */
+  sources: string[];
+  community: 'AG';
+  timeStandard: 'LST' | 'UTC';
+  /**
+   * Escala espacial nativa del producto meteorológico POWER (celda regional).
+   * No equivale a una estación del lote.
+   */
+  spatialScale: string;
+  zone: ScenarioZone;
+  period: ScenarioPeriod;
+  parameters: PowerParameterDescriptor[];
+  /** Serie diaria; vacía si el estado no es `ready`. */
+  series: PowerDailyPoint[];
+  /** Momento en que Agrover obtuvo o reutilizó este contexto (ISO). */
+  queriedAt: string;
+  /** URL de la consulta POWER (sin credenciales; el endpoint es público). */
+  requestUrl: string | null;
+  /**
+   * Aviso contractual: distingue antecedentes regionales de mediciones sintéticas
+   * y niega uso como pronóstico o diagnóstico de plaga.
+   */
+  presentationNote: string;
+  /** Detalle de fallo o indisponibilidad; null cuando `status === 'ready'`. */
+  error: { code: string; message: string } | null;
+}
+
+export interface GetPowerContextResponse {
+  runId: RunId;
+  power: PowerRegionalContext;
+}
+
+/**
+ * Frontera explícita de consulta para consumidores de IA (RoVertito u otros).
+ * Sólo incluye lo ya recibido por la plataforma; nunca capturas pendientes del rover.
+ * El contexto POWER es regional real y queda referenciado cuando la ejecución lo tiene.
+ */
+export interface MissionAvailableContext {
+  runId: RunId;
+  availability: 'platform_received_only';
+  link: MissionLinkState;
+  confirmedSequence: number;
+  totalSequences: number | null;
+  observationIds: string[];
+  noticeIds: string[];
+  /** Contexto POWER de la ejecución, o null si aún no se adjuntó / no está disponible. */
+  power: PowerRegionalContext | null;
+  /**
+   * Nota contractual: qué puede usarse como contexto y qué queda fuera
+   * mientras el rover no haya entregado capturas pendientes.
+   */
+  note: string;
+}
+
 /** Vista pública de una ejecución: identidad, estado, escenario, rovers y cursor. */
 export interface MissionRunDetail {
   runId: RunId;
@@ -135,6 +297,8 @@ export interface MissionRunDetail {
   confirmedSequence: number;
   /** Total de secuencias planificadas; null mientras la ejecución no arrancó. */
   totalSequences: number | null;
+  /** Enlace rover↔plataforma (corte/recuperación). */
+  link: MissionLinkState;
   createdAt: string;
   updatedAt: string;
 }
@@ -152,6 +316,8 @@ export interface ListObservationsResponse {
   runId: RunId;
   confirmedSequence: number;
   totalSequences: number | null;
+  /** Enlace al momento de la consulta (sólo datos recibidos en `observations`). */
+  link: MissionLinkState;
   observations: MissionObservation[];
 }
 
@@ -226,9 +392,15 @@ export interface MissionNotice {
   roverId: string;
   roverLabel: string;
   position: GeoPosition;
-  /** Instantánea del reloj simulado en la que ocurre el aviso. */
+  /** Instantánea del reloj simulado en la que ocurre el aviso (captura). */
   occurredAt: string;
+  /** Momento de recepción en la plataforma. */
   createdAt: string;
+  /**
+   * true si el aviso se entregó tras un corte (misma semántica que observaciones).
+   * No se infiere comparando occurredAt (simulado) con createdAt (pared).
+   */
+  delayedDelivery: boolean;
   observationId: string | null;
   evidence: EvidenceReference | null;
   associatedMeasurements: AssociatedMeasurement[];
@@ -243,6 +415,8 @@ export interface MissionNotice {
 
 export interface ListNoticesResponse {
   runId: RunId;
+  /** Enlace al momento de la consulta (avisos = sólo los recibidos). */
+  link: MissionLinkState;
   notices: MissionNotice[];
 }
 
@@ -257,6 +431,7 @@ export type MissionWsServerMessage =
       status: MissionRunStatus;
       confirmedSequence: number;
       totalSequences: number | null;
+      link: MissionLinkState;
       observations: MissionObservation[];
       notices: MissionNotice[];
     }
@@ -269,11 +444,17 @@ export type MissionWsServerMessage =
       notice: MissionNotice;
     }
   | {
+      type: 'link';
+      runId: RunId;
+      link: MissionLinkState;
+    }
+  | {
       type: 'status';
       runId: RunId;
       status: MissionRunStatus;
       confirmedSequence: number;
       totalSequences: number | null;
+      link: MissionLinkState;
     }
   | {
       type: 'error';
@@ -292,3 +473,256 @@ export interface ApiErrorBody {
   error: string;
   code?: string;
 }
+
+/** Cursor de enlace para ordenar por secuencia (fuente, luego confirmados). */
+export function linkCursor(link: MissionLinkState): { source: number; confirmed: number } {
+  return {
+    source: link.sourceSequence,
+    confirmed: Math.max(0, link.sourceSequence - link.pendingCaptureCount),
+  };
+}
+
+/**
+ * Watermark de metadata de enlace en el cliente WS.
+ * Sólo acepta link con secuencia estrictamente mayor; en empate preserva el estado vivo
+ * (un start repetido o snapshot viejo no debe borrar recepción/ubicación).
+ */
+export function shouldReplaceLink(
+  current: MissionLinkState | null,
+  incoming: MissionLinkState | null | undefined,
+): boolean {
+  if (!incoming) {
+    return false;
+  }
+  if (!current) {
+    return true;
+  }
+
+  const currentCursor = linkCursor(current);
+  const incomingCursor = linkCursor(incoming);
+
+  if (incomingCursor.source !== currentCursor.source) {
+    return incomingCursor.source > currentCursor.source;
+  }
+  if (incomingCursor.confirmed !== currentCursor.confirmed) {
+    return incomingCursor.confirmed > currentCursor.confirmed;
+  }
+
+  // Misma secuencia: conservar el estado vivo existente.
+  return false;
+}
+
+/**
+ * Aplica status sólo si el confirmedSequence entrante no es anterior.
+ * En empate de secuencia no pisa un completed ya visto.
+ */
+export function shouldReplaceStatus(
+  currentConfirmed: number,
+  currentStatus: MissionRunStatus | null,
+  incomingConfirmed: number,
+  incomingStatus: MissionRunStatus,
+): boolean {
+  if (incomingConfirmed > currentConfirmed) {
+    return true;
+  }
+  if (incomingConfirmed < currentConfirmed) {
+    return false;
+  }
+  if (currentStatus == null) {
+    return true;
+  }
+  if (currentStatus === 'completed') {
+    return incomingStatus === 'completed';
+  }
+  if (incomingStatus === 'completed') {
+    return true;
+  }
+  // Empate running/pending: no hay razón para pisar el status vivo.
+  return false;
+}
+
+/**
+ * ¿El snapshot trae metadata (status/link) anterior al estado vivo?
+ * Orden: confirmedSequence; si hay link, también su cursor de fuente/confirmados.
+ */
+export function isSnapshotMetaStale(
+  current: {
+    confirmedSequence: number;
+    link: MissionLinkState | null;
+  },
+  snapshot: {
+    confirmedSequence: number;
+    link: MissionLinkState | null | undefined;
+  },
+): boolean {
+  if (snapshot.confirmedSequence < current.confirmedSequence) {
+    return true;
+  }
+  if (!current.link || !snapshot.link) {
+    return false;
+  }
+  const currentCursor = linkCursor(current.link);
+  const snapshotCursor = linkCursor(snapshot.link);
+  if (snapshotCursor.source < currentCursor.source) {
+    return true;
+  }
+  if (
+    snapshotCursor.source === currentCursor.source &&
+    snapshotCursor.confirmed < currentCursor.confirmed
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Estado vivo acumulado por el cliente WS (sin el flag connected del socket). */
+export interface MissionLiveReduceState {
+  status: MissionRunStatus | null;
+  confirmedSequence: number;
+  totalSequences: number | null;
+  observations: MissionObservation[];
+  notices: MissionNotice[];
+  link: MissionLinkState | null;
+}
+
+function mergeLiveObservations(
+  current: MissionObservation[],
+  incoming: MissionObservation[],
+): MissionObservation[] {
+  const bySequence = new Map<number, MissionObservation>();
+  for (const observation of current) {
+    bySequence.set(observation.sequence, observation);
+  }
+  for (const observation of incoming) {
+    bySequence.set(observation.sequence, observation);
+  }
+  return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
+}
+
+function mergeLiveNotices(
+  current: MissionNotice[],
+  incoming: MissionNotice[],
+): MissionNotice[] {
+  const byId = new Map<string, MissionNotice>();
+  for (const notice of current) {
+    byId.set(notice.noticeId, notice);
+  }
+  for (const notice of incoming) {
+    byId.set(notice.noticeId, notice);
+  }
+  return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+}
+
+export function createEmptyMissionLiveState(): MissionLiveReduceState {
+  return {
+    status: null,
+    confirmedSequence: 0,
+    totalSequences: null,
+    observations: [],
+    notices: [],
+    link: null,
+  };
+}
+
+/**
+ * Aplica un mensaje WS al estado vivo.
+ * - Observaciones/avisos: merge por identidad (filtrados por runId).
+ * - Link/status: watermark por secuencia; start repetido o snapshot viejo no pisan.
+ */
+export function reduceMissionLiveMessage(
+  state: MissionLiveReduceState,
+  message: MissionWsServerMessage,
+  runId: string,
+): MissionLiveReduceState {
+  if (message.type === 'snapshot') {
+    const next: MissionLiveReduceState = {
+      ...state,
+      observations: mergeLiveObservations(
+        state.observations,
+        message.observations.filter((item) => item.runId === runId),
+      ),
+      notices: mergeLiveNotices(
+        state.notices,
+        (message.notices ?? []).filter((item) => item.runId === runId),
+      ),
+      confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
+      totalSequences: message.totalSequences ?? state.totalSequences,
+    };
+
+    if (
+      !isSnapshotMetaStale(
+        { confirmedSequence: state.confirmedSequence, link: state.link },
+        { confirmedSequence: message.confirmedSequence, link: message.link },
+      )
+    ) {
+      if (
+        shouldReplaceStatus(
+          state.confirmedSequence,
+          state.status,
+          message.confirmedSequence,
+          message.status,
+        )
+      ) {
+        next.status = message.status;
+      }
+      if (shouldReplaceLink(state.link, message.link)) {
+        next.link = message.link;
+      }
+    }
+
+    return next;
+  }
+
+  if (message.type === 'observation') {
+    if (message.observation.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      observations: mergeLiveObservations(state.observations, [message.observation]),
+      confirmedSequence: Math.max(state.confirmedSequence, message.observation.sequence),
+    };
+  }
+
+  if (message.type === 'notice') {
+    if (message.notice.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      notices: mergeLiveNotices(state.notices, [message.notice]),
+    };
+  }
+
+  if (message.type === 'link') {
+    if (!shouldReplaceLink(state.link, message.link)) {
+      return state;
+    }
+    return { ...state, link: message.link };
+  }
+
+  if (message.type === 'status') {
+    const next: MissionLiveReduceState = {
+      ...state,
+      confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
+      totalSequences: message.totalSequences ?? state.totalSequences,
+    };
+    if (
+      shouldReplaceStatus(
+        state.confirmedSequence,
+        state.status,
+        message.confirmedSequence,
+        message.status,
+      )
+    ) {
+      next.status = message.status;
+    }
+    if (shouldReplaceLink(state.link, message.link)) {
+      next.link = message.link;
+    }
+    return next;
+  }
+
+  return state;
+}
+

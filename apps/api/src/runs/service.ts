@@ -1,9 +1,12 @@
 import type {
   CreateMissionRunRequest,
+  GetPowerContextResponse,
   ListNoticesResponse,
   ListObservationsResponse,
+  MissionAvailableContext,
   MissionNotice,
   MissionRunDetail,
+  ScenarioContext,
 } from '@agrover/contracts';
 import {
   createDb,
@@ -15,8 +18,10 @@ import {
   updateMissionRunLifecycle,
 } from '@agrover/db';
 
+import { ensurePowerContextForScenario, getAttachedPowerContext } from '../power/service';
 import { buildSimulationPlan } from '../simulation/demo-timeline';
 import { resolveScenario } from '../scenarios/demo';
+import { buildAvailableContext, buildMissionLinkStateFromRows } from './link-state';
 import { rowToMissionNotice, rowToMissionObservation, rowToMissionRunDetail } from './serialize';
 
 export class RunServiceError extends Error {
@@ -71,6 +76,16 @@ async function notifyCoordinatorStart(
   return (await response.json()) as { totalSequences: number; stepWallMs: number };
 }
 
+async function detailForRow(
+  env: Env,
+  row: NonNullable<Awaited<ReturnType<typeof findMissionRunById>>>,
+): Promise<MissionRunDetail> {
+  const db = createDb(env.DB);
+  const observations = await listObservationsByRun(db, row.id);
+  const link = buildMissionLinkStateFromRows(row, observations);
+  return rowToMissionRunDetail(row, link);
+}
+
 export async function createMissionRun(
   env: Env,
   body: CreateMissionRunRequest | undefined,
@@ -93,13 +108,18 @@ export async function createMissionRun(
     roversJson: JSON.stringify(resolved.rovers),
     confirmedSequence: 0,
     totalSequences: null,
+    linkStatus: 'connected',
+    lastReceivedAt: null,
+    sourceSequence: 0,
     createdAt: now,
     updatedAt: now,
   });
 
   await notifyCoordinatorBind(env, runId);
 
-  return rowToMissionRunDetail(row);
+  // POWER se obtiene bajo demanda (GET power-context / available-context) para no
+  // bloquear la creación ni el recorrido sintético ante fallos del proveedor (ADR-0009).
+  return detailForRow(env, row);
 }
 
 export async function getMissionRun(env: Env, runId: string): Promise<MissionRunDetail> {
@@ -108,7 +128,7 @@ export async function getMissionRun(env: Env, runId: string): Promise<MissionRun
   if (!row) {
     throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
   }
-  return rowToMissionRunDetail(row);
+  return detailForRow(env, row);
 }
 
 export async function startMissionRun(env: Env, runId: string): Promise<MissionRunDetail> {
@@ -119,7 +139,7 @@ export async function startMissionRun(env: Env, runId: string): Promise<MissionR
   }
 
   if (row.status === 'completed') {
-    return rowToMissionRunDetail(row);
+    return detailForRow(env, row);
   }
 
   if (row.status !== 'pending' && row.status !== 'paused' && row.status !== 'running') {
@@ -146,7 +166,7 @@ export async function startMissionRun(env: Env, runId: string): Promise<MissionR
       roversJson: row.roversJson,
     });
     const refreshed = await findMissionRunById(db, runId);
-    return rowToMissionRunDetail(refreshed ?? row);
+    return detailForRow(env, refreshed ?? row);
   }
 
   // Confirmar estado canónico en D1 antes de presentar el arranque como listo.
@@ -168,7 +188,7 @@ export async function startMissionRun(env: Env, runId: string): Promise<MissionR
     roversJson: row.roversJson,
   });
 
-  return rowToMissionRunDetail(updated);
+  return detailForRow(env, updated);
 }
 
 export async function listMissionObservations(
@@ -182,11 +202,14 @@ export async function listMissionObservations(
     throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
   }
 
-  const observations = await listObservationsByRun(db, runId, afterSequence);
+  const allRows = await listObservationsByRun(db, runId);
+  const observations = afterSequence > 0 ? allRows.filter((item) => item.sequence > afterSequence) : allRows;
+  const link = buildMissionLinkStateFromRows(row, allRows);
   return {
     runId,
     confirmedSequence: row.confirmedSequence ?? 0,
     totalSequences: row.totalSequences ?? null,
+    link,
     observations: observations.map(rowToMissionObservation),
   };
 }
@@ -199,8 +222,11 @@ export async function listMissionNotices(env: Env, runId: string): Promise<ListN
   }
 
   const notices = await listFindingsByRun(db, runId);
+  const observations = await listObservationsByRun(db, runId);
+  const link = buildMissionLinkStateFromRows(row, observations);
   return {
     runId,
+    link,
     notices: notices.map(rowToMissionNotice),
   };
 }
@@ -221,4 +247,65 @@ export async function getMissionNotice(
     throw new RunServiceError('Aviso no encontrado', 404, 'notice_not_found');
   }
   return rowToMissionNotice(row);
+}
+
+function scenarioFromRow(row: { scenarioJson: string }): ScenarioContext {
+  return JSON.parse(row.scenarioJson) as ScenarioContext;
+}
+
+/**
+ * Frontera de consulta para futuros consumidores de IA.
+ * Sólo expone lo recibido por la plataforma (ADR-0005 / ADR-0008) más el contexto POWER de la ejecución.
+ */
+export async function getMissionAvailableContext(
+  env: Env,
+  runId: string,
+): Promise<MissionAvailableContext> {
+  const db = createDb(env.DB);
+  const row = await findMissionRunById(db, runId);
+  if (!row) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  const observationRows = await listObservationsByRun(db, runId);
+  const noticeRows = await listFindingsByRun(db, runId);
+  let power = await getAttachedPowerContext(env, runId);
+  if (!power) {
+    try {
+      power = await ensurePowerContextForScenario(env, {
+        runId,
+        scenario: scenarioFromRow(row),
+      });
+    } catch {
+      power = null;
+    }
+  }
+
+  return buildAvailableContext({
+    row,
+    observations: observationRows.map(rowToMissionObservation),
+    noticeIds: noticeRows.map((item) => item.id),
+    power,
+  });
+}
+
+/**
+ * Contexto POWER de la ejecución: consulta/reutiliza y conserva procedencia en D1.
+ */
+export async function getMissionPowerContext(
+  env: Env,
+  runId: string,
+): Promise<GetPowerContextResponse> {
+  const db = createDb(env.DB);
+  const row = await findMissionRunById(db, runId);
+  if (!row) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  const power = await ensurePowerContextForScenario(env, {
+    runId,
+    scenario: scenarioFromRow(row),
+  });
+
+  return { runId, power };
 }

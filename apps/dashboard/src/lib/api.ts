@@ -2,8 +2,10 @@ import type {
   ApiErrorBody,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
+  GetPowerContextResponse,
   ListNoticesResponse,
   ListObservationsResponse,
+  MissionAvailableContext,
   MissionNotice,
   MissionRunDetail,
 } from '@agrover/contracts';
@@ -96,6 +98,30 @@ export async function fetchMissionNotice(
     throw await readError(response);
   }
   return (await response.json()) as MissionNotice;
+}
+
+export async function fetchMissionAvailableContext(
+  runId: string,
+): Promise<MissionAvailableContext> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/available-context`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as MissionAvailableContext;
+}
+
+export async function fetchMissionPowerContext(
+  runId: string,
+): Promise<GetPowerContextResponse> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/power-context`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as GetPowerContextResponse;
 }
 
 export function evidenceContentUrl(contentPath: string): string {

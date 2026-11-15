@@ -6,7 +6,9 @@ import { MissionRunCoordinator } from './durable-objects/mission-run-coordinator
 import { handleGetEvidence } from './evidence/http';
 import {
   handleCreateRun,
+  handleGetAvailableContext,
   handleGetNotice,
+  handleGetPowerContext,
   handleGetRun,
   handleListNotices,
   handleListObservations,
@@ -59,6 +61,18 @@ export default {
     if (runObservationsMatch && request.method === 'GET') {
       const runId = decodeURIComponent(runObservationsMatch[1] ?? '');
       return handleListObservations(request, env, runId);
+    }
+
+    const runAvailableContextMatch = url.pathname.match(/^\/runs\/([^/]+)\/available-context$/);
+    if (runAvailableContextMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runAvailableContextMatch[1] ?? '');
+      return handleGetAvailableContext(request, env, runId);
+    }
+
+    const runPowerContextMatch = url.pathname.match(/^\/runs\/([^/]+)\/power-context$/);
+    if (runPowerContextMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runPowerContextMatch[1] ?? '');
+      return handleGetPowerContext(request, env, runId);
     }
 
     const runNoticeGetMatch = url.pathname.match(/^\/runs\/([^/]+)\/notices\/([^/]+)$/);

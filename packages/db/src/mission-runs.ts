@@ -57,3 +57,33 @@ export async function updateMissionRunCursor(
   }
   return db.update(missionRuns).set(values).where(eq(missionRuns.id, runId)).returning().get();
 }
+
+/** Actualiza el estado de enlace rover↔plataforma y el cursor de captura en fuente. */
+export async function updateMissionRunLinkState(
+  db: Db,
+  runId: string,
+  patch: {
+    linkStatus: string;
+    sourceSequence: number;
+    lastReceivedAt?: Date | null;
+    confirmedSequence?: number;
+    status?: string;
+    updatedAt: Date;
+  },
+): Promise<MissionRunRow | undefined> {
+  const values: Partial<NewMissionRunRow> = {
+    linkStatus: patch.linkStatus,
+    sourceSequence: patch.sourceSequence,
+    updatedAt: patch.updatedAt,
+  };
+  if (patch.lastReceivedAt !== undefined) {
+    values.lastReceivedAt = patch.lastReceivedAt;
+  }
+  if (patch.confirmedSequence !== undefined) {
+    values.confirmedSequence = patch.confirmedSequence;
+  }
+  if (patch.status !== undefined) {
+    values.status = patch.status;
+  }
+  return db.update(missionRuns).set(values).where(eq(missionRuns.id, runId)).returning().get();
+}
