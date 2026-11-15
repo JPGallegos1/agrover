@@ -251,7 +251,9 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
     expect(response.headers.get('content-type')).toContain('image/svg+xml');
     const body = await response.text();
     expect(body).toContain('Indicio de daño visible');
-    expect(body).toContain(DEMO_EVIDENCE_VISIBLE_DAMAGE_ID);
+    expect(body).toContain('referencia para revisión en campo');
+    expect(body.toLowerCase()).not.toContain('sintética');
+    expect(body).not.toContain(DEMO_EVIDENCE_VISIBLE_DAMAGE_ID);
   });
 
   it('no duplica avisos ante alarmas repetidas', async () => {

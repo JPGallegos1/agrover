@@ -539,6 +539,98 @@ describe('Watermark de link/status en el cliente vivo (casos bloqueantes)', () =
     expect(shouldReplaceLink(recovered, staleOutage)).toBe(false);
     expect(shouldReplaceStatus(14, 'running', 6, 'running')).toBe(false);
   });
+
+  it('avanza status monotónicamente aunque las observaciones adelanten el watermark', () => {
+    // Race típica: snapshot pending → observaciones suben confirmedSequence sin
+    // tocar status → status running llega con secuencia menor o igual.
+    let live = createEmptyMissionLiveState();
+    const emptyLink = baseLink({
+      status: 'connected',
+      pendingCaptureCount: 0,
+      sourceSequence: 0,
+      lastReceivedAt: null,
+      lastReceivedAgeMs: null,
+      lastKnownByRover: [],
+    });
+
+    live = reduceMissionLiveMessage(
+      live,
+      {
+        type: 'snapshot',
+        runId: 'run-race',
+        status: 'pending',
+        confirmedSequence: 0,
+        totalSequences: 24,
+        link: emptyLink,
+        observations: [],
+        notices: [],
+      },
+      'run-race',
+    );
+    expect(live.status).toBe('pending');
+
+    live = reduceMissionLiveMessage(
+      live,
+      {
+        type: 'observation',
+        observation: observation(1, 'run-race'),
+      },
+      'run-race',
+    );
+    live = reduceMissionLiveMessage(
+      live,
+      {
+        type: 'observation',
+        observation: observation(2, 'run-race'),
+      },
+      'run-race',
+    );
+    expect(live.confirmedSequence).toBe(2);
+    expect(live.status).toBe('pending');
+
+    // Running con secuencia 0 (al start) no debe quedar rechazado por el watermark.
+    live = reduceMissionLiveMessage(
+      live,
+      {
+        type: 'status',
+        runId: 'run-race',
+        status: 'running',
+        confirmedSequence: 0,
+        totalSequences: 24,
+        link: emptyLink,
+      },
+      'run-race',
+    );
+    expect(live.status).toBe('running');
+    expect(live.confirmedSequence).toBe(2);
+
+    // Pending atrasado con más secuencia no debe pisar running.
+    live = reduceMissionLiveMessage(
+      live,
+      {
+        type: 'snapshot',
+        runId: 'run-race',
+        status: 'pending',
+        confirmedSequence: 4,
+        totalSequences: 24,
+        link: baseLink({
+          status: 'connected',
+          pendingCaptureCount: 0,
+          sourceSequence: 4,
+        }),
+        observations: [observation(3, 'run-race'), observation(4, 'run-race')],
+        notices: [],
+      },
+      'run-race',
+    );
+    expect(live.status).toBe('running');
+    expect(live.confirmedSequence).toBe(4);
+
+    expect(shouldReplaceStatus(2, 'pending', 2, 'running')).toBe(true);
+    expect(shouldReplaceStatus(2, 'running', 4, 'pending')).toBe(false);
+    expect(shouldReplaceStatus(0, 'running', 0, 'pending')).toBe(false);
+    expect(shouldReplaceStatus(10, 'running', 10, 'completed')).toBe(true);
+  });
 });
 
 function linkCursorConfirmed(link: MissionLinkState): number {

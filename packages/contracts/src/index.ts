@@ -644,8 +644,46 @@ export function shouldReplaceLink(
 }
 
 /**
- * Aplica status sólo si el confirmedSequence entrante no es anterior.
- * En empate de secuencia no pisa un completed ya visto.
+ * Progreso monotónico del estado de misión.
+ * Las observaciones pueden adelantar `confirmedSequence` sin tocar el status;
+ * un `pending` atrasado no debe pisar `running`/`completed` por watermark de secuencia.
+ */
+export function missionStatusRank(status: MissionRunStatus): number {
+  switch (status) {
+    case 'pending':
+      return 0;
+    case 'paused':
+      return 1;
+    case 'running':
+      return 2;
+    case 'completed':
+    case 'failed':
+      return 3;
+    default:
+      return 0;
+  }
+}
+
+/** Conserva el status más avanzado (útil al fusionar HTTP start con emits WS). */
+export function mergeMissionStatus(
+  current: MissionRunStatus | null,
+  incoming: MissionRunStatus | null | undefined,
+): MissionRunStatus | null {
+  if (incoming == null) {
+    return current;
+  }
+  if (current == null) {
+    return incoming;
+  }
+  return missionStatusRank(incoming) >= missionStatusRank(current) ? incoming : current;
+}
+
+/**
+ * Aplica status con avance monotónico.
+ * - Nunca regresiona (p. ej. pending no pisa running aunque traiga más secuencia).
+ * - Un avance (pending→running→completed) se acepta aunque las observaciones
+ *   hayan adelantado el watermark de secuencia.
+ * - En el mismo rango, sólo si la secuencia entrante no es anterior.
  */
 export function shouldReplaceStatus(
   currentConfirmed: number,
@@ -653,22 +691,26 @@ export function shouldReplaceStatus(
   incomingConfirmed: number,
   incomingStatus: MissionRunStatus,
 ): boolean {
-  if (incomingConfirmed > currentConfirmed) {
-    return true;
-  }
-  if (incomingConfirmed < currentConfirmed) {
-    return false;
-  }
   if (currentStatus == null) {
     return true;
   }
-  if (currentStatus === 'completed') {
-    return incomingStatus === 'completed';
+
+  const currentRank = missionStatusRank(currentStatus);
+  const incomingRank = missionStatusRank(incomingStatus);
+
+  if (incomingRank < currentRank) {
+    return false;
   }
-  if (incomingStatus === 'completed') {
+  if (incomingRank > currentRank) {
     return true;
   }
-  // Empate running/pending: no hay razón para pisar el status vivo.
+
+  if (incomingConfirmed < currentConfirmed) {
+    return false;
+  }
+  if (incomingConfirmed > currentConfirmed) {
+    return true;
+  }
   return false;
 }
 

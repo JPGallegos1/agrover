@@ -11,8 +11,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   return (
-    <div className="page">
-      <p className="brand">Agrover</p>
+    <div className="app-root">
       <Outlet />
     </div>
   );

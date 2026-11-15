@@ -14,9 +14,10 @@ export const DEMO_SCENARIO: ScenarioContext = {
   crop: 'Soja',
   growthStage: 'Vegetativo',
   zone: {
-    label: 'Lote demostrativo — Santa Fe (Argentina)',
-    latitude: -32.9442,
-    longitude: -60.6505,
+    // Lote agrícola rural en Timbúes (Santa Fe); evita el centro urbano de Rosario.
+    label: 'Lote Los Ceibos — Timbúes (Santa Fe)',
+    latitude: -32.692,
+    longitude: -60.858,
   },
   period: {
     startDate: '2025-12-01',

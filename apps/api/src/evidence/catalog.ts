@@ -1,10 +1,10 @@
 import type { EvidenceReference } from '@agrover/contracts';
 
 /**
- * Catálogo curado de evidencias sintéticas de la demo.
+ * Catálogo curado de evidencias de la demo.
  * D1 guarda la referencia (`evidenceId` / `objectKey`); el binario se sirve por API.
  * R2 es opcional: si el binding existe y tiene el objeto, se usa; si no, el Worker
- * genera un SVG ilustrativo con la misma procedencia sintética.
+ * genera un SVG ilustrativo de referencia.
  */
 export const DEMO_EVIDENCE_VISIBLE_DAMAGE_ID = 'evidence:demo:visible-damage-01';
 export const DEMO_EVIDENCE_VISIBLE_DAMAGE_KEY = 'demo/visible-damage-01.svg';
@@ -15,9 +15,10 @@ export function visibleDamageEvidenceReference(): EvidenceReference {
     objectKey: DEMO_EVIDENCE_VISIBLE_DAMAGE_KEY,
     contentType: 'image/svg+xml',
     provenance: 'synthetic',
-    caption: 'Imagen ilustrativa de alteración foliar visible (demostración sintética)',
+    caption:
+      'Imagen de referencia del hallazgo · indicio para revisión en campo (no es un diagnóstico)',
     sourceNote:
-      'Procedencia sintética curada para la demo. No es una captura de campo ni acredita especie causante.',
+      'Imagen de referencia para revisión agronómica. No es una captura de campo ni acredita especie causante.',
     contentPath: `/evidence/${encodeURIComponent(DEMO_EVIDENCE_VISIBLE_DAMAGE_ID)}`,
   };
 }
@@ -35,7 +36,7 @@ export function syntheticEvidenceSvg(evidenceId: string): string | null {
     return null;
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Indicio de daño visible sintético">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Indicio de daño visible para revisión en campo">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#dce8d4"/>
@@ -48,8 +49,7 @@ export function syntheticEvidenceSvg(evidenceId: string): string | null {
   <ellipse cx="290" cy="230" rx="34" ry="22" fill="#8a5a2f" opacity="0.85"/>
   <ellipse cx="350" cy="255" rx="28" ry="18" fill="#7a4e28" opacity="0.8"/>
   <path d="M310 200 L318 188 L326 202" stroke="#2f4f2a" stroke-width="3" fill="none"/>
-  <text x="24" y="36" fill="#1f3a22" font-family="Georgia, serif" font-size="22">Agrover · evidencia sintética</text>
-  <text x="24" y="64" fill="#355239" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">Indicio de daño visible para revisión · no es diagnóstico de campo</text>
-  <text x="24" y="400" fill="#4a5d4c" font-family="ui-monospace, monospace" font-size="12">${evidenceId}</text>
+  <text x="24" y="36" fill="#1f3a22" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="22" font-weight="700">Agrover · evidencia de hallazgo</text>
+  <text x="24" y="64" fill="#355239" font-family="Source Sans 3, Segoe UI, sans-serif" font-size="14">Indicio de daño visible · referencia para revisión en campo (no es un diagnóstico)</text>
 </svg>`;
 }

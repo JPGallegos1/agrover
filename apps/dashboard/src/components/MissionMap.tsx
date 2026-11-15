@@ -1,156 +1,436 @@
-import type { GeoPosition, MissionObservation } from '@agrover/contracts';
-import { useEffect, useMemo, useState } from 'react';
+import type {
+  GeoPosition,
+  MissionLinkState,
+  MissionNotice,
+  MissionObservation,
+} from '@agrover/contracts';
+import type { Feature, FeatureCollection } from 'geojson';
+import * as maplibregl from 'maplibre-gl';
+import { setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import Map, {
+  Layer,
+  Marker,
+  NavigationControl,
+  Source,
+  type MapRef,
+} from 'react-map-gl/maplibre';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+import { noticeDisplayCode } from '../lib/display-codes';
+import { FIELD_COPY } from '../lib/field-copy';
+import { buildPlotBoundary, plotBounds } from '../lib/plot';
+
+// MapLibre v6 + Vite: el worker no se resuelve solo desde import.meta.url.
+setWorkerUrl(maplibreWorkerUrl);
+
+const ESRI_IMAGERY_STYLE = {
+  version: 8 as const,
+  name: 'Esri World Imagery',
+  sources: {
+    esri: {
+      type: 'raster' as const,
+      tiles: [
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      ],
+      tileSize: 256,
+      attribution: FIELD_COPY.mapAttribution,
+      maxzoom: 19,
+    },
+  },
+  layers: [
+    {
+      id: 'esri-world-imagery',
+      type: 'raster' as const,
+      source: 'esri',
+    },
+  ],
+};
+
+/** Colores de alto contraste sobre satelital (campo verde/marrón). */
+const ROVER_COLORS: Record<string, string> = {
+  'tatu-01': '#FDE047',
+  'tatu-02': '#38BDF8',
+};
+
+function colorForRover(roverId: string, index: number): string {
+  return ROVER_COLORS[roverId] ?? (index % 2 === 0 ? '#FDE047' : '#38BDF8');
+}
+
+/** Etiqueta compacta única en el mapa (evita solapes tipo "T.A. T.A.T.U.-02"). */
+function mapRoverBadge(label: string, roverId: string): string {
+  const fromLabel = label.match(/(\d+)\s*$/);
+  if (fromLabel?.[1]) {
+    return `T${fromLabel[1].padStart(2, '0')}`;
+  }
+  const fromId = roverId.match(/(\d+)\s*$/);
+  if (fromId?.[1]) {
+    return `T${fromId[1].padStart(2, '0')}`;
+  }
+  return label;
+}
 
 interface MissionMapProps {
   observations: MissionObservation[];
+  notices?: MissionNotice[];
+  link?: MissionLinkState | null;
   zoneCenter: GeoPosition;
-}
-
-interface Point {
-  x: number;
-  y: number;
-  roverId: string;
+  /** Compacto para la grilla bento del resumen. */
+  embedded?: boolean;
+  /** Contenido flotante sobre el canvas (ficha del lote). */
+  overlay?: ReactNode;
+  hideCaption?: boolean;
 }
 
 /**
- * Mapa SVG del recorrido confirmado.
- * La animación interpola entre las últimas dos muestras persistidas: no crea registros.
+ * Mapa satelital del recorrido confirmado (MapLibre + Esri World Imagery).
+ * Solo muestra posiciones ya recibidas por la plataforma.
  */
-export function MissionMap({ observations, zoneCenter }: MissionMapProps) {
-  const byRover = useMemo(() => {
-    const map = new Map<string, MissionObservation[]>();
-    for (const observation of observations) {
-      const list = map.get(observation.roverId) ?? [];
-      list.push(observation);
-      map.set(observation.roverId, list);
-    }
-    return map;
-  }, [observations]);
+export function MissionMap({
+  observations,
+  notices = [],
+  link = null,
+  zoneCenter,
+  embedded = false,
+  overlay = null,
+  hideCaption = false,
+}: MissionMapProps) {
+  const mapRef = useRef<MapRef>(null);
+  const [showTrack, setShowTrack] = useState(true);
+  const [showFindings, setShowFindings] = useState(true);
+  const [showClimate, setShowClimate] = useState(false);
+  const linkDisconnected = link?.status === 'disconnected';
+  const bounds = useMemo(() => plotBounds(zoneCenter), [zoneCenter]);
 
-  const bounds = useMemo(() => {
-    const positions = observations.map((item) => item.payload.position);
-    if (positions.length === 0) {
-      return {
-        minLat: zoneCenter.latitude - 0.001,
-        maxLat: zoneCenter.latitude + 0.001,
-        minLon: zoneCenter.longitude - 0.001,
-        maxLon: zoneCenter.longitude + 0.001,
-      };
-    }
-    const lats = positions.map((p) => p.latitude);
-    const lons = positions.map((p) => p.longitude);
-    const pad = 0.00025;
-    return {
-      minLat: Math.min(...lats) - pad,
-      maxLat: Math.max(...lats) + pad,
-      minLon: Math.min(...lons) - pad,
-      maxLon: Math.max(...lons) + pad,
-    };
-  }, [observations, zoneCenter.latitude, zoneCenter.longitude]);
-
-  const paths = useMemo(() => {
-    const project = (position: GeoPosition): { x: number; y: number } => {
-      const width = 100;
-      const height = 100;
-      const x =
-        ((position.longitude - bounds.minLon) / Math.max(bounds.maxLon - bounds.minLon, 1e-9)) *
-        width;
-      const y =
-        (1 - (position.latitude - bounds.minLat) / Math.max(bounds.maxLat - bounds.minLat, 1e-9)) *
-        height;
-      return { x, y };
-    };
-
-    const result: { roverId: string; label: string; points: Point[] }[] = [];
-    for (const [roverId, list] of byRover) {
-      const points = list.map((observation) => {
-        const projected = project(observation.payload.position);
-        return { ...projected, roverId };
-      });
-      result.push({
-        roverId,
-        label: list[0]?.payload.roverLabel ?? roverId,
-        points,
-      });
-    }
-    return result;
-  }, [byRover, bounds]);
-
-  const [animatedTips, setAnimatedTips] = useState<Record<string, { x: number; y: number }>>({});
+  const plot = useMemo(() => buildPlotBoundary(zoneCenter), [zoneCenter]);
 
   useEffect(() => {
-    let frame = 0;
-    let start: number | null = null;
-    const fromTo: Record<string, { from: Point; to: Point }> = {};
+    const map = mapRef.current?.getMap();
+    if (!map) {
+      return;
+    }
+    map.fitBounds(bounds, { padding: 28, duration: 0, maxZoom: 17.8 });
+  }, [bounds]);
 
-    for (const path of paths) {
-      if (path.points.length === 0) {
+  const byRover = useMemo(() => {
+    const groups = new globalThis.Map<string, MissionObservation[]>();
+    for (const observation of observations) {
+      const list = groups.get(observation.roverId) ?? [];
+      list.push(observation);
+      groups.set(observation.roverId, list);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => a.sequence - b.sequence);
+    }
+    return groups;
+  }, [observations]);
+
+  const trackFeatures = useMemo((): FeatureCollection => {
+    const features: Feature[] = [];
+    let index = 0;
+    for (const [roverId, list] of byRover) {
+      if (list.length < 2) {
+        index += 1;
         continue;
       }
-      const to = path.points[path.points.length - 1]!;
-      const from = path.points.length > 1 ? path.points[path.points.length - 2]! : to;
-      fromTo[path.roverId] = { from, to };
+      features.push({
+        type: 'Feature',
+        properties: {
+          roverId,
+          color: colorForRover(roverId, index),
+          label: list[0]?.payload.roverLabel ?? roverId,
+        },
+        geometry: {
+          type: 'LineString',
+          coordinates: list.map((item) => [
+            item.payload.position.longitude,
+            item.payload.position.latitude,
+          ]),
+        },
+      });
+      index += 1;
     }
+    return { type: 'FeatureCollection', features };
+  }, [byRover]);
 
-    const tick = (ts: number) => {
-      if (start === null) {
-        start = ts;
+  const tips = useMemo(() => {
+    const result: {
+      roverId: string;
+      label: string;
+      badge: string;
+      color: string;
+      position: GeoPosition;
+      lastKnown: boolean;
+    }[] = [];
+    let index = 0;
+    for (const [roverId, list] of byRover) {
+      const last = list[list.length - 1];
+      if (!last) {
+        index += 1;
+        continue;
       }
-      const t = Math.min(1, (ts - start) / 700);
-      const next: Record<string, { x: number; y: number }> = {};
-      for (const [roverId, segment] of Object.entries(fromTo)) {
-        next[roverId] = {
-          x: segment.from.x + (segment.to.x - segment.from.x) * t,
-          y: segment.from.y + (segment.to.y - segment.from.y) * t,
-        };
+      result.push({
+        roverId,
+        label: last.payload.roverLabel,
+        badge: mapRoverBadge(last.payload.roverLabel, roverId),
+        color: colorForRover(roverId, index),
+        position: last.payload.position,
+        lastKnown: linkDisconnected,
+      });
+      index += 1;
+    }
+    if (result.length === 0 && linkDisconnected) {
+      for (const known of link?.lastKnownByRover ?? []) {
+        result.push({
+          roverId: known.roverId,
+          label: known.roverLabel,
+          badge: mapRoverBadge(known.roverLabel, known.roverId),
+          color: colorForRover(known.roverId, result.length),
+          position: known.position,
+          lastKnown: true,
+        });
       }
-      setAnimatedTips(next);
-      if (t < 1) {
-        frame = requestAnimationFrame(tick);
-      }
+    }
+    return result;
+  }, [byRover, linkDisconnected, link]);
+
+  const findingFeatures = useMemo((): FeatureCollection => {
+    return {
+      type: 'FeatureCollection',
+      features: notices.map((notice) => ({
+        type: 'Feature',
+        properties: {
+          id: notice.noticeId,
+          code: noticeDisplayCode(notice.noticeId, notice.recipient),
+          title: notice.title,
+          kind: notice.kind,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [notice.position.longitude, notice.position.latitude],
+        },
+      })),
     };
+  }, [notices]);
 
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [paths]);
-
-  const palette = ['#1f6b3a', '#0b4f8a'];
+  const climatePoint = useMemo(
+    (): FeatureCollection => ({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: { label: FIELD_COPY.climateNote },
+          geometry: {
+            type: 'Point',
+            coordinates: [zoneCenter.longitude, zoneCenter.latitude],
+          },
+        },
+      ],
+    }),
+    [zoneCenter],
+  );
 
   return (
-    <div className="map-shell" aria-label="Recorrido confirmado de la misión">
-      <svg viewBox="0 0 100 100" className="map-svg" role="img">
-        <title>Recorrido de T.A.T.U. (muestras persistidas)</title>
-        <rect x="0" y="0" width="100" height="100" className="map-bg" />
-        {paths.map((path, index) => {
-          const d = path.points.map((point, i) => `${i === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
-          const tip = animatedTips[path.roverId] ?? path.points[path.points.length - 1];
-          const color = palette[index % palette.length];
-          return (
-            <g key={path.roverId}>
-              <path d={d} fill="none" stroke={color} strokeWidth="1.2" strokeLinecap="round" />
-              {path.points.map((point, pointIndex) => (
-                <circle
-                  key={`${path.roverId}-${pointIndex}`}
-                  cx={point.x}
-                  cy={point.y}
-                  r="1.1"
-                  fill={color}
-                  opacity="0.55"
-                />
-              ))}
-              {tip && (
-                <circle cx={tip.x} cy={tip.y} r="2.4" fill={color} className="map-tip">
-                  <title>{path.label}</title>
-                </circle>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <p className="map-caption meta">
-        Solo muestra posiciones confirmadas en D1. La animación interpola entre muestras; no genera
-        observaciones por fotograma.
-      </p>
+    <div
+      className={`mission-map${embedded ? ' is-embedded' : ''}`}
+      aria-label="Mapa satelital del lote"
+    >
+      <div className="map-layer-toggles" role="group" aria-label="Capas del mapa">
+        <label className="map-layer-toggle">
+          <input
+            type="checkbox"
+            checked={showTrack}
+            onChange={(event) => setShowTrack(event.target.checked)}
+          />
+          {FIELD_COPY.layerTrack}
+        </label>
+        <label className="map-layer-toggle">
+          <input
+            type="checkbox"
+            checked={showFindings}
+            onChange={(event) => setShowFindings(event.target.checked)}
+          />
+          {FIELD_COPY.layerFindings}
+        </label>
+        <label className="map-layer-toggle">
+          <input
+            type="checkbox"
+            checked={showClimate}
+            onChange={(event) => setShowClimate(event.target.checked)}
+          />
+          {FIELD_COPY.layerClimate}
+        </label>
+      </div>
+
+      <div className="map-legend" aria-label="Leyenda de recorridos">
+        <span className="map-legend-item">
+          <span className="map-legend-swatch" style={{ background: '#FDE047' }} />
+          T.A.T.U.-01
+        </span>
+        <span className="map-legend-item">
+          <span className="map-legend-swatch" style={{ background: '#38BDF8' }} />
+          T.A.T.U.-02
+        </span>
+      </div>
+
+      <div className="map-canvas-wrap">
+        <div className="map-canvas">
+          <Map
+            ref={mapRef}
+            initialViewState={{
+              longitude: zoneCenter.longitude,
+              latitude: zoneCenter.latitude,
+              zoom: 16.6,
+            }}
+            mapLib={maplibregl}
+            workerUrl={maplibreWorkerUrl}
+            mapStyle={ESRI_IMAGERY_STYLE}
+            style={{ width: '100%', height: '100%' }}
+            attributionControl={{ compact: true }}
+            cooperativeGestures
+            onLoad={() => {
+              mapRef.current?.getMap().fitBounds(bounds, {
+                padding: embedded ? 36 : 28,
+                duration: 0,
+                maxZoom: 17.8,
+              });
+            }}
+          >
+          <NavigationControl position="top-right" showCompass={false} />
+
+          <Source id="plot-boundary" type="geojson" data={plot}>
+            <Layer
+              id="plot-fill"
+              type="fill"
+              paint={{
+                'fill-color': '#FDE047',
+                'fill-opacity': 0.08,
+              }}
+            />
+            <Layer
+              id="plot-line"
+              type="line"
+              paint={{
+                'line-color': '#FFFFFF',
+                'line-width': 3,
+                'line-opacity': 0.95,
+              }}
+            />
+          </Source>
+
+          {showTrack && trackFeatures.features.length > 0 && (
+            <Source id="rover-tracks" type="geojson" data={trackFeatures}>
+              <Layer
+                id="rover-tracks-casing"
+                type="line"
+                layout={{
+                  'line-cap': 'round',
+                  'line-join': 'round',
+                }}
+                paint={{
+                  'line-color': '#0B1220',
+                  'line-width': 10,
+                  'line-opacity': 0.6,
+                }}
+              />
+              <Layer
+                id="rover-tracks-line"
+                type="line"
+                layout={{
+                  'line-cap': 'round',
+                  'line-join': 'round',
+                }}
+                paint={{
+                  'line-color': ['get', 'color'],
+                  'line-width': 6,
+                  'line-opacity': 0.98,
+                }}
+              />
+            </Source>
+          )}
+
+          {showFindings && findingFeatures.features.length > 0 && (
+            <Source id="findings" type="geojson" data={findingFeatures}>
+              <Layer
+                id="findings-halo"
+                type="circle"
+                paint={{
+                  'circle-radius': 14,
+                  'circle-color': '#B91C1C',
+                  'circle-opacity': 0.25,
+                }}
+              />
+              <Layer
+                id="findings-point"
+                type="circle"
+                paint={{
+                  'circle-radius': 7,
+                  'circle-color': '#B91C1C',
+                  'circle-stroke-width': 2,
+                  'circle-stroke-color': '#FFFFFF',
+                }}
+              />
+            </Source>
+          )}
+
+          {showClimate && (
+            <Source id="climate-point" type="geojson" data={climatePoint}>
+              <Layer
+                id="climate-halo"
+                type="circle"
+                paint={{
+                  'circle-radius': 28,
+                  'circle-color': '#D97706',
+                  'circle-opacity': 0.18,
+                }}
+              />
+              <Layer
+                id="climate-core"
+                type="circle"
+                paint={{
+                  'circle-radius': 6,
+                  'circle-color': '#D97706',
+                  'circle-stroke-color': '#FFFFFF',
+                  'circle-stroke-width': 2,
+                }}
+              />
+            </Source>
+          )}
+
+          {tips.map((tip) => (
+            <Marker
+              key={tip.roverId}
+              longitude={tip.position.longitude}
+              latitude={tip.position.latitude}
+              anchor="bottom"
+              style={{ background: 'transparent', border: 'none' }}
+            >
+              <div
+                className={`map-rover-marker${tip.lastKnown ? ' is-last-known' : ''}`}
+                style={{ ['--rover-color' as string]: tip.color }}
+                title={
+                  tip.lastKnown
+                    ? `${tip.label} · ${FIELD_COPY.lastKnown}`
+                    : tip.label
+                }
+              >
+                <span className="map-rover-dot" aria-hidden />
+                <span className="map-rover-label">{tip.badge}</span>
+              </div>
+            </Marker>
+          ))}
+          </Map>
+        </div>
+        {overlay ? <div className="map-overlay">{overlay}</div> : null}
+      </div>
+
+      {!hideCaption ? (
+        <p className="map-caption meta">
+          {FIELD_COPY.confirmedOnly}. Atribución: {FIELD_COPY.mapAttribution}.
+          {linkDisconnected ? ` ${FIELD_COPY.lastKnown} marcada con halo.` : null}
+        </p>
+      ) : null}
     </div>
   );
 }

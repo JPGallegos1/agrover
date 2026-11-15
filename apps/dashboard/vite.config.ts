@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -10,6 +11,11 @@ export default defineConfig({
       autoCodeSplitting: true,
     }),
     react(),
+    tailwindcss(),
     cloudflare(),
   ],
+  optimizeDeps: {
+    // Misma instancia de maplibre para setWorkerUrl + Map.
+    exclude: ['maplibre-gl'],
+  },
 });
