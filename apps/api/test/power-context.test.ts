@@ -9,7 +9,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import '../src/index';
 import { createPowerFixtureFetch, fixturePowerDailyOk } from '../src/power/fixtures';
 import { installPowerHttpFetch } from '../src/power/http-fetch';
-import { createDb, findPowerContextByCacheKey, findPowerContextForRun } from '@agrover/db';
+import {
+  createDb,
+  findPowerContextForRun,
+  findReusableReadyPowerContext,
+} from '@agrover/db';
 import { buildCacheKey } from '../src/power/normalize';
 import {
   POWER_COMMUNITY,
@@ -172,12 +176,34 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
       community: POWER_COMMUNITY,
       parameters: POWER_PARAMETER_KEYS,
     });
-    const cached = await findPowerContextByCacheKey(db, cacheKey);
+    const cached = await findReusableReadyPowerContext(db, cacheKey);
     expect(cached?.id).toBe(firstPower.power.contextId);
 
     const linkFirst = await findPowerContextForRun(db, first.runId);
     const linkSecond = await findPowerContextForRun(db, second.runId);
     expect(linkFirst?.id).toBe(linkSecond?.id);
+  });
+
+  it('conserva el snapshot fallido de una ejecución al reintentar en otra', async () => {
+    installPowerHttpFetch(createPowerFixtureFetch({ status: 429 }));
+    const first = await createRun();
+    const firstPower = (await (await getPowerContext(first.runId)).json()) as GetPowerContextResponse;
+    expect(firstPower.power.status).toBe('rate_limited');
+    expect(firstPower.power.series).toEqual([]);
+
+    installPowerHttpFetch(createPowerFixtureFetch());
+    const second = await createRun();
+    const secondPower = (await (
+      await getPowerContext(second.runId)
+    ).json()) as GetPowerContextResponse;
+    expect(secondPower.power.status).toBe('ready');
+    expect(secondPower.power.contextId).not.toBe(firstPower.power.contextId);
+
+    const firstAgain = (await (await getPowerContext(first.runId)).json()) as GetPowerContextResponse;
+    expect(firstAgain.power.contextId).toBe(firstPower.power.contextId);
+    expect(firstAgain.power.status).toBe('rate_limited');
+    expect(firstAgain.power.queriedAt).toBe(firstPower.power.queriedAt);
+    expect(firstAgain.power.series).toEqual([]);
   });
 
   it('queda accesible también vía available-context', async () => {

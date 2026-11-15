@@ -2,10 +2,9 @@ import type { PowerRegionalContext, ScenarioContext } from '@agrover/contracts';
 import {
   attachPowerContextToRun,
   createDb,
-  findPowerContextByCacheKey,
   findPowerContextForRun,
+  findReusableReadyPowerContext,
   insertPowerContext,
-  updatePowerContext,
   type PowerContextRow,
 } from '@agrover/db';
 
@@ -21,13 +20,10 @@ function rowToContext(row: PowerContextRow): PowerRegionalContext {
   return powerContextFromPayloadJson(row.id, row.payloadJson);
 }
 
-function isReusableReady(row: PowerContextRow): boolean {
-  return row.status === 'ready';
-}
-
 /**
  * Obtiene o reutiliza el contexto POWER para la zona/período del escenario
- * y lo asocia a la ejecución. No inventa valores ante faltantes o errores.
+ * y lo asocia a la ejecución. Los snapshots son inmutables: un reintento en otra
+ * ejecución no reescribe el contexto ya asociado a una ejecución previa.
  */
 export async function ensurePowerContextForScenario(
   env: Env,
@@ -52,15 +48,14 @@ export async function ensurePowerContextForScenario(
     parameters: POWER_PARAMETER_KEYS,
   });
 
-  // Reutilizar sólo resultados ready; un 429/error previo puede reintentarse en otra ejecución.
-  const cached = await findPowerContextByCacheKey(db, cacheKey);
-  if (cached && isReusableReady(cached)) {
-    await attachPowerContextToRun(db, {
+  const reusable = await findReusableReadyPowerContext(db, cacheKey);
+  if (reusable) {
+    const attached = await attachPowerContextToRun(db, {
       runId: args.runId,
-      powerContextId: cached.id,
+      powerContextId: reusable.id,
       attachedAt: now,
     });
-    return rowToContext(cached);
+    return rowToContext(attached.context);
   }
 
   const outcome = await fetchPowerDailyPoint({
@@ -71,7 +66,18 @@ export async function ensurePowerContextForScenario(
     community: POWER_COMMUNITY,
   });
 
-  const contextId = cached?.id ?? crypto.randomUUID();
+  // Otra carrera puede haber persistido un ready mientras consultábamos.
+  const racedReady = await findReusableReadyPowerContext(db, cacheKey);
+  if (racedReady) {
+    const attached = await attachPowerContextToRun(db, {
+      runId: args.runId,
+      powerContextId: racedReady.id,
+      attachedAt: now,
+    });
+    return rowToContext(attached.context);
+  }
+
+  const contextId = crypto.randomUUID();
   const normalized = normalizePowerOutcome({
     contextId,
     zone: args.scenario.zone,
@@ -89,40 +95,33 @@ export async function ensurePowerContextForScenario(
     community: POWER_COMMUNITY,
     requestUrl: normalized.requestUrl,
   });
-  const payloadJson = JSON.stringify(normalized);
 
-  let persisted: PowerContextRow;
-  if (cached) {
-    const updated = await updatePowerContext(db, cached.id, {
-      status: normalized.status,
-      provider: normalized.provider,
-      queriedAt: now,
-      requestJson,
-      payloadJson,
-      updatedAt: now,
-    });
-    persisted = updated ?? cached;
-  } else {
-    persisted = await insertPowerContext(db, {
-      id: contextId,
-      cacheKey,
-      status: normalized.status,
-      provider: normalized.provider,
-      queriedAt: now,
-      requestJson,
-      payloadJson,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
+  // Snapshot nuevo e inmutable (no se actualizan filas previas asociadas a otras ejecuciones).
+  const inserted = await insertPowerContext(db, {
+    id: contextId,
+    cacheKey,
+    status: normalized.status,
+    provider: normalized.provider,
+    queriedAt: now,
+    requestJson,
+    payloadJson: JSON.stringify(normalized),
+    createdAt: now,
+    updatedAt: now,
+  });
 
-  await attachPowerContextToRun(db, {
+  // Si un ready concurrente apareció tras el insert, preferirlo para esta ejecución nueva.
+  const readyAfterInsert =
+    inserted.status === 'ready'
+      ? inserted
+      : ((await findReusableReadyPowerContext(db, cacheKey)) ?? inserted);
+
+  const attached = await attachPowerContextToRun(db, {
     runId: args.runId,
-    powerContextId: persisted.id,
+    powerContextId: readyAfterInsert.id,
     attachedAt: now,
   });
 
-  return rowToContext(persisted);
+  return rowToContext(attached.context);
 }
 
 export async function getAttachedPowerContext(

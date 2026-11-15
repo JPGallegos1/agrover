@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Esquema D1 alineado con ADR-0010 / issue #3:
@@ -82,14 +82,15 @@ export const conversations = sqliteTable('conversations', {
 });
 
 /**
- * Caché reutilizable de contexto NASA POWER por zona/período/parámetros.
- * Varias ejecuciones del mismo escenario pueden compartir el mismo registro.
+ * Snapshots inmutables de contexto NASA POWER por zona/período/parámetros.
+ * Varias filas pueden compartir cache_key (reintentos / carreras); sólo los `ready`
+ * se reutilizan. Una vez asociado a una ejecución, el snapshot no se reescribe.
  */
 export const powerContexts = sqliteTable(
   'power_contexts',
   {
     id: text('id').primaryKey(),
-    /** Clave estable: comunidad + estándar temporal + coords + período + parámetros. */
+    /** Clave de reutilización: comunidad + estándar temporal + coords + período + parámetros. */
     cacheKey: text('cache_key').notNull(),
     status: text('status').notNull(),
     provider: text('provider').notNull(),
@@ -100,7 +101,7 @@ export const powerContexts = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (table) => [uniqueIndex('power_contexts_cache_key_uidx').on(table.cacheKey)],
+  (table) => [index('power_contexts_cache_key_idx').on(table.cacheKey)],
 );
 
 /** Asociación ejecución → contexto POWER utilizado (procedencia conservada por run). */
