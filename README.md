@@ -54,7 +54,7 @@ pnpm --filter @agrover/landing dev
 
 Local API secrets: copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and fill in `OPENAI_API_KEY` if needed. Never commit `.dev.vars`.
 
-The `DASHBOARD_ORIGIN` variable (default: `http://127.0.0.1:5173`) controls CORS and WebSocket origin checks. In the dashboard, `VITE_API_BASE_URL` points to the API (default: `http://127.0.0.1:8787`).
+The `DASHBOARD_ORIGIN` variable (default: `http://127.0.0.1:5173,http://localhost:5173`) controls CORS and WebSocket origin checks. In the dashboard, `VITE_API_BASE_URL` points to the API (default: `http://127.0.0.1:8787`).
 
 ## Cloudflare provisioning pending
 
@@ -92,4 +92,13 @@ See the [language convention](AGENTS.md#language) for English repository prose a
 
 ## Work status
 
-A monorepo scaffold (apps + packages + CI) is ready for MVP implementation. The [MVP spec](https://github.com/JPGallegos1/agrover/issues/3) is published with `ready-for-agent`. The next product step is still to break down vertical slices (`/to-tickets`) on this codebase. [Backlog #2](https://github.com/JPGallegos1/agrover/issues/2) remains outside the MVP.
+The monorepo includes T1: create and retrieve a mission run from the dashboard ([issue #4](https://github.com/JPGallegos1/agrover/issues/4)). The [MVP spec](https://github.com/JPGallegos1/agrover/issues/3) guides the remaining tickets. [Backlog #2](https://github.com/JPGallegos1/agrover/issues/2) remains outside the MVP.
+
+### Test creation/retrieval (T1)
+
+1. Apply local D1 migrations (retain `0000` from main and apply upgrade `0001`):
+   `pnpm --filter @agrover/api db:migrate:local`
+2. In one terminal: `pnpm --filter @agrover/api dev`.
+3. In another: `pnpm --filter @agrover/dashboard dev`.
+4. Open `http://127.0.0.1:5173`, select **Create demo run**, and check its identity, synthetic scenario and rovers.
+5. Reload `/runs/<runId>`: data is retrieved from the API/D1 (the browser is not the source of truth).

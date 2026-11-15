@@ -1,10 +1,11 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /**
- * Minimal scaffold aligned with ADR-0010 / issue #3:
- * D1 stores canonical mission runs, observations, events, findings and
- * conversations. Detailed columns will be added during domain implementation;
- * this scaffold establishes only identities and basic relationships.
+ * D1 schema aligned with ADR-0010 / issue #3:
+ * canonical mission runs, observations, events, findings and conversations.
+ *
+ * T1 (#4): mission_runs retains the scenario and initial rover snapshots.
+ * Later releases extend subsequent tables without mixing histories.
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -12,6 +13,10 @@ export const missionRuns = sqliteTable('mission_runs', {
   scenarioKey: text('scenario_key').notNull(),
   status: text('status').notNull().default('pending'),
   seed: text('seed'),
+  /** JSON snapshot of ScenarioContext when creating the mission run. */
+  scenarioJson: text('scenario_json').notNull(),
+  /** JSON snapshot of RepresentedRover[] when creating the mission run. */
+  roversJson: text('rovers_json').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });

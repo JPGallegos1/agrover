@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
 /**
- * Per-mission-run Durable Object stub (runId).
- * Later releases will coordinate simulation, alarms and WebSocket fanout here.
+ * Per-mission-run Durable Object (runId).
+ * T1: records the runId association (a seam for simulation/WebSocket in #5+).
+ * Canonical history remains in D1.
  */
 export class MissionRunCoordinator extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -13,15 +14,27 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       const client = pair[0];
       const server = pair[1];
       this.ctx.acceptWebSocket(server);
-      server.send(JSON.stringify({ type: 'stub', message: 'MissionRunCoordinator ready' }));
+      const runId = (await this.ctx.storage.get<string>('runId')) ?? null;
+      server.send(JSON.stringify({ type: 'stub', message: 'MissionRunCoordinator ready', runId }));
       return new Response(null, { status: 101, webSocket: client });
     }
 
+    if (url.pathname.endsWith('/bind') && request.method === 'POST') {
+      const body = (await request.json()) as { runId?: string };
+      if (!body.runId) {
+        return Response.json({ error: 'runId required' }, { status: 400 });
+      }
+      await this.ctx.storage.put('runId', body.runId);
+      await this.ctx.storage.put('boundAt', new Date().toISOString());
+      return Response.json({ ok: true, runId: body.runId });
+    }
 
     if (url.pathname.endsWith('/ping') || url.pathname === '/') {
+      const runId = (await this.ctx.storage.get<string>('runId')) ?? null;
       return Response.json({
         ok: true,
         durableObject: 'MissionRunCoordinator',
+        runId,
       });
     }
 

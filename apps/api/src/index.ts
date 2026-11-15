@@ -3,6 +3,7 @@ import { ROVERTITO_PACKAGE } from '@agrover/rovertito';
 
 import { corsHeaders, withCors } from './cors';
 import { MissionRunCoordinator } from './durable-objects/mission-run-coordinator';
+import { handleCreateRun, handleGetRun } from './runs/http';
 import { isAllowedWebSocketOrigin } from './ws-origin';
 
 export { MissionRunCoordinator };
@@ -36,14 +37,24 @@ export default {
       );
     }
 
+    if (url.pathname === '/runs' && request.method === 'POST') {
+      return handleCreateRun(request, env);
+    }
+
+    const runGetMatch = url.pathname.match(/^\/runs\/([^/]+)$/);
+    if (runGetMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runGetMatch[1] ?? '');
+      return handleGetRun(request, env, runId);
+    }
+
     // WebSocket to a mission run's Durable Object: /runs/:runId/ws
     const runWsMatch = url.pathname.match(/^\/runs\/([^/]+)\/ws$/);
     if (runWsMatch) {
       if (!isAllowedWebSocketOrigin(env, request)) {
-        return withCors(new Response('Origen WebSocket no permitido', { status: 403 }), env, request);
+        return withCors(new Response('WebSocket origin not allowed', { status: 403 }), env, request);
       }
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
-        return withCors(new Response('Se esperaba Upgrade: websocket', { status: 426 }), env, request);
+        return withCors(new Response('Expected Upgrade: websocket', { status: 426 }), env, request);
       }
       const runId = decodeURIComponent(runWsMatch[1] ?? '');
       const id = env.MISSION_RUN.idFromName(runId);

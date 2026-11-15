@@ -3,7 +3,7 @@ declare namespace Cloudflare {
     DB: D1Database;
     MISSION_RUN: DurableObjectNamespace;
     DASHBOARD_ORIGIN: string;
-    /** Secret del Worker; nunca exponer al cliente. */
+    /** Worker secret; never expose to the client. */
     OPENAI_API_KEY?: string;
   }
 
