@@ -1,10 +1,16 @@
-import type { MissionObservation, MissionRunStatus, MissionWsServerMessage } from '@agrover/contracts';
+import type {
+  MissionNotice,
+  MissionObservation,
+  MissionRunStatus,
+  MissionWsServerMessage,
+} from '@agrover/contracts';
 
 export interface MissionLiveState {
   status: MissionRunStatus | null;
   confirmedSequence: number;
   totalSequences: number | null;
   observations: MissionObservation[];
+  notices: MissionNotice[];
   connected: boolean;
 }
 
@@ -54,6 +60,17 @@ export function mergeObservations(
   return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
 }
 
+export function mergeNotices(current: MissionNotice[], incoming: MissionNotice[]): MissionNotice[] {
+  const byId = new Map<string, MissionNotice>();
+  for (const notice of current) {
+    byId.set(notice.noticeId, notice);
+  }
+  for (const notice of incoming) {
+    byId.set(notice.noticeId, notice);
+  }
+  return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+}
+
 /**
  * Aplica un mensaje del coordinador al estado vivo de la sesión.
  * Puro: usable en tests para reproducir carreras hello/start/snapshot.
@@ -82,6 +99,10 @@ export function applyMissionLiveMessage(
       state.observations,
       message.observations.filter((item) => item.runId === runId),
     );
+    state.notices = mergeNotices(
+      state.notices,
+      (message.notices ?? []).filter((item) => item.runId === runId),
+    );
     return state;
   }
 
@@ -91,6 +112,14 @@ export function applyMissionLiveMessage(
     }
     state.observations = mergeObservations(state.observations, [message.observation]);
     state.confirmedSequence = Math.max(state.confirmedSequence, message.observation.sequence);
+    return state;
+  }
+
+  if (message.type === 'notice') {
+    if (message.notice.runId !== runId) {
+      return state;
+    }
+    state.notices = mergeNotices(state.notices, [message.notice]);
     return state;
   }
 
@@ -120,6 +149,7 @@ export function createEmptyMissionLiveState(): MissionLiveState {
     confirmedSequence: 0,
     totalSequences: null,
     observations: [],
+    notices: [],
     connected: false,
   };
 }

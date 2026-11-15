@@ -3,9 +3,12 @@ import { ROVERTITO_PACKAGE } from '@agrover/rovertito';
 
 import { corsHeaders, withCors } from './cors';
 import { MissionRunCoordinator } from './durable-objects/mission-run-coordinator';
+import { handleGetEvidence } from './evidence/http';
 import {
   handleCreateRun,
+  handleGetNotice,
   handleGetRun,
+  handleListNotices,
   handleListObservations,
   handleStartRun,
 } from './runs/http';
@@ -56,6 +59,25 @@ export default {
     if (runObservationsMatch && request.method === 'GET') {
       const runId = decodeURIComponent(runObservationsMatch[1] ?? '');
       return handleListObservations(request, env, runId);
+    }
+
+    const runNoticeGetMatch = url.pathname.match(/^\/runs\/([^/]+)\/notices\/([^/]+)$/);
+    if (runNoticeGetMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runNoticeGetMatch[1] ?? '');
+      const noticeId = decodeURIComponent(runNoticeGetMatch[2] ?? '');
+      return handleGetNotice(request, env, runId, noticeId);
+    }
+
+    const runNoticesMatch = url.pathname.match(/^\/runs\/([^/]+)\/notices$/);
+    if (runNoticesMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runNoticesMatch[1] ?? '');
+      return handleListNotices(request, env, runId);
+    }
+
+    const evidenceMatch = url.pathname.match(/^\/evidence\/([^/]+)$/);
+    if (evidenceMatch && request.method === 'GET') {
+      const evidenceId = decodeURIComponent(evidenceMatch[1] ?? '');
+      return handleGetEvidence(request, env, evidenceId);
     }
 
     const runGetMatch = url.pathname.match(/^\/runs\/([^/]+)$/);

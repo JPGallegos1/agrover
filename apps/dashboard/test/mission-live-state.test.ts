@@ -108,3 +108,105 @@ describe('bug: snapshot atrasado no restaura pending', () => {
     assert.equal(state.confirmedSequence, 1);
   });
 });
+
+describe('avisos en el estado vivo', () => {
+  it('acumula notices del snapshot y del broadcast sin mezclar otro runId', () => {
+    const runId = 'run-a';
+    const state = createEmptyMissionLiveState();
+
+    applyMissionLiveMessage(
+      state,
+      {
+        type: 'snapshot',
+        runId,
+        status: 'running',
+        confirmedSequence: 4,
+        totalSequences: 24,
+        observations: [],
+        notices: [
+          {
+            noticeId: 'notice:run-a:1',
+            runId,
+            kind: 'visible_damage_indication',
+            recipient: 'agronomist',
+            title: 'Indicio',
+            alertReason: 'Señal',
+            presentationNote: 'Indicio, no diagnóstico',
+            roverId: 'rover-1',
+            roverLabel: 'Rover 1',
+            position: { latitude: 1, longitude: 2 },
+            occurredAt: new Date(1_000).toISOString(),
+            createdAt: new Date(2_000).toISOString(),
+            observationId: 'obs:run-a:4',
+            evidence: null,
+            associatedMeasurements: [],
+            measurementsAssociationNote: 'Sin simultaneidad',
+            serviceEffect: null,
+          },
+        ],
+      },
+      runId,
+    );
+    assert.equal(state.notices.length, 1);
+
+    applyMissionLiveMessage(
+      state,
+      {
+        type: 'notice',
+        notice: {
+          noticeId: 'notice:run-b:1',
+          runId: 'run-b',
+          kind: 'technical_contingency',
+          recipient: 'operations',
+          title: 'Otro run',
+          alertReason: 'Ignorar',
+          presentationNote: 'Otro',
+          roverId: 'rover-1',
+          roverLabel: 'Rover 1',
+          position: { latitude: 0, longitude: 0 },
+          occurredAt: new Date(3_000).toISOString(),
+          createdAt: new Date(4_000).toISOString(),
+          observationId: null,
+          evidence: null,
+          associatedMeasurements: [],
+          measurementsAssociationNote: 'Sin simultaneidad',
+          serviceEffect: null,
+        },
+      },
+      runId,
+    );
+    assert.equal(state.notices.length, 1);
+
+    applyMissionLiveMessage(
+      state,
+      {
+        type: 'notice',
+        notice: {
+          noticeId: 'notice:run-a:2',
+          runId,
+          kind: 'technical_contingency',
+          recipient: 'operations',
+          title: 'Contingencia',
+          alertReason: 'Tracción',
+          presentationNote: 'Operativo',
+          roverId: 'rover-1',
+          roverLabel: 'Rover 1',
+          position: { latitude: 3, longitude: 4 },
+          occurredAt: new Date(5_000).toISOString(),
+          createdAt: new Date(6_000).toISOString(),
+          observationId: 'obs:run-a:6',
+          evidence: null,
+          associatedMeasurements: [],
+          measurementsAssociationNote: 'Sin simultaneidad',
+          serviceEffect: null,
+        },
+      },
+      runId,
+    );
+    assert.equal(state.notices.length, 2);
+    assert.deepEqual(
+      state.notices.map((item) => item.noticeId),
+      ['notice:run-a:1', 'notice:run-a:2'],
+    );
+  });
+});

@@ -156,6 +156,97 @@ export interface ListObservationsResponse {
 }
 
 /**
+ * Destinatario del aviso según ADR-0003 / ADR-0004.
+ * No implica un sistema comercial de gestión de usuarios: una persona puede ver ambos.
+ */
+export type NoticeRecipient = 'agronomist' | 'operations';
+
+/**
+ * Tipos de aviso de la demo (T3).
+ * `visible_damage_indication` = indicio de daño visible para revisión (no diagnóstico).
+ * `technical_contingency` = contingencia técnica de flota.
+ */
+export type MissionNoticeKind = 'visible_damage_indication' | 'technical_contingency';
+
+/** Referencia canónica a evidencia; el binario vive en R2 (o fallback curado). */
+export interface EvidenceReference {
+  /** Identidad canónica de la evidencia (estable entre consultas). */
+  evidenceId: string;
+  /** Clave de objeto R2; D1 sólo guarda la referencia. */
+  objectKey: string;
+  contentType: string;
+  provenance: Extract<DataProvenance, 'synthetic'>;
+  caption: string;
+  /** Procedencia explícita del archivo ilustrativo. */
+  sourceNote: string;
+  /** URL relativa de la API para servir el archivo por su referencia. */
+  contentPath: string;
+}
+
+/**
+ * Medición asociada a un aviso.
+ * Conserva su propio tiempo/punto/validez; no implica simultaneidad con la imagen.
+ */
+export interface AssociatedMeasurement {
+  observationId: string;
+  measurementKey: string;
+  label: string;
+  unit?: string;
+  value: number | null;
+  validity: MeasurementValidity;
+  capturedAt: string;
+  position: GeoPosition;
+}
+
+/** Efecto de una contingencia sobre el servicio de monitoreo. */
+export interface ServiceEffect {
+  kind: 'pending_sector' | 'reduced_coverage' | 'none';
+  summary: string;
+  /** Sector que queda pendiente de inspección, si aplica. */
+  pendingSectorLabel?: string;
+}
+
+/**
+ * Aviso canónico (hallazgo agronómico o contingencia técnica).
+ * Persistido en D1; el DO no es otra fuente editable.
+ */
+export interface MissionNotice {
+  noticeId: string;
+  runId: RunId;
+  kind: MissionNoticeKind;
+  recipient: NoticeRecipient;
+  title: string;
+  /** Motivo de alerta; no sustituye la validación del agrónomo. */
+  alertReason: string;
+  /**
+   * Aclara que el aviso no es un diagnóstico de campo ni identificación de especie
+   * (hallazgos) o que es un evento operativo (contingencias).
+   */
+  presentationNote: string;
+  roverId: string;
+  roverLabel: string;
+  position: GeoPosition;
+  /** Instantánea del reloj simulado en la que ocurre el aviso. */
+  occurredAt: string;
+  createdAt: string;
+  observationId: string | null;
+  evidence: EvidenceReference | null;
+  associatedMeasurements: AssociatedMeasurement[];
+  /**
+   * Aviso explícito: las mediciones asociadas no se presentan como simultáneas
+   * ni con precisión inexistente respecto de la evidencia visual.
+   */
+  measurementsAssociationNote: string;
+  /** Presente en contingencias técnicas; null en hallazgos agronómicos. */
+  serviceEffect: ServiceEffect | null;
+}
+
+export interface ListNoticesResponse {
+  runId: RunId;
+  notices: MissionNotice[];
+}
+
+/**
  * Mensajes del coordinador hacia el dashboard (WebSocket).
  * Las novedades históricas se emiten sólo después de persistirlas en D1.
  */
@@ -167,10 +258,15 @@ export type MissionWsServerMessage =
       confirmedSequence: number;
       totalSequences: number | null;
       observations: MissionObservation[];
+      notices: MissionNotice[];
     }
   | {
       type: 'observation';
       observation: MissionObservation;
+    }
+  | {
+      type: 'notice';
+      notice: MissionNotice;
     }
   | {
       type: 'status';

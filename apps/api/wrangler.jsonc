@@ -32,6 +32,14 @@
       "new_sqlite_classes": ["MissionRunCoordinator"]
     }
   ]
+  // R2 opcional para evidencia (T3): referencias/metadatos viven en D1.
+  // Descomentar al provisionar un bucket real; sin IDs de cuenta en el repo.
+  // "r2_buckets": [
+  //   {
+  //     "binding": "EVIDENCE",
+  //     "bucket_name": "agrover-evidence-placeholder"
+  //   }
+  // ]
   // Secrets (vía `wrangler secret put`, no en este archivo):
   //   OPENAI_API_KEY
   // Custom Domains (aprovisionar después):

@@ -17,8 +17,8 @@ export {
 export type MissionLiveListener = (state: MissionLiveState) => void;
 
 /**
- * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades por secuencia.
- * No inventa observaciones: sólo refleja lo que el coordinador ya persistió.
+ * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades.
+ * No inventa observaciones ni avisos: sólo refleja lo que el coordinador ya persistió.
  * Tras `close()`, ignora open/message/close encolados para no mezclar ejecuciones.
  */
 export function connectMissionSocket(
@@ -35,7 +35,11 @@ export function connectMissionSocket(
     if (closed) {
       return;
     }
-    onChange({ ...state, observations: [...state.observations] });
+    onChange({
+      ...state,
+      observations: [...state.observations],
+      notices: [...state.notices],
+    });
   };
 
   const applyMessage = (message: MissionWsServerMessage) => {

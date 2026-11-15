@@ -233,6 +233,64 @@ h2 {
   color: var(--accent-ink);
 }
 
+.badge-recipient-agronomist {
+  border-color: rgba(31, 107, 58, 0.4);
+  color: var(--accent-ink);
+}
+
+.badge-recipient-operations {
+  border-color: rgba(70, 90, 120, 0.45);
+  color: #2f3f55;
+}
+
+.notice-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.notice-list-item {
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  border: 1px solid rgba(20, 32, 24, 0.12);
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+}
+
+.notice-list-item.is-active {
+  border-color: rgba(31, 107, 58, 0.45);
+  background: rgba(31, 107, 58, 0.08);
+}
+
+.notice-list-item:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.notice-detail {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(20, 32, 24, 0.1);
+}
+
+.evidence-figure {
+  margin: 0.65rem 0 0;
+}
+
+.evidence-image {
+  display: block;
+  width: 100%;
+  max-width: 28rem;
+  border: 1px solid rgba(20, 32, 24, 0.12);
+  background: #e8efe6;
+}
+
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }

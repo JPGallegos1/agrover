@@ -1,19 +1,23 @@
 import type {
   CreateMissionRunRequest,
+  ListNoticesResponse,
   ListObservationsResponse,
+  MissionNotice,
   MissionRunDetail,
 } from '@agrover/contracts';
 import {
   createDb,
+  findFindingById,
   findMissionRunById,
   insertMissionRun,
+  listFindingsByRun,
   listObservationsByRun,
   updateMissionRunLifecycle,
 } from '@agrover/db';
 
 import { buildSimulationPlan } from '../simulation/demo-timeline';
 import { resolveScenario } from '../scenarios/demo';
-import { rowToMissionObservation, rowToMissionRunDetail } from './serialize';
+import { rowToMissionNotice, rowToMissionObservation, rowToMissionRunDetail } from './serialize';
 
 export class RunServiceError extends Error {
   constructor(
@@ -185,4 +189,36 @@ export async function listMissionObservations(
     totalSequences: row.totalSequences ?? null,
     observations: observations.map(rowToMissionObservation),
   };
+}
+
+export async function listMissionNotices(env: Env, runId: string): Promise<ListNoticesResponse> {
+  const db = createDb(env.DB);
+  const row = await findMissionRunById(db, runId);
+  if (!row) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  const notices = await listFindingsByRun(db, runId);
+  return {
+    runId,
+    notices: notices.map(rowToMissionNotice),
+  };
+}
+
+export async function getMissionNotice(
+  env: Env,
+  runId: string,
+  noticeId: string,
+): Promise<MissionNotice> {
+  const db = createDb(env.DB);
+  const run = await findMissionRunById(db, runId);
+  if (!run) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  const row = await findFindingById(db, runId, noticeId);
+  if (!row) {
+    throw new RunServiceError('Aviso no encontrado', 404, 'notice_not_found');
+  }
+  return rowToMissionNotice(row);
 }
