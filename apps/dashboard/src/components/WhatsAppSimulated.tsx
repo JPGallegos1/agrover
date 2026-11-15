@@ -104,7 +104,11 @@ export function WhatsAppSimulated({
   }, [timeline.length, streamingText, isStreaming]);
 
   return (
-    <section className="panel wa-panel" aria-labelledby="wa-sim-heading">
+    <section
+      id="whatsapp-simulado"
+      className="panel wa-panel"
+      aria-labelledby="wa-sim-heading"
+    >
       <h2 id="wa-sim-heading">WhatsApp simulado</h2>
       <p className="meta" style={{ marginTop: 0 }}>
         Experiencia demostrativa dentro del dashboard. Comparte avisos y consultas sobre la

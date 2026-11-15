@@ -12,15 +12,7 @@ import {
   postConversationMessageStream,
 } from './api';
 import { consumeSse, isRoveritoEvent } from './sse';
-
-type SessionIdentity = {
-  runId: string;
-  channel: ConversationChannel;
-};
-
-function sameIdentity(a: SessionIdentity, b: SessionIdentity): boolean {
-  return a.runId === b.runId && a.channel === b.channel;
-}
+import { createStreamSession, type StreamSessionIdentity } from './stream-session';
 
 /**
  * Ciclo compartido de consulta RoVertito por canal (dashboard / WhatsApp simulado):
@@ -33,21 +25,19 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
   const [streamingText, setStreamingText] = useState('');
   const [streamError, setStreamError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
-  const activeIdentityRef = useRef<SessionIdentity>({ runId, channel });
+  const sessionRef = useRef(createStreamSession({ runId, channel }));
 
   useEffect(() => {
-    activeIdentityRef.current = { runId, channel };
-    abortRef.current?.abort();
-    abortRef.current = null;
+    sessionRef.current.setIdentity({ runId, channel });
     setStreamingText('');
     setStreamError(null);
     setIsStreaming(false);
   }, [runId, channel]);
 
   useEffect(() => {
+    const session = sessionRef.current;
     return () => {
-      abortRef.current?.abort();
+      session.abort();
     };
   }, []);
 
@@ -64,10 +54,11 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
 
   const sendMessage = useMutation({
     mutationFn: async (content: string) => {
-      const bound: SessionIdentity = { runId, channel };
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
+      const bound: StreamSessionIdentity = { runId, channel };
+      const controller = sessionRef.current.begin(bound);
+      if (!controller) {
+        return;
+      }
 
       setStreamError(null);
       setStreamingText('');
@@ -103,9 +94,6 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
         },
       );
 
-      const isStale = () =>
-        controller.signal.aborted || !sameIdentity(activeIdentityRef.current, bound);
-
       try {
         const response = await postConversationMessageStream(
           bound.runId,
@@ -116,7 +104,7 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
         await consumeSse(
           response,
           (payload) => {
-            if (isStale()) {
+            if (sessionRef.current.isStale(bound, controller.signal)) {
               return;
             }
             if (isRoveritoEvent(payload)) {
@@ -158,7 +146,7 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
       }
     },
     onSettled: async () => {
-      if (!sameIdentity(activeIdentityRef.current, { runId, channel })) {
+      if (sessionRef.current.isStale({ runId, channel })) {
         return;
       }
       setIsStreaming(false);
@@ -166,7 +154,7 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
       await queryClient.invalidateQueries({ queryKey });
     },
     onError: (error) => {
-      if (!sameIdentity(activeIdentityRef.current, { runId, channel })) {
+      if (sessionRef.current.isStale({ runId, channel })) {
         return;
       }
       setIsStreaming(false);

@@ -1,9 +1,8 @@
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-
 import type { MissionNotice } from '@agrover/contracts';
+import { describe, expect, it } from 'vitest';
 
-import { indexObservationsById, resolveNoticeDelivery } from './notice-delivery.ts';
+import { indexObservationsById, resolveNoticeDelivery } from './notice-delivery';
+
 function sampleNotice(overrides: Partial<MissionNotice> = {}): MissionNotice {
   return {
     noticeId: 'notice:run:visible-damage-01',
@@ -40,10 +39,10 @@ describe('resolveNoticeDelivery', () => {
     ]);
 
     const delivery = resolveNoticeDelivery(notice, byId);
-    assert.equal(delivery.simulatedAt, notice.occurredAt);
-    assert.equal(delivery.capturedAt, '2026-11-15T10:00:00.000Z');
-    assert.equal(delivery.receivedAt, '2026-11-15T10:05:00.000Z');
-    assert.equal(delivery.delayedDelivery, true);
+    expect(delivery.simulatedAt).toBe(notice.occurredAt);
+    expect(delivery.capturedAt).toBe('2026-11-15T10:00:00.000Z');
+    expect(delivery.receivedAt).toBe('2026-11-15T10:05:00.000Z');
+    expect(delivery.delayedDelivery).toBe(true);
   });
 
   it('no marca demora si delayedDelivery es false aunque captura ≠ recepción', () => {
@@ -58,14 +57,14 @@ describe('resolveNoticeDelivery', () => {
     ]);
 
     const delivery = resolveNoticeDelivery(notice, byId);
-    assert.equal(delivery.delayedDelivery, false);
+    expect(delivery.delayedDelivery).toBe(false);
   });
 
   it('tolera avisos sin observación asociada', () => {
     const notice = sampleNotice({ observationId: null });
     const delivery = resolveNoticeDelivery(notice, new Map());
-    assert.equal(delivery.capturedAt, null);
-    assert.equal(delivery.receivedAt, null);
-    assert.equal(delivery.delayedDelivery, false);
+    expect(delivery.capturedAt).toBeNull();
+    expect(delivery.receivedAt).toBeNull();
+    expect(delivery.delayedDelivery).toBe(false);
   });
 });

@@ -297,6 +297,13 @@ function MissionRunPage() {
 
       {runQuery.data && (
         <>
+          <nav className="run-jump-nav" aria-label="Secciones de la ejecución">
+            <a href="#hallazgos-contingencias">Hallazgos</a>
+            <a href="#whatsapp-simulado">WhatsApp simulado</a>
+            <a href="#rovertito-heading">RoVertito</a>
+            <a href="#map-heading">Recorrido</a>
+          </nav>
+
           <section className="panel" aria-labelledby="run-controls-heading">
             <h2 id="run-controls-heading">Controles</h2>
             <p className="meta" style={{ marginTop: 0 }}>
@@ -512,7 +519,11 @@ function MissionRunPage() {
             />
           </section>
 
-          <section className="panel" aria-labelledby="notices-heading">
+          <section
+            id="hallazgos-contingencias"
+            className="panel"
+            aria-labelledby="notices-heading"
+          >
             <h2 id="notices-heading">Hallazgos y contingencias</h2>
             <p className="meta" style={{ marginTop: 0 }}>
               Supervisión por excepciones: los avisos agronómicos se dirigen al agrónomo y los
