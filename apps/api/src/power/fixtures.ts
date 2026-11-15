@@ -50,7 +50,7 @@ export function fixturePowerDailyOk(args?: {
 
   return {
     type: 'Feature',
-    geometry: { type: 'Point', coordinates: [-60.6505, -32.9442] },
+    geometry: { type: 'Point', coordinates: [-60.858, -32.692] },
     properties: {
       parameter: {
         T2M: t2m,

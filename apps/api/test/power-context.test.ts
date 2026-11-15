@@ -64,8 +64,8 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
       const url = String(input);
       if (url.includes('power.larc.nasa.gov')) {
         powerHits += 1;
-        expect(url).toContain('latitude=-32.9442');
-        expect(url).toContain('longitude=-60.6505');
+        expect(url).toContain('latitude=-32.692');
+        expect(url).toContain('longitude=-60.858');
         expect(url).toContain('start=20251201');
         expect(url).toContain('end=20251215');
         expect(url).toContain('community=AG');

@@ -8,13 +8,19 @@ import type { Feature, FeatureCollection } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import { setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { useMemo, useState } from 'react';
-import Map, { Layer, Marker, NavigationControl, Source } from 'react-map-gl/maplibre';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Map, {
+  Layer,
+  Marker,
+  NavigationControl,
+  Source,
+  type MapRef,
+} from 'react-map-gl/maplibre';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { noticeDisplayCode } from '../lib/display-codes';
 import { FIELD_COPY } from '../lib/field-copy';
-import { buildPlotBoundary } from '../lib/plot';
+import { buildPlotBoundary, plotBounds } from '../lib/plot';
 
 // MapLibre v6 + Vite: el worker no se resuelve solo desde import.meta.url.
 setWorkerUrl(maplibreWorkerUrl);
@@ -42,13 +48,27 @@ const ESRI_IMAGERY_STYLE = {
   ],
 };
 
+/** Colores de alto contraste sobre satelital (campo verde/marrón). */
 const ROVER_COLORS: Record<string, string> = {
-  'tatu-01': '#2F6B2C',
-  'tatu-02': '#1D4ED8',
+  'tatu-01': '#FDE047',
+  'tatu-02': '#38BDF8',
 };
 
 function colorForRover(roverId: string, index: number): string {
-  return ROVER_COLORS[roverId] ?? (index % 2 === 0 ? '#2F6B2C' : '#1D4ED8');
+  return ROVER_COLORS[roverId] ?? (index % 2 === 0 ? '#FDE047' : '#38BDF8');
+}
+
+/** Etiqueta compacta única en el mapa (evita solapes tipo "T.A. T.A.T.U.-02"). */
+function mapRoverBadge(label: string, roverId: string): string {
+  const fromLabel = label.match(/(\d+)\s*$/);
+  if (fromLabel?.[1]) {
+    return `T${fromLabel[1].padStart(2, '0')}`;
+  }
+  const fromId = roverId.match(/(\d+)\s*$/);
+  if (fromId?.[1]) {
+    return `T${fromId[1].padStart(2, '0')}`;
+  }
+  return label;
 }
 
 interface MissionMapProps {
@@ -68,12 +88,22 @@ export function MissionMap({
   link = null,
   zoneCenter,
 }: MissionMapProps) {
+  const mapRef = useRef<MapRef>(null);
   const [showTrack, setShowTrack] = useState(true);
   const [showFindings, setShowFindings] = useState(true);
   const [showClimate, setShowClimate] = useState(false);
   const linkDisconnected = link?.status === 'disconnected';
+  const bounds = useMemo(() => plotBounds(zoneCenter), [zoneCenter]);
 
   const plot = useMemo(() => buildPlotBoundary(zoneCenter), [zoneCenter]);
+
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    if (!map) {
+      return;
+    }
+    map.fitBounds(bounds, { padding: 56, duration: 0, maxZoom: 17.2 });
+  }, [bounds]);
 
   const byRover = useMemo(() => {
     const groups = new globalThis.Map<string, MissionObservation[]>();
@@ -120,6 +150,7 @@ export function MissionMap({
     const result: {
       roverId: string;
       label: string;
+      badge: string;
       color: string;
       position: GeoPosition;
       lastKnown: boolean;
@@ -134,6 +165,7 @@ export function MissionMap({
       result.push({
         roverId,
         label: last.payload.roverLabel,
+        badge: mapRoverBadge(last.payload.roverLabel, roverId),
         color: colorForRover(roverId, index),
         position: last.payload.position,
         lastKnown: linkDisconnected,
@@ -145,6 +177,7 @@ export function MissionMap({
         result.push({
           roverId: known.roverId,
           label: known.roverLabel,
+          badge: mapRoverBadge(known.roverLabel, known.roverId),
           color: colorForRover(known.roverId, result.length),
           position: known.position,
           lastKnown: true,
@@ -219,12 +252,24 @@ export function MissionMap({
         </label>
       </div>
 
+      <div className="map-legend" aria-label="Leyenda de recorridos">
+        <span className="map-legend-item">
+          <span className="map-legend-swatch" style={{ background: '#FDE047' }} />
+          T.A.T.U.-01
+        </span>
+        <span className="map-legend-item">
+          <span className="map-legend-swatch" style={{ background: '#38BDF8' }} />
+          T.A.T.U.-02
+        </span>
+      </div>
+
       <div className="map-canvas">
         <Map
+          ref={mapRef}
           initialViewState={{
             longitude: zoneCenter.longitude,
             latitude: zoneCenter.latitude,
-            zoom: 15.2,
+            zoom: 16.6,
           }}
           mapLib={maplibregl}
           workerUrl={maplibreWorkerUrl}
@@ -232,6 +277,13 @@ export function MissionMap({
           style={{ width: '100%', height: '100%' }}
           attributionControl={{ compact: true }}
           cooperativeGestures
+          onLoad={() => {
+            mapRef.current?.getMap().fitBounds(bounds, {
+              padding: 56,
+              duration: 0,
+              maxZoom: 17.2,
+            });
+          }}
         >
           <NavigationControl position="top-right" showCompass={false} />
 
@@ -240,16 +292,16 @@ export function MissionMap({
               id="plot-fill"
               type="fill"
               paint={{
-                'fill-color': '#2F6B2C',
-                'fill-opacity': 0.12,
+                'fill-color': '#FDE047',
+                'fill-opacity': 0.08,
               }}
             />
             <Layer
               id="plot-line"
               type="line"
               paint={{
-                'line-color': '#F7F7F5',
-                'line-width': 2.5,
+                'line-color': '#FFFFFF',
+                'line-width': 3,
                 'line-opacity': 0.95,
               }}
             />
@@ -258,12 +310,29 @@ export function MissionMap({
           {showTrack && trackFeatures.features.length > 0 && (
             <Source id="rover-tracks" type="geojson" data={trackFeatures}>
               <Layer
+                id="rover-tracks-casing"
+                type="line"
+                layout={{
+                  'line-cap': 'round',
+                  'line-join': 'round',
+                }}
+                paint={{
+                  'line-color': '#0B1220',
+                  'line-width': 8,
+                  'line-opacity': 0.55,
+                }}
+              />
+              <Layer
                 id="rover-tracks-line"
                 type="line"
+                layout={{
+                  'line-cap': 'round',
+                  'line-join': 'round',
+                }}
                 paint={{
                   'line-color': ['get', 'color'],
-                  'line-width': 3.5,
-                  'line-opacity': 0.92,
+                  'line-width': 5,
+                  'line-opacity': 0.98,
                 }}
               />
             </Source>
@@ -277,7 +346,7 @@ export function MissionMap({
                 paint={{
                   'circle-radius': 14,
                   'circle-color': '#B91C1C',
-                  'circle-opacity': 0.2,
+                  'circle-opacity': 0.25,
                 }}
               />
               <Layer
@@ -322,7 +391,8 @@ export function MissionMap({
               key={tip.roverId}
               longitude={tip.position.longitude}
               latitude={tip.position.latitude}
-              anchor="center"
+              anchor="bottom"
+              style={{ background: 'transparent', border: 'none' }}
             >
               <div
                 className={`map-rover-marker${tip.lastKnown ? ' is-last-known' : ''}`}
@@ -333,8 +403,8 @@ export function MissionMap({
                     : tip.label
                 }
               >
-                <span className="map-rover-dot" />
-                <span className="map-rover-label">{tip.label}</span>
+                <span className="map-rover-dot" aria-hidden />
+                <span className="map-rover-label">{tip.badge}</span>
               </div>
             </Marker>
           ))}

@@ -11,20 +11,20 @@ export const LOTE_CROP = 'Soja';
 export const LOTE_GROWTH_STAGE = 'Vegetativo';
 export const LOTE_CAMPAIGN = '2025/26';
 
-/** Desplazamiento aproximado (~220 m) para el polígono ilustrativo del lote. */
-const PLOT_HALF_SPAN = 0.002;
+/** Semieje aprox. del polígono (~150–180 m); encaja el recorrido demo. */
+const PLOT_HALF_SPAN = 0.00135;
 
 /**
- * Límite del lote centrado en las coordenadas actuales del escenario (Santa Fe).
+ * Límite del lote centrado en las coordenadas del escenario (Timbúes, Santa Fe).
  * Es un polígono de presentación; no sustituye un catastro real.
  */
 export function buildPlotBoundary(center: GeoPosition): Feature<Polygon> {
   const { latitude, longitude } = center;
   const ring: [number, number][] = [
     [longitude - PLOT_HALF_SPAN, latitude - PLOT_HALF_SPAN * 0.7],
-    [longitude + PLOT_HALF_SPAN * 0.9, latitude - PLOT_HALF_SPAN * 0.85],
+    [longitude + PLOT_HALF_SPAN * 0.95, latitude - PLOT_HALF_SPAN * 0.8],
     [longitude + PLOT_HALF_SPAN, latitude + PLOT_HALF_SPAN * 0.75],
-    [longitude - PLOT_HALF_SPAN * 0.85, latitude + PLOT_HALF_SPAN],
+    [longitude - PLOT_HALF_SPAN * 0.9, latitude + PLOT_HALF_SPAN],
     [longitude - PLOT_HALF_SPAN, latitude - PLOT_HALF_SPAN * 0.7],
   ];
   return {
@@ -35,4 +35,25 @@ export function buildPlotBoundary(center: GeoPosition): Feature<Polygon> {
       coordinates: [ring],
     },
   };
+}
+
+/** Bounds WGS84 del polígono para encuadrar el mapa. */
+export function plotBounds(center: GeoPosition): [[number, number], [number, number]] {
+  const ring = buildPlotBoundary(center).geometry.coordinates[0] ?? [];
+  let minLon = center.longitude;
+  let maxLon = center.longitude;
+  let minLat = center.latitude;
+  let maxLat = center.latitude;
+  for (const point of ring) {
+    const [lon, lat] = point;
+    if (lon == null || lat == null) continue;
+    minLon = Math.min(minLon, lon);
+    maxLon = Math.max(maxLon, lon);
+    minLat = Math.min(minLat, lat);
+    maxLat = Math.max(maxLat, lat);
+  }
+  return [
+    [minLon, minLat],
+    [maxLon, maxLat],
+  ];
 }
