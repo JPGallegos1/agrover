@@ -886,6 +886,26 @@ strong {
   outline-offset: 3px;
 }
 
+.contact-honeypot {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.contact-turnstile {
+  margin: 0.75rem 0 0;
+}
+
+.contact-error {
+  margin: 0.75rem 0 0;
+  color: var(--terracota);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .contact-note {
   margin: 1rem 0 0;
   text-align: center;
