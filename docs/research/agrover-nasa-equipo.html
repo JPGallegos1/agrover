@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Documento de discusión para el equipo Agrover: qué podrían aportar HLS y NASA POWER a una flota de rovers, qué no resuelven y cuándo conservarlos en un servicio comercial.">
+  <title>Agrover + NASA · Del satélite a la inspección</title>
+  <style>
+    :root{--ink:#192c28;--muted:#52635e;--green:#175343;--paper:#fff;--wash:#eef4f0;--blue:#eaf1f8;--line:#ccd8d1;--amber:#805217;--amber-wash:#faf2e5;--max:1120px}
+    *{box-sizing:border-box}
+    html{scroll-padding-top:24px}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:17px;line-height:1.65;-webkit-text-size-adjust:100%}
+    ::selection{background:#c8e4d4;color:#142e23}
+    a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:4px;overflow-wrap:anywhere}
+    a:hover{text-decoration-thickness:2px}
+    :focus-visible{outline:3px solid #246c9c;outline-offset:5px}
+    h1,h2,h3,p,figure{margin:0}
+    h1,h2,h3{text-wrap:balance}
+    h1{font-size:clamp(2.5rem,5.8vw,4.5rem);line-height:1.07;letter-spacing:-.035em;max-width:850px;font-weight:650}
+    h2{font-size:clamp(1.75rem,3.2vw,2.35rem);line-height:1.18;letter-spacing:-.025em;margin-bottom:20px;font-weight:650}
+    h3{font-size:1.15rem;line-height:1.35;margin-bottom:10px}
+    p+p{margin-top:16px}
+    strong{font-weight:680}
+    ul,ol{padding-left:22px;margin:14px 0 0}
+    li+li{margin-top:9px}
+    .wrap{max-width:var(--max);margin:auto;padding-inline:32px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-block:25px;border-bottom:1px solid var(--line)}
+    .wordmark{font-size:1.25rem;letter-spacing:-.04em;font-weight:800}
+    .meta{font-size:.82rem;color:var(--muted);text-align:right;line-height:1.5}
+    .hero{padding-block:65px 45px}
+    .hero .lead{max-width:760px;font-size:1.25rem;line-height:1.55;margin-top:25px;color:var(--muted)}
+    .answer{margin-top:34px;background:var(--green);color:#fff;padding:28px 32px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+    .answer p{font-size:1rem;line-height:1.6;color:#e1ede7}
+    .answer strong{display:block;font-size:1.25rem;line-height:1.35;color:#fff;margin-bottom:8px}
+    .layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:55px;padding-bottom:70px}
+    .toc{font-size:.83rem;line-height:1.45;align-self:start;position:sticky;top:26px;padding-top:3px}
+    .toc a{display:block;padding:9px 0;text-decoration:none;color:var(--muted)}
+    .toc a:hover{color:var(--green);text-decoration:underline}
+    .toc .toc-title{font-weight:700;margin-bottom:9px;color:var(--ink)}
+    article{min-width:0}
+    section{padding-block:42px;border-top:1px solid var(--line);scroll-margin-top:24px}
+    section:first-child{padding-top:0;border:0}
+    .measure{max-width:72ch}
+    .quiet{color:var(--muted)}
+    .note{font-size:.92rem;color:var(--muted);line-height:1.55}
+    .statement{font-size:1.35rem;line-height:1.5;font-weight:550;margin-block:20px}
+    .flow{list-style:none;padding:0;margin-top:26px;counter-reset:flow}
+    .flow li{display:grid;grid-template-columns:36px 1fr;gap:14px;padding:19px 0;border-top:1px solid var(--line);margin:0;counter-increment:flow}
+    .flow li::before{content:counter(flow);height:30px;width:30px;display:grid;place-items:center;background:var(--wash);color:var(--green);font-size:.9rem;font-weight:750;border-radius:50%}
+    .flow strong{display:block;margin-bottom:3px}
+    .flow p{font-size:1rem;color:var(--muted)}
+    .diagram{margin-top:26px;background:var(--wash);padding:24px}
+    .diagram-layout{display:grid;grid-template-columns:minmax(0,1fr) 185px;gap:20px;align-items:center}
+    .diagram-key p{font-size:.88rem;line-height:1.5}
+    .diagram-key strong{display:block;margin-bottom:3px}
+    .diagram svg{display:block;width:100%;height:auto;max-height:360px}
+    .diagram figcaption{font-size:.82rem;color:var(--muted);margin-top:15px;line-height:1.5}
+    .legend{display:flex;flex-wrap:wrap;gap:10px 25px;font-size:.85rem;margin-top:15px}
+    .legend span{display:flex;align-items:center;gap:8px}
+    .dot{width:11px;height:11px;background:var(--green);border-radius:50%;flex:none}
+    .dot.extra{background:transparent;border:2px solid var(--amber);height:13px;width:13px}
+    .dataset{margin-top:25px;padding-top:24px;border-top:1px solid var(--line)}
+    .dataset:first-of-type{border:0;padding-top:0}
+    .dataset-head{display:flex;justify-content:space-between;gap:18px;align-items:baseline;margin-bottom:12px}
+    .dataset-head h3{font-size:1.5rem;letter-spacing:-.025em;margin:0}
+    .dataset-head span{font-size:.85rem;color:var(--muted);white-space:nowrap}
+    .limit{margin-top:16px;padding:16px 20px;background:var(--amber-wash);color:#664418;font-size:.96rem}
+    .comparison{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:24px}
+    .comparison>div{padding-top:18px;border-top:2px solid var(--green)}
+    .comparison .caution{border-color:var(--amber)}
+    .comparison p,.comparison li{font-size:1rem}
+    .table-wrap{overflow-x:auto;margin-top:24px}
+    table{border-collapse:collapse;width:100%;font-size:.96rem;line-height:1.55}
+    th,td{padding:16px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+    th{background:var(--wash);font-weight:700}
+    td:first-child{font-weight:650;width:25%}
+    .commercial{padding:30px;background:var(--blue);margin-block:24px}
+    .commercial h3{font-size:1.35rem}
+    .commercial p{font-size:1rem}
+    .decision{background:var(--green);color:#fff;padding:30px;margin-top:27px}
+    .decision h3{font-size:1.4rem}
+    .decision p{color:#e1ede7;font-size:1rem}
+    .evidence{margin-top:20px;border-block:1px solid var(--line);padding:16px 0}
+    .evidence h3{font-size:1rem;font-weight:650;margin-bottom:18px}
+    .evidence ul{font-size:.96rem}
+    .sources{font-size:.91rem;line-height:1.6;list-style:none;padding:0}
+    .sources li{padding:12px 0;border-bottom:1px solid var(--line)}
+    .sources small{display:block;color:var(--muted);margin-top:3px;font-size:.85rem}
+    .footer{border-top:1px solid var(--line);padding-block:25px 38px;display:flex;justify-content:space-between;align-items:center;gap:25px;font-size:.82rem;color:var(--muted)}
+    button{font:inherit;line-height:1.3;min-height:44px;padding:11px 17px;background:#fff;color:var(--green);border:1px solid var(--green);border-radius:6px;cursor:pointer;touch-action:manipulation}
+    @media(hover:hover){button:hover{background:var(--wash)}}
+    .skip{position:absolute;left:20px;top:-80px;background:#fff;padding:10px;z-index:2}
+    .skip:focus{top:12px}
+    @media(max-width:800px){.layout{grid-template-columns:1fr;gap:28px}.toc{position:static;display:flex;flex-wrap:wrap;gap:0 20px;border-block:1px solid var(--line);padding-block:10px}.toc .toc-title{display:none}.toc a{padding-block:7px}.hero{padding-top:40px}.answer{gap:20px;padding:25px}.diagram{padding:16px}}
+    @media(max-width:540px){body{font-size:16px}.wrap{padding-inline:22px}.top{padding-block:18px;align-items:start}.meta{font-size:.73rem}.hero{padding-block:35px 30px}.hero .lead{font-size:1.1rem}.answer{grid-template-columns:1fr;gap:22px;padding:24px}.comparison{grid-template-columns:1fr;gap:23px}.dataset-head{display:block}.dataset-head span{display:block;margin-top:5px}.commercial,.decision{padding:23px}.diagram{padding:12px}.diagram-layout{grid-template-columns:1fr;gap:14px}.diagram-key{display:grid;grid-template-columns:1fr 1fr;gap:16px}.diagram-key p+p{margin:0}.legend{font-size:.78rem;gap:10px}.footer{align-items:start;flex-direction:column;gap:14px}section{padding-block:32px}th,td{padding:12px 9px}table{font-size:.86rem}.table-wrap td:first-child{width:28%}}
+    @media print{@page{size:A4;margin:17mm}body{font-size:10pt;line-height:1.5;color:#000}.wrap{max-width:none;padding:0}.top{padding-block:0 12px}.hero{padding-block:22px}.hero h1{font-size:31pt}.hero .lead{font-size:12pt}.answer{background:#fff!important;color:#000;border-block:1px solid #888;padding:16px 0;margin-top:20px;gap:25px}.answer strong,.answer p{color:#000}.answer strong{font-size:12pt}.answer p{font-size:10pt}.layout{display:block;padding:0}.toc,.skip,button{display:none!important}section{padding-block:22px;break-inside:auto}h2{font-size:20pt}h3{break-after:avoid}p,li{orphans:3;widows:3}.diagram,table,.commercial,.decision{break-inside:avoid}.diagram{max-width:600px;padding:12px}.diagram svg{max-height:210px}.dataset-head h3{font-size:15pt}.limit,.commercial,.decision{background:#fff!important;color:#000;border:1px solid #aaa;padding:15px}.decision p,.commercial p{color:#000}.flow p,.comparison p,.comparison li,.decision p,.commercial p{font-size:10pt}.statement{font-size:13pt}.sources{font-size:9pt}a{color:#000}details:not([open])>*:not(summary){display:block!important}.footer{padding-top:15px;font-size:9pt}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  </style>
+</head>
+<body>
+  <!-- READ surface. Temporary team brief, not the Agrover application or an accepted product specification.
+       Thesis: explain which observation changes which decision, then earn the integration through evidence.
+       Offline-first: inline CSS and SVG, system fonts, no analytics, external assets, APIs or build tooling. -->
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <div class="wrap">
+    <header class="top">
+      <div class="wordmark">agrover</div>
+      <p class="meta">Documento temporal para el equipo<br>14 de noviembre de 2026 · Lectura: 8–10 min</p>
+    </header>
+    <div class="hero">
+      <h1>Del satélite a la inspección.</h1>
+      <p class="lead">Qué podrían aportar los datos NASA a nuestros T.A.T.U., qué seguiría resolviendo el rover y cuándo vale la pena conservar esa integración.</p>
+      <div class="answer">
+        <p><strong>El servicio puede existir sin NASA.</strong>El valor central de Agrover es ampliar el monitoreo del agrónomo mediante evidencia visual cercana, georreferenciada y revisable.</p>
+        <p><strong>NASA podría ayudar a enfocar el esfuerzo.</strong>Su aporte potencial es orientar parte de las inspecciones y aportar contexto ambiental. Esa mejora todavía requiere validación.</p>
+      </div>
+    </div>
+    <div class="layout">
+      <nav class="toc" aria-label="Contenido del documento">
+        <p class="toc-title">En este documento</p>
+        <a href="#problema">El problema original</a>
+        <a href="#interaccion">Cómo se conectan</a>
+        <a href="#recursos">Qué aporta cada dato</a>
+        <a href="#oportunidad">La oportunidad ideal</a>
+        <a href="#negocio">Después de la hackathon</a>
+        <a href="#validacion">Cómo decidir</a>
+        <a href="#hackathon">El encuadre del desafío</a>
+        <a href="#fuentes">Evidencia y fuentes</a>
+      </nav>
+      <main id="contenido">
+        <article aria-label="NASA y la flota Agrover">
+          <section id="problema">
+            <h2>El problema original sigue siendo el mismo.</h2>
+            <p>Un agrónomo tiene varios lotes y tiempo limitado para recorrerlos. Agrover propone que una flota de <strong>T.A.T.U.</strong> tome muestras visuales en sectores transitables; <strong>RoVertito</strong> asista en el análisis y la priorización; y el agrónomo valide los hallazgos y decida si corresponde intervenir.</p>
+            <p>Hay dos preguntas diferentes: <strong>«¿Dónde conviene mirar?»</strong> y <strong>«¿Qué encontramos al mirar de cerca?»</strong>. Las observaciones satelitales podrían aportar a la primera. Las cámaras del rover y la revisión agronómica aportarían a la segunda.</p>
+            <p class="statement">La conexión es de planificación y contexto. No es un satélite que encuentra insectos y envía automáticamente un robot.</p>
+            <p class="note">La detección visual del rover también está por validar. Todavía debemos elegir cultivo, plaga o daño observable, estadio y ventana útil. Las dos cámaras laterales y la cámara 360° siguen siendo opciones abiertas.</p>
+          </section>
+
+          <section id="interaccion">
+            <h2>Una misión, con una capa adicional de información.</h2>
+            <ol class="flow">
+              <li><div><strong>El agrónomo define el objetivo y el muestreo base.</strong><p>Qué observar, en qué lote, en qué momento y con qué cobertura mínima. Este plan existe aunque no haya una imagen satelital útil.</p></div></li>
+              <li><div><strong>HLS señala variaciones para revisar; POWER aporta contexto.</strong><p>Una imagen válida puede mostrar una mancha de vigor diferente. Los antecedentes meteorológicos describen condiciones regionales. Son indicios para interpretar, no diagnósticos.</p></div></li>
+              <li><div><strong>El agrónomo aprueba las prioridades y el T.A.T.U. recoge evidencia.</strong><p>Se agregan o reasignan inspecciones dentro de los límites del protocolo y del presupuesto. La ruta ejecutable depende de surcos, accesos y obstáculos locales, no del píxel satelital.</p></div></li>
+              <li><div><strong>RoVertito asiste; el agrónomo confirma o descarta.</strong><p>Fotos, ubicación, fecha y contexto llegan a la revisión humana. Una sospecha de plaga se diferencia de daño, estrés hídrico u otra causa. Si la imagen no permite decidir, hace falta inspección adicional.</p></div></li>
+            </ol>
+            <figure class="diagram">
+              <div class="diagram-layout">
+              <svg viewBox="0 0 454 264" role="img" aria-labelledby="map-title map-desc">
+                <title id="map-title">Muestreo base más un sector candidato a revisión</title>
+                <desc id="map-desc">Esquema ficticio de un lote. Seis puntos de muestreo base están distribuidos por todo el lote. Dos puntos adicionales propuestos están en una mancha de vigor distinto. La mancha no identifica una plaga ni define una ruta de navegación.</desc>
+                <defs><pattern id="rows" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M12 0v24" stroke="#cad9cd" stroke-width="2"/></pattern></defs>
+                <rect x="12" y="12" width="430" height="240" rx="6" fill="#e2ece0" stroke="#758c79"/>
+                <rect x="14" y="14" width="426" height="236" fill="url(#rows)"/>
+                <path d="M287 44h72v24h40v76h-27v39h-68v-29h-38V98h21Z" fill="#e6d8a5" stroke="#9a7028" stroke-dasharray="5 4"/>
+                <g fill="#175343" stroke="#fff" stroke-width="3"><circle cx="76" cy="60" r="8"/><circle cx="212" cy="60" r="8"/><circle cx="364" cy="60" r="8"/><circle cx="76" cy="209" r="8"/><circle cx="212" cy="209" r="8"/><circle cx="364" cy="209" r="8"/></g>
+                <g fill="#fff" stroke="#805217" stroke-width="3"><circle cx="312" cy="106" r="8"/><circle cx="360" cy="142" r="8"/></g>
+              </svg>
+              <div class="diagram-key"><p><strong>Vigor diferente</strong>Candidato a revisión.<br>Causa desconocida.</p><p><strong>El resto se muestrea.</strong>Sin anomalía no significa sin plagas.</p></div>
+              </div>
+              <div class="legend" aria-hidden="true"><span><i class="dot"></i>Puntos del muestreo base</span><span><i class="dot extra"></i>Inspecciones propuestas</span></div>
+              <figcaption><strong>Esquema conceptual, completamente ficticio.</strong> No es un lote real, un NDVI calculado ni una ruta autónoma. La forma y los puntos sólo explican la relación potencial.</figcaption>
+            </figure>
+          </section>
+
+          <section id="recursos">
+            <h2>Dos recursos, dos funciones distintas.</h2>
+            <div class="dataset">
+              <div class="dataset-head"><h3>HLS: una vista general del lote.</h3><span>Reflectancia armonizada · 30 m</span></div>
+              <p>Combina observaciones de Landsat y Sentinel-2 en una grilla común. Permite calcular índices como NDVI —una forma de resumir la respuesta espectral de la vegetación— y comparar variaciones dentro del lote o entre fechas.<sup><a href="#s1" aria-label="Ver fuente HLS">[1]</a></sup></p>
+              <p><strong>La decisión que podría mejorar:</strong> qué sectores merecen una revisión adicional, considerando calidad de imagen, cultivo y momento. La propuesta se presenta al agrónomo junto con la fecha y el motivo.</p>
+              <div class="limit"><strong>No identifica la causa.</strong> Menor vigor puede relacionarse con agua, nutrientes, suelo, implantación, plagas u otros factores. Un insecto o un daño inicial pequeño pueden no dejar una señal visible a 30 m. Nubes y latencia pueden volver inútil una imagen para esa misión.</div>
+              <p class="note" style="margin-top:14px">Sentinel-2 nativo conserva rojo y NIR amplio a 10 m; es una alternativa si ese detalle cambia la utilidad. Sus bandas red-edge son de 20 m. Mayor detalle espacial tampoco equivale a diagnóstico.<sup><a href="#s2" aria-label="Ver fuente Sentinel-2">[2]</a></sup></p>
+            </div>
+            <div class="dataset">
+              <div class="dataset-head"><h3>POWER: antecedentes del ambiente.</h3><span>Meteorología regional · Series temporales</span></div>
+              <p>Entrega temperatura, humedad, viento y precipitación, entre otras variables. Las cuatro que probamos provienen de modelos de asimilación/reanálisis, con una grilla meteorológica de aproximadamente <strong>56 × 58 km</strong> en esta latitud.<sup><a href="#s3" aria-label="Ver fuente NASA POWER">[3]</a></sup></p>
+              <p><strong>La decisión que podría mejorar:</strong> interpretar el contexto de una observación o revisar cuándo intensificar el monitoreo, <em>si existe un criterio agronómico validado para la plaga y el cultivo elegidos</em>.</p>
+              <div class="limit"><strong>No es el clima medido entre las plantas.</strong> Estos datos no justifican por sí solos un puntaje de riesgo de plagas, ni autorizan una aplicación de fitosanitarios, ni indican si un surco está transitable. Los datos recientes tienen demora y no son un pronóstico.</div>
+              <p class="note" style="margin-top:14px">POWER puede aportar contexto entre regiones o períodos; no conviene usarlo para ordenar lotes vecinos como si cada uno tuviera una estación meteorológica independiente.</p>
+            </div>
+          </section>
+
+          <section id="oportunidad">
+            <h2>La oportunidad ideal: inspeccionar mejor un territorio que no llegamos a cubrir.</h2>
+            <p>El mejor encaje aparece cuando hay varios lotes o sectores, capacidad de inspección limitada y variaciones suficientemente extensas para observarlas desde arriba, <strong>dentro de una ventana en la que todavía se puede actuar</strong>.</p>
+            <p>Además, el T.A.T.U. debe poder acceder a esos sectores y <strong>circular sin dañar el cultivo</strong>. Un cultivo desarrollado puede favorecer la observación satelital y, a la vez, bloquear el paso del rover. Las dos ventanas tienen que coincidir.</p>
+            <div class="comparison">
+              <div>
+                <h3>Un caso con relación plausible</h3>
+                <p>Hay cultivo desarrollado, imágenes útiles y una mancha persistente de vigor distinto. El agrónomo propone inspeccionarla sin abandonar la cobertura base. El rover recoge fotos y evidencia cercana para investigar qué sucede.</p>
+                <p class="note">Ejemplo hipotético: justifica investigar una anomalía; no demuestra detección temprana de una plaga.</p>
+              </div>
+              <div class="caution">
+                <h3>Un caso donde aporta poco</h3>
+                <p>Buscamos un insecto o daño muy inicial en maíz pequeño. Predomina el suelo en la imagen, el foco es reducido o hay nubes. Esperar una mancha podría hacer llegar tarde al monitoreo.</p>
+                <p class="note">En ese caso, el muestreo cercano es el protagonista. El plan debe poder funcionar sin prioridades satelitales.</p>
+              </div>
+            </div>
+            <p style="margin-top:24px">La hipótesis original de <strong>plagas tempranas</strong> hace especialmente importante esta distinción: si el satélite sólo muestra estrés cuando el daño ya avanzó, no cumple el papel de alerta temprana que necesitamos. Puede servir para otra decisión, pero hay que nombrarla y medirla por separado.</p>
+          </section>
+
+          <section id="negocio">
+            <h2>Después de la hackathon: conservar lo que genere valor.</h2>
+            <div class="commercial">
+              <h3>¿NASA es necesaria para vender Agrover? No, por lo que sabemos hoy.</h3>
+              <p>El servicio comercial se sostendría en cobertura útil, evidencia confiable, revisión agronómica y una operación de flota viable. Podría prestarse con misiones definidas por el agrónomo, incluso sin imágenes satelitales ni POWER. La viabilidad y el precio del servicio completo todavía requieren un piloto.</p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <caption class="note" style="text-align:left;margin-bottom:10px">Qué sería central y qué debe ganarse su lugar</caption>
+                <thead><tr><th scope="col">Componente</th><th scope="col">Razón para conservarlo</th></tr></thead>
+                <tbody>
+                  <tr><td>Rover + evidencia + agrónomo</td><td>Es el núcleo propuesto del servicio. Debe demostrar que monitorea con calidad y una operación económicamente viable.</td></tr>
+                  <tr><td>Prioridades HLS</td><td>Conservar si mejoran hallazgos oportunos, cobertura o tiempo de decisión sin aumentar omisiones ni generar revisiones innecesarias.</td></tr>
+                  <tr><td>Contexto POWER</td><td>Conservar si cambia una decisión o ayuda a interpretarla. Una gráfica atractiva sin uso concreto no justifica mantener la integración.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="margin-top:24px"><strong>Los recursos no vencen al terminar la hackathon.</strong> Son servicios abiertos preexistentes, no un acceso temporal exclusivo del evento. HLS se distribuye gratuitamente y POWER funcionó sin credenciales en las consultas probadas. Eso no garantiza disponibilidad, condiciones ni latencia inmutables.<sup><a href="#s1" aria-label="Ver acceso HLS">[1]</a> <a href="#s4" aria-label="Ver acceso POWER">[4]</a></sup></p>
+            <p><strong>El uso comercial es compatible con el marco abierto de estos datos</strong>, respetando las condiciones del producto, citas y procedencia; los derivados de Sentinel requieren conservar la atribución Copernicus correspondiente. NASA no avala comercialmente a Agrover por usar sus datos.<sup><a href="#s5" aria-label="Ver uso y citas NASA">[5]</a> <a href="#s6" aria-label="Ver condiciones Copernicus">[6]</a></sup></p>
+            <p><strong>Dato gratuito no significa integración sin costo.</strong> Hay trabajo de autenticación, descarga, control de nubes, procesamiento, almacenamiento, mantenimiento y explicación de resultados. No identificamos una licencia paga del dato para las rutas estudiadas; el costo total del servicio todavía no está presupuestado.</p>
+            <p><strong>La flota debería seguir operando si falla la fuente externa.</strong> La recomendación es descargar y procesar antes de la misión, conservar fecha/calidad/procedencia y mostrar «sin dato útil» cuando corresponda. Así la conectividad del T.A.T.U. no depende de consultar NASA continuamente. Es una propuesta de operación, pendiente de acordar.</p>
+          </section>
+
+          <section id="validacion">
+            <h2>La integración tiene que superar una comparación justa.</h2>
+            <p>Primero elegimos qué observar y en qué ventana cambia una decisión. Después comparamos misiones con prioridades del agrónomo frente a misiones que sumen contexto NASA, con un <strong>presupuesto equivalente de inspección</strong>, cobertura base comparable y confirmación agronómica independiente.</p>
+            <ul>
+              <li><strong>Calidad:</strong> hallazgos verdaderos, falsas alarmas y problemas que no se detectaron; incluir sectores sin anomalías satelitales.</li>
+              <li><strong>Oportunidad:</strong> si la evidencia llegó antes de que cerrara la ventana de decisión.</li>
+              <li><strong>Esfuerzo total:</strong> preparación, despliegue, muestreo, traslados, análisis y revisión humana. Separar duración de misión de horas humanas.</li>
+              <li><strong>Costo incremental:</strong> si el beneficio adicional supera procesamiento, mantenimiento y revisiones que provoca la integración.</li>
+            </ul>
+            <div class="decision">
+              <h3>La regla recomendada para el equipo</h3>
+              <p>Conservar NASA si mejora una decisión real del agrónomo y ese beneficio justifica su costo. Si no mejora el monitoreo temprano elegido, ofrecer el servicio con su muestreo base y posponer o retirar la capa NASA.</p>
+            </div>
+            <p class="note" style="margin-top:16px">No fijamos porcentajes de ahorro ni umbrales de éxito sin elegir el caso y acordar una línea de base. Una demo o simulación prueba un flujo; no prueba eficacia de campo.</p>
+          </section>
+
+          <section id="hackathon">
+            <h2>Una cosa es el aporte al producto; otra, el desafío en el que se presenta.</h2>
+            <p>El eje local de Rosario incluye <strong>robótica y monitoreo de malezas y plagas</strong>, y propone HLS y POWER. Allí hay afinidad con Agrover.<sup><a href="#s7" aria-label="Ver documento Rosario">[7]</a></sup></p>
+            <p>La consigna global <strong>Field Shift</strong> busca una herramienta que ayude a explorar <strong>rotaciones de cultivos y salud del suelo</strong>. Usar NASA para priorizar inspecciones no equivale a comparar rotaciones.<sup><a href="#s8" aria-label="Ver desafío oficial">[8]</a></sup></p>
+            <p>Por eso se planteó resolver el encuadre con la organización: <strong>es una cuestión de adecuación de la propuesta a la consigna, no una necesidad técnica de cambiar el problema original</strong>. La elección del encuadre sigue abierta. Incorporar rotaciones sería una ampliación de producto que el equipo tendría que elegir conscientemente.</p>
+          </section>
+
+          <section id="fuentes">
+            <h2>Qué sabemos y de dónde sale.</h2>
+            <div class="evidence">
+              <h3>Evidencia obtenida en la investigación</h3>
+              <ul>
+                <li><strong>HLS:</strong> descubrimiento real de 30 gránulos sobre un área alrededor de Rosario en noviembre de 2025. Ocho pasaron un filtro exploratorio de nube ≤20 %, repartidos en tres fechas. No es una medición de píxeles válidos dentro de un lote.</li>
+                <li><strong>Acceso satelital:</strong> metadatos HLS públicos; las bandas ensayadas redirigieron a Earthdata Login. Sentinel-2 tuvo descubrimiento positivo y la ruta de descarga probada pidió token.</li>
+                <li><strong>POWER:</strong> consultas reales sin credenciales para un punto regional. La consulta reciente tuvo valores hasta el 13/11/2026 y faltantes el 14/11. Su respuesta HTTP correcta no significó que todos los días tuvieran datos.</li>
+                <li><strong>Pendiente:</strong> no se descargó un recorte de reflectancia, no se calculó NDVI y no se demostró mejora agronómica ni ahorro económico. Los hallazgos históricos de 2025 no describen el estado actual de un lote en 2026.</li>
+              </ul>
+            </div>
+            <ul class="sources">
+              <li id="s1"><a href="https://hls.gsfc.nasa.gov/data-products/">[1] NASA HLS · Productos</a> y <a href="https://hls.gsfc.nasa.gov/data-access-and-tools/">acceso y herramientas</a><small>Resolución, reflectancia armonizada, autenticación y distribución. También: <a href="https://hls.gsfc.nasa.gov/about-hls/">frecuencia y latencia</a>.</small></li>
+              <li id="s2"><a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html">[2] Copernicus · Sentinel-2 L2A</a><small>Resoluciones por banda y calidad de las observaciones.</small></li>
+              <li id="s3"><a href="https://power.larc.nasa.gov/docs/methodology/data/sources_meteorology/">[3] NASA POWER · Fuentes meteorológicas</a><small>MERRA-2, GEOS-IT, grilla nativa, latencia y alcance regional del viento.</small></li>
+              <li id="s4"><a href="https://power.larc.nasa.gov/docs/services/api/temporal/daily/">[4] NASA POWER · API diaria</a><small>Consulta de series, formatos, límites y estándares temporales. <a href="https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M%2CRH2M%2CWS2M%2CPRECTOTCORR&amp;community=AG&amp;longitude=-60.95&amp;latitude=-33.05&amp;start=20251101&amp;end=20251107&amp;format=JSON">Ejemplo histórico consultado</a>.</small></li>
+              <li id="s5"><a href="https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance">[5] NASA Earthdata · Uso y citas</a> y <a href="https://power.larc.nasa.gov/docs/referencing/">referencias POWER</a><small>Uso abierto, reconocimiento y condiciones de datos de terceros. No implica aval de NASA.</small></li>
+              <li id="s6"><a href="https://dataspace.copernicus.eu/terms-and-conditions">[6] Copernicus Data Space · Condiciones</a><small>Conservar atribución del dato Sentinel y sus derivados; distinguir datos abiertos de cuotas de servicios de procesamiento.</small></li>
+              <li id="s7"><a href="https://www.nasaspaceappschallenge.com/docs/desafios-agtech-rosario-2026.pdf">[7] Rosario 2026 · Desafíos AgTech</a><small>Páginas 7, 9 y 10: eje local, entregables y evaluación.</small></li>
+              <li id="s8"><a href="https://www.spaceappschallenge.org/2026/challenges/adapting-farms-with-nasa-data/">[8] NASA Space Apps · Field Shift</a><small>Consigna oficial recuperada: explorar estrategias de rotación y salud del suelo.</small></li>
+            </ul>
+            <p class="note" style="margin-top:20px">Base de este documento: investigaciones de Agrover fechadas el 14/11/2026, guardadas en <code>docs/research/</code>. Las respuestas registradas después de medianoche UTC todavía correspondían al día 14 en Argentina. Este documento informa la discusión del equipo; no constituye una especificación aprobada.</p>
+          </section>
+        </article>
+      </main>
+    </div>
+    <footer class="footer">
+      <p>Agrover · Documento temporal de discusión<br>Archivo autocontenido: se puede compartir y leer sin conexión. Los enlaces a fuentes requieren internet.</p>
+      <button type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
+    </footer>
+  </div>
+</body>
+</html>
