@@ -55,11 +55,69 @@ export interface ScenarioContext {
   notes?: string;
 }
 
-/** T.A.T.U. representado en una ejecución (identidad inicial; sin telemetría viva aún). */
+/** T.A.T.U. representado en una ejecución (identidad inicial; telemetría viva vía observaciones). */
 export interface RepresentedRover {
   roverId: string;
   label: string;
   status: 'ready' | 'idle' | 'offline';
+}
+
+/** Condición de una medición: distingue valor usable de ausencia o lectura inválida. */
+export type MeasurementValidity = 'valid' | 'missing' | 'invalid';
+
+export interface GeoPosition {
+  latitude: number;
+  longitude: number;
+}
+
+/** Lectura sintética de un parámetro del escenario, con etiqueta/unidad/validez. */
+export interface MeasurementReading {
+  key: string;
+  label: string;
+  unit?: string;
+  /** Presente sólo cuando `validity === 'valid'`. */
+  value: number | null;
+  validity: MeasurementValidity;
+}
+
+/**
+ * Contenido canónico de una observación de recorrido (T2).
+ * Una observación = una muestra de un rover en un momento de la secuencia.
+ */
+export interface RoverSamplePayload {
+  kind: 'rover_sample';
+  provenance: Extract<DataProvenance, 'synthetic'>;
+  roverId: string;
+  roverLabel: string;
+  position: GeoPosition;
+  batteryPercent: number;
+  roverStatus: 'active' | 'idle' | 'offline';
+  measurements: MeasurementReading[];
+  /** Instantánea del reloj simulado de la misión (ISO-8601). */
+  simulatedAt: string;
+  /** Paso de misión (0-based) del que proviene esta muestra. */
+  stepIndex: number;
+}
+
+export interface MissionObservation {
+  observationId: string;
+  runId: RunId;
+  sequence: number;
+  roverId: string;
+  capturedAt: string;
+  receivedAt: string;
+  payload: RoverSamplePayload;
+}
+
+/** Progreso confirmado en D1 (cursor canónico, no interpolación visual). */
+export interface MissionRunProgress {
+  runId: RunId;
+  status: MissionRunStatus;
+  /** Última secuencia persistida; 0 si aún no hay observaciones. */
+  confirmedSequence: number;
+  /** Cantidad total de secuencias del escenario (rovers × pasos). */
+  totalSequences: number;
+  observations: MissionObservation[];
 }
 
 export interface MissionRunSummary {
@@ -67,12 +125,16 @@ export interface MissionRunSummary {
   status: MissionRunStatus;
 }
 
-/** Vista pública de una ejecución: identidad, estado, escenario y rovers. */
+/** Vista pública de una ejecución: identidad, estado, escenario, rovers y cursor. */
 export interface MissionRunDetail {
   runId: RunId;
   status: MissionRunStatus;
   scenario: ScenarioContext;
   rovers: RepresentedRover[];
+  /** Cursor canónico confirmado en D1. */
+  confirmedSequence: number;
+  /** Total de secuencias planificadas; null mientras la ejecución no arrancó. */
+  totalSequences: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,6 +145,52 @@ export interface CreateMissionRunRequest {
 }
 
 export type CreateMissionRunResponse = MissionRunDetail;
+
+export type StartMissionRunResponse = MissionRunDetail;
+
+export interface ListObservationsResponse {
+  runId: RunId;
+  confirmedSequence: number;
+  totalSequences: number | null;
+  observations: MissionObservation[];
+}
+
+/**
+ * Mensajes del coordinador hacia el dashboard (WebSocket).
+ * Las novedades históricas se emiten sólo después de persistirlas en D1.
+ */
+export type MissionWsServerMessage =
+  | {
+      type: 'snapshot';
+      runId: RunId;
+      status: MissionRunStatus;
+      confirmedSequence: number;
+      totalSequences: number | null;
+      observations: MissionObservation[];
+    }
+  | {
+      type: 'observation';
+      observation: MissionObservation;
+    }
+  | {
+      type: 'status';
+      runId: RunId;
+      status: MissionRunStatus;
+      confirmedSequence: number;
+      totalSequences: number | null;
+    }
+  | {
+      type: 'error';
+      code: string;
+      message: string;
+    };
+
+/** Mensajes del cliente al coordinador (opcional; el snapshot inicial basta para T2). */
+export type MissionWsClientMessage = {
+  type: 'hello';
+  /** Si se indica, el snapshot puede omitir secuencias ≤ afterSequence. */
+  afterSequence?: number;
+};
 
 export interface ApiErrorBody {
   error: string;

@@ -1,19 +1,113 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import type { MissionObservation, MissionRunStatus } from '@agrover/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useEffect, useMemo, useState } from 'react';
 
-import { ApiClientError, fetchMissionRun } from '../lib/api';
+import { MissionMap } from '../components/MissionMap';
+import {
+  ApiClientError,
+  createMissionRun,
+  fetchMissionObservations,
+  fetchMissionRun,
+  startMissionRun,
+} from '../lib/api';
+import { connectMissionSocket } from '../lib/mission-socket';
 
 export const Route = createFileRoute('/runs/$runId')({
   component: MissionRunPage,
 });
 
+function validityLabel(validity: MissionObservation['payload']['measurements'][number]['validity']) {
+  if (validity === 'valid') {
+    return 'válida';
+  }
+  if (validity === 'missing') {
+    return 'faltante';
+  }
+  return 'inválida';
+}
+
 function MissionRunPage() {
   const { runId } = Route.useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
   const runQuery = useQuery({
     queryKey: ['runs', runId],
     queryFn: () => fetchMissionRun(runId),
     retry: false,
   });
+
+  const observationsQuery = useQuery({
+    queryKey: ['runs', runId, 'observations'],
+    queryFn: () => fetchMissionObservations(runId),
+    retry: false,
+    enabled: Boolean(runQuery.data),
+  });
+
+  const [liveStatus, setLiveStatus] = useState<MissionRunStatus | null>(null);
+  const [liveObservations, setLiveObservations] = useState<MissionObservation[]>([]);
+  const [socketConnected, setSocketConnected] = useState(false);
+
+  useEffect(() => {
+    // Al cambiar de ejecución (p. ej. Reiniciar), no conservar telemetría de la anterior.
+    setLiveStatus(null);
+    setLiveObservations([]);
+    setSocketConnected(false);
+
+    const session = connectMissionSocket(runId, (state) => {
+      setSocketConnected(state.connected);
+      if (state.status) {
+        setLiveStatus(state.status);
+      }
+      // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
+      setLiveObservations(state.observations.filter((item) => item.runId === runId));
+      if (
+        state.status === 'running' ||
+        state.status === 'completed' ||
+        state.confirmedSequence > 0
+      ) {
+        void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
+      }
+    });
+    return () => session.close();
+  }, [runId, queryClient]);
+
+  const startRun = useMutation({
+    mutationFn: () => startMissionRun(runId),
+    onSuccess: (detail) => {
+      setLiveStatus(detail.status);
+      void queryClient.setQueryData(['runs', runId], detail);
+      void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'observations'] });
+    },
+  });
+
+  const restartRun = useMutation({
+    mutationFn: () => createMissionRun(),
+    onSuccess: (run) => {
+      void navigate({ to: '/runs/$runId', params: { runId: run.runId } });
+    },
+  });
+
+  const observations = useMemo(() => {
+    if (liveObservations.length > 0) {
+      return liveObservations;
+    }
+    return observationsQuery.data?.observations ?? [];
+  }, [liveObservations, observationsQuery.data]);
+
+  const status = liveStatus ?? runQuery.data?.status ?? null;
+
+  const latestByRover = useMemo(() => {
+    const map = new Map<string, MissionObservation>();
+    for (const observation of observations) {
+      const previous = map.get(observation.roverId);
+      if (!previous || observation.sequence > previous.sequence) {
+        map.set(observation.roverId, observation);
+      }
+    }
+    return [...map.values()];
+  }, [observations]);
 
   return (
     <>
@@ -22,7 +116,8 @@ function MissionRunPage() {
       </p>
       <h1>Ejecución de misión</h1>
       <p className="lede">
-        Identidad <code>{runId}</code>. Los datos se cargan desde la API al montar y al recargar.
+        Identidad <code>{runId}</code>. Recorrido y mediciones llegan desde la API/D1; el WebSocket
+        sólo anuncia novedades ya persistidas.
       </p>
 
       {runQuery.isPending && <p className="meta">Cargando ejecución…</p>}
@@ -39,6 +134,51 @@ function MissionRunPage() {
 
       {runQuery.data && (
         <>
+          <section className="panel" aria-labelledby="run-controls-heading">
+            <h2 id="run-controls-heading">Controles</h2>
+            <p className="meta" style={{ marginTop: 0 }}>
+              Canal en vivo:{' '}
+              <span className="badge">{socketConnected ? 'conectado' : 'reconectando…'}</span>
+            </p>
+            <div className="button-row">
+              {(status === 'pending' || status === 'paused') && (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={startRun.isPending}
+                  onClick={() => startRun.mutate()}
+                >
+                  {startRun.isPending ? 'Iniciando…' : 'Iniciar simulación'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={restartRun.isPending}
+                onClick={() => restartRun.mutate()}
+              >
+                {restartRun.isPending ? 'Reiniciando…' : 'Reiniciar (nueva ejecución)'}
+              </button>
+            </div>
+            {startRun.isError && (
+              <p className="error" role="alert">
+                {startRun.error instanceof ApiClientError
+                  ? startRun.error.message
+                  : 'No se pudo iniciar la simulación.'}
+              </p>
+            )}
+            {restartRun.isError && (
+              <p className="error" role="alert">
+                {restartRun.error instanceof ApiClientError
+                  ? restartRun.error.message
+                  : 'No se pudo crear la nueva ejecución.'}
+              </p>
+            )}
+            <p className="meta">
+              Reiniciar crea un <code>runId</code> distinto y conserva el historial de esta ejecución.
+            </p>
+          </section>
+
           <section className="panel" aria-labelledby="run-identity-heading">
             <h2 id="run-identity-heading">Identidad y estado</h2>
             <dl className="facts">
@@ -51,12 +191,17 @@ function MissionRunPage() {
               <div>
                 <dt>Estado</dt>
                 <dd>
-                  <span className="badge">{runQuery.data.status}</span>
+                  <span className="badge">{status}</span>
                 </dd>
               </div>
               <div>
-                <dt>Creada</dt>
-                <dd>{new Date(runQuery.data.createdAt).toLocaleString()}</dd>
+                <dt>Secuencia confirmada</dt>
+                <dd>
+                  {runQuery.data.confirmedSequence}
+                  {runQuery.data.totalSequences != null
+                    ? ` / ${runQuery.data.totalSequences}`
+                    : ''}
+                </dd>
               </div>
               <div>
                 <dt>Actualizada</dt>
@@ -95,31 +240,95 @@ function MissionRunPage() {
                 </dd>
               </div>
             </dl>
-            {runQuery.data.scenario.notes && (
-              <p className="meta">{runQuery.data.scenario.notes}</p>
-            )}
-            <h3 className="subheading">Parámetros del escenario</h3>
-            <ul className="list">
-              {runQuery.data.scenario.parameters.map((parameter) => (
-                <li key={parameter.key}>
-                  <strong>{parameter.label}</strong>
-                  {parameter.unit ? ` (${parameter.unit})` : ''}
-                  {parameter.description ? ` — ${parameter.description}` : ''}
-                </li>
-              ))}
-            </ul>
           </section>
 
-          <section className="panel" aria-labelledby="rovers-heading">
-            <h2 id="rovers-heading">Rovers representados</h2>
-            <ul className="list">
-              {runQuery.data.rovers.map((rover) => (
-                <li key={rover.roverId}>
-                  <strong>{rover.label}</strong> — <code>{rover.roverId}</code> — estado{' '}
-                  <span className="badge">{rover.status}</span>
+          <section className="panel" aria-labelledby="map-heading">
+            <h2 id="map-heading">Recorrido</h2>
+            <MissionMap
+              observations={observations}
+              zoneCenter={{
+                latitude: runQuery.data.scenario.zone.latitude,
+                longitude: runQuery.data.scenario.zone.longitude,
+              }}
+            />
+          </section>
+
+          <section className="panel" aria-labelledby="telemetry-heading">
+            <h2 id="telemetry-heading">Estado y mediciones por rover</h2>
+            {latestByRover.length === 0 ? (
+              <p className="meta">
+                Todavía no hay muestras confirmadas. Iniciá la simulación para ver el avance.
+              </p>
+            ) : (
+              <ul className="rover-cards">
+                {latestByRover.map((observation) => (
+                  <li key={observation.roverId}>
+                    <h3 className="subheading">
+                      {observation.payload.roverLabel}{' '}
+                      <code>{observation.payload.roverId}</code>
+                    </h3>
+                    <dl className="facts">
+                      <div>
+                        <dt>Batería</dt>
+                        <dd>{observation.payload.batteryPercent}%</dd>
+                      </div>
+                      <div>
+                        <dt>Estado</dt>
+                        <dd>
+                          <span className="badge">{observation.payload.roverStatus}</span>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Posición</dt>
+                        <dd>
+                          {observation.payload.position.latitude.toFixed(5)},{' '}
+                          {observation.payload.position.longitude.toFixed(5)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Momento simulado</dt>
+                        <dd>{new Date(observation.payload.simulatedAt).toLocaleString()}</dd>
+                      </div>
+                    </dl>
+                    <h4 className="subheading">Lecturas</h4>
+                    <ul className="list">
+                      {observation.payload.measurements.map((reading) => (
+                        <li key={reading.key}>
+                          <strong>{reading.label}</strong>
+                          {reading.unit ? ` (${reading.unit})` : ''}:{' '}
+                          {reading.validity === 'valid' ? reading.value : '—'}{' '}
+                          <span className={`badge badge-${reading.validity}`}>
+                            {validityLabel(reading.validity)}
+                          </span>
+                          <span className="meta">
+                            {' '}
+                            · captura {new Date(observation.capturedAt).toLocaleTimeString()}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="panel" aria-labelledby="history-heading">
+            <h2 id="history-heading">Historial confirmado</h2>
+            <p className="meta" style={{ marginTop: 0 }}>
+              {observations.length} observación(es) · secuencia hasta{' '}
+              {observationsQuery.data?.confirmedSequence ??
+                runQuery.data.confirmedSequence}
+            </p>
+            <ol className="history-list">
+              {observations.map((observation) => (
+                <li key={observation.observationId}>
+                  <code>#{observation.sequence}</code> {observation.payload.roverLabel} · batería{' '}
+                  {observation.payload.batteryPercent}% ·{' '}
+                  {new Date(observation.payload.simulatedAt).toLocaleTimeString()}
                 </li>
               ))}
-            </ul>
+            </ol>
           </section>
         </>
       )}

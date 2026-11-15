@@ -3,7 +3,12 @@ import { ROVERTITO_PACKAGE } from '@agrover/rovertito';
 
 import { corsHeaders, withCors } from './cors';
 import { MissionRunCoordinator } from './durable-objects/mission-run-coordinator';
-import { handleCreateRun, handleGetRun } from './runs/http';
+import {
+  handleCreateRun,
+  handleGetRun,
+  handleListObservations,
+  handleStartRun,
+} from './runs/http';
 import { isAllowedWebSocketOrigin } from './ws-origin';
 
 export { MissionRunCoordinator };
@@ -39,6 +44,18 @@ export default {
 
     if (url.pathname === '/runs' && request.method === 'POST') {
       return handleCreateRun(request, env);
+    }
+
+    const runStartMatch = url.pathname.match(/^\/runs\/([^/]+)\/start$/);
+    if (runStartMatch && request.method === 'POST') {
+      const runId = decodeURIComponent(runStartMatch[1] ?? '');
+      return handleStartRun(request, env, runId);
+    }
+
+    const runObservationsMatch = url.pathname.match(/^\/runs\/([^/]+)\/observations$/);
+    if (runObservationsMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runObservationsMatch[1] ?? '');
+      return handleListObservations(request, env, runId);
     }
 
     const runGetMatch = url.pathname.match(/^\/runs\/([^/]+)$/);

@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
+  ListObservationsResponse,
   MissionRunDetail,
 } from '@agrover/contracts';
 
@@ -47,4 +48,35 @@ export async function fetchMissionRun(runId: string): Promise<MissionRunDetail> 
     throw await readError(response);
   }
   return (await response.json()) as MissionRunDetail;
+}
+
+export async function startMissionRun(runId: string): Promise<MissionRunDetail> {
+  const response = await fetch(`${apiBase}/runs/${encodeURIComponent(runId)}/start`, {
+    method: 'POST',
+  });
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as MissionRunDetail;
+}
+
+export async function fetchMissionObservations(
+  runId: string,
+  afterSequence = 0,
+): Promise<ListObservationsResponse> {
+  const url = new URL(`${apiBase}/runs/${encodeURIComponent(runId)}/observations`);
+  if (afterSequence > 0) {
+    url.searchParams.set('afterSequence', String(afterSequence));
+  }
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as ListObservationsResponse;
+}
+
+export function missionWebSocketUrl(runId: string): string {
+  const httpUrl = new URL(`${apiBase}/runs/${encodeURIComponent(runId)}/ws`);
+  httpUrl.protocol = httpUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+  return httpUrl.toString();
 }
