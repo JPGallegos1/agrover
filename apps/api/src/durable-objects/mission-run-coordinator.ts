@@ -177,6 +177,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         status: 'running',
         confirmedSequence: existing.localConfirmedSequence,
         totalSequences: existing.totalSequences,
+        link: this.fallbackLink(existing, existing.localConfirmedSequence),
       });
       return Response.json({
         ok: true,
@@ -221,6 +222,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       status: 'running',
       confirmedSequence,
       totalSequences,
+      link: this.fallbackLink(checkpoint, confirmedSequence),
     });
 
     return Response.json({
