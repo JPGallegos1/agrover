@@ -1,11 +1,6 @@
-import type {
-  ListNoticesResponse,
-  ListObservationsResponse,
-  MissionAvailableContext,
-  MissionRunDetail,
-} from '@agrover/contracts';
-import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
-import { env, exports } from 'cloudflare:workers';
+import type { MissionAvailableContext } from '@agrover/contracts';
+import { runDurableObjectAlarm } from 'cloudflare:test';
+import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import '../src/index';
@@ -14,153 +9,29 @@ import {
   DEMO_DISCONNECT_START_STEP_INDEX,
 } from '../src/simulation/demo-link';
 import { DEMO_DAMAGE_STEP_INDEX } from '../src/simulation/demo-notices';
-
-const origin = 'http://127.0.0.1:5173';
-
-type CoordinatorStorage = {
-  get: <T>(key: string) => Promise<T | undefined>;
-  put: (key: string, value: unknown) => Promise<void>;
-  getAlarm: () => Promise<number | null>;
-  setAlarm: (due: number) => Promise<void>;
-};
-
-type Checkpoint = {
-  startedAtWallMs: number;
-  stepWallMs: number;
-  roverCount: number;
-  localConfirmedSequence: number;
-  sourceSequence: number;
-  totalSequences: number;
-  linkStatus: 'connected' | 'disconnected';
-};
-
-async function createRun(): Promise<MissionRunDetail> {
-  const response = await exports.default.fetch(
-    new Request('https://example.com/runs', {
-      method: 'POST',
-      headers: {
-        Origin: origin,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ scenarioKey: 'demo-default' }),
-    }),
-  );
-  expect(response.status).toBe(201);
-  return (await response.json()) as MissionRunDetail;
-}
-
-async function startRun(runId: string): Promise<MissionRunDetail> {
-  const response = await exports.default.fetch(
-    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/start`, {
-      method: 'POST',
-      headers: { Origin: origin },
-    }),
-  );
-  expect(response.status).toBe(200);
-  return (await response.json()) as MissionRunDetail;
-}
-
-async function getRun(runId: string): Promise<MissionRunDetail> {
-  const response = await exports.default.fetch(
-    new Request(`https://example.com/runs/${encodeURIComponent(runId)}`, {
-      headers: { Origin: origin },
-    }),
-  );
-  expect(response.status).toBe(200);
-  return (await response.json()) as MissionRunDetail;
-}
-
-async function listObservations(runId: string): Promise<ListObservationsResponse> {
-  const response = await exports.default.fetch(
-    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/observations`, {
-      headers: { Origin: origin },
-    }),
-  );
-  expect(response.status).toBe(200);
-  return (await response.json()) as ListObservationsResponse;
-}
-
-async function listNotices(runId: string): Promise<ListNoticesResponse> {
-  const response = await exports.default.fetch(
-    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/notices`, {
-      headers: { Origin: origin },
-    }),
-  );
-  expect(response.status).toBe(200);
-  return (await response.json()) as ListNoticesResponse;
-}
+import { generateRoverSample } from '../src/simulation/demo-timeline';
+import {
+  TEST_ORIGIN,
+  advanceWallToStep,
+  createRun,
+  drainAlarms,
+  getRun,
+  listNotices,
+  listObservations,
+  startRun,
+  stubFor,
+  withCoordinatorStorage,
+  type CoordinatorCheckpoint,
+} from './mission-test-helpers';
 
 async function availableContext(runId: string): Promise<MissionAvailableContext> {
   const response = await exports.default.fetch(
     new Request(`https://example.com/runs/${encodeURIComponent(runId)}/available-context`, {
-      headers: { Origin: origin },
+      headers: { Origin: TEST_ORIGIN },
     }),
   );
   expect(response.status).toBe(200);
   return (await response.json()) as MissionAvailableContext;
-}
-
-function stubFor(runId: string) {
-  return env.MISSION_RUN.get(env.MISSION_RUN.idFromName(runId));
-}
-
-async function withCoordinatorStorage(
-  runId: string,
-  fn: (storage: CoordinatorStorage) => Promise<void>,
-): Promise<void> {
-  const stub = stubFor(runId);
-  await runInDurableObject(stub as never, async (_instance, state) => {
-    await fn(state.storage as unknown as CoordinatorStorage);
-  });
-}
-
-/** Avanza el reloj operativo según la captura en fuente (no sólo lo recibido). */
-async function drainAlarms(runId: string, max = 40): Promise<number> {
-  const stub = stubFor(runId);
-  let ran = 0;
-  for (let i = 0; i < max; i += 1) {
-    await withCoordinatorStorage(runId, async (storage) => {
-      const checkpoint = await storage.get<Checkpoint>('checkpoint');
-      if (!checkpoint) {
-        return;
-      }
-      const source = checkpoint.sourceSequence ?? checkpoint.localConfirmedSequence;
-      const stepsDone = Math.floor(source / checkpoint.roverCount);
-      checkpoint.startedAtWallMs = Date.now() - stepsDone * checkpoint.stepWallMs;
-      await storage.put('checkpoint', checkpoint);
-      if ((await storage.getAlarm()) == null) {
-        await storage.setAlarm(Date.now() + 25);
-      }
-    });
-
-    const didRun = await runDurableObjectAlarm(stub as never);
-    if (!didRun) {
-      break;
-    }
-    ran += 1;
-
-    const detail = await getRun(runId);
-    if (detail.status === 'completed') {
-      break;
-    }
-  }
-  return ran;
-}
-
-/** Deja vencidos exactamente `steps` pasos de misión desde el arranque. */
-async function advanceWallToStep(runId: string, stepsDueZeroBased: number): Promise<void> {
-  const stub = stubFor(runId);
-  await withCoordinatorStorage(runId, async (storage) => {
-    const checkpoint = await storage.get<Checkpoint>('checkpoint');
-    expect(checkpoint).toBeTruthy();
-    if (!checkpoint) {
-      return;
-    }
-    checkpoint.startedAtWallMs = Date.now() - stepsDueZeroBased * checkpoint.stepWallMs;
-    await storage.put('checkpoint', checkpoint);
-    await storage.setAlarm(Date.now() + 20);
-  });
-  await runDurableObjectAlarm(stub as never);
 }
 
 describe('Corte de comunicación y recuperación (comportamiento público T4)', () => {
@@ -174,7 +45,6 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     const started = await startRun(created.runId);
     expect(started.link.status).toBe('connected');
 
-    // Avanzar hasta estar dentro del corte (paso 3 inclusive ⇒ stepsDue=3 → primer paso del corte).
     for (let step = 0; step <= DEMO_DISCONNECT_START_STEP_INDEX; step += 1) {
       await advanceWallToStep(created.runId, step);
     }
@@ -191,11 +61,10 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     const observations = await listObservations(created.runId);
     expect(observations.link.status).toBe('disconnected');
     expect(observations.observations.length).toBe(during.confirmedSequence);
-    expect(observations.observations.every((item) => item.sequence <= during.confirmedSequence)).toBe(
-      true,
-    );
+    expect(
+      observations.observations.every((item) => item.sequence <= during.confirmedSequence),
+    ).toBe(true);
 
-    // El indicio de daño se captura en el corte: no debe estar en avisos públicos todavía.
     const notices = await listNotices(created.runId);
     expect(notices.link.status).toBe('disconnected');
     expect(notices.notices.some((notice) => notice.kind === 'visible_damage_indication')).toBe(
@@ -233,9 +102,17 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(observations.observations.length).toBe(deeper.confirmedSequence);
   });
 
-  it('la recuperación entrega lecturas y hallazgos con captura original distinta de la recepción', async () => {
+  it('la recuperación conserva tiempos de captura originales y marca entrega tardía en lecturas y hallazgos', async () => {
     const created = await createRun();
     await startRun(created.runId);
+
+    // Semilla operativa del coordinador (no expuesta en el detalle público).
+    let runSeed = created.runId;
+    await withCoordinatorStorage(created.runId, async (storage) => {
+      const checkpoint = await storage.get<{ seed: string }>('checkpoint');
+      expect(checkpoint?.seed).toBeTruthy();
+      runSeed = checkpoint?.seed ?? created.runId;
+    });
 
     for (let step = 0; step <= DEMO_DISCONNECT_START_STEP_INDEX; step += 1) {
       await advanceWallToStep(created.runId, step);
@@ -246,15 +123,15 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(during.link.status).toBe('disconnected');
     expect(during.link.pendingCaptureCount).toBeGreaterThan(0);
 
-    // Salir del corte: primer paso conectado después de DEMO_DISCONNECT_END_STEP_INDEX.
+    const receptionBefore = Date.now();
     const recoveryStep = DEMO_DISCONNECT_END_STEP_INDEX + 1;
     await advanceWallToStep(created.runId, recoveryStep);
+    const receptionAfter = Date.now();
 
     const after = await listObservations(created.runId);
     expect(after.link.status).toBe('connected');
     expect(after.link.pendingCaptureCount).toBe(0);
     expect(after.confirmedSequence).toBeGreaterThan(confirmedDuring);
-    expect(after.observations.length).toBe(after.confirmedSequence);
 
     const delayed = after.observations.filter((item) => item.delayedDelivery);
     const live = after.observations.filter((item) => !item.delayedDelivery);
@@ -262,14 +139,42 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(live.length).toBeGreaterThan(0);
     expect(delayed.every((item) => item.sequence > confirmedDuring)).toBe(true);
 
+    for (const observation of delayed) {
+      const expected = generateRoverSample({
+        seed: runSeed,
+        sequence: observation.sequence,
+        scenario: created.scenario,
+        rovers: created.rovers,
+      });
+      // Captura original del reloj simulado; no se sustituye por la recepción.
+      expect(observation.capturedAt).toBe(expected.simulatedAt);
+      expect(observation.payload.simulatedAt).toBe(expected.simulatedAt);
+      const receivedMs = Date.parse(observation.receivedAt);
+      expect(receivedMs).toBeGreaterThanOrEqual(receptionBefore - 5_000);
+      expect(receivedMs).toBeLessThanOrEqual(receptionAfter + 5_000);
+      expect(observation.receivedAt).not.toBe(observation.capturedAt);
+    }
+
     const notices = await listNotices(created.runId);
     const damage = notices.notices.find((notice) => notice.kind === 'visible_damage_indication');
     expect(damage).toBeTruthy();
     if (!damage) {
       return;
     }
-    // occurredAt = captura simulada; createdAt = recepción en plataforma.
-    expect(Date.parse(damage.createdAt)).toBeGreaterThanOrEqual(Date.parse(damage.occurredAt));
+    expect(damage.delayedDelivery).toBe(true);
+    // occurredAt conserva la captura simulada del paso de daño.
+    const damageSequence = after.observations.find(
+      (item) => item.observationId === damage.observationId,
+    );
+    expect(damageSequence).toBeTruthy();
+    if (damageSequence) {
+      expect(damage.occurredAt).toBe(damageSequence.capturedAt);
+      expect(damage.occurredAt).toBe(damageSequence.payload.simulatedAt);
+    }
+    const damageReceivedMs = Date.parse(damage.createdAt);
+    expect(damageReceivedMs).toBeGreaterThanOrEqual(receptionBefore - 5_000);
+    expect(damageReceivedMs).toBeLessThanOrEqual(receptionAfter + 5_000);
+    expect(damage.createdAt).not.toBe(damage.occurredAt);
 
     const context = await availableContext(created.runId);
     expect(context.link.status).toBe('connected');
@@ -283,7 +188,6 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     const created = await createRun();
     await startRun(created.runId);
 
-    // Completar hasta recuperación y un poco más.
     for (let step = 0; step <= DEMO_DISCONNECT_END_STEP_INDEX + 2; step += 1) {
       await advanceWallToStep(created.runId, step);
     }
@@ -297,13 +201,13 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
 
     const stub = stubFor(created.runId);
     await withCoordinatorStorage(created.runId, async (storage) => {
-      const checkpoint = await storage.get<Checkpoint>('checkpoint');
+      const checkpoint = await storage.get<CoordinatorCheckpoint>('checkpoint');
       expect(checkpoint).toBeTruthy();
       if (!checkpoint) {
         return;
       }
-      // Misma ventana: alarma repetida no inventa filas.
-      checkpoint.startedAtWallMs = Date.now() - (DEMO_DISCONNECT_END_STEP_INDEX + 2) * checkpoint.stepWallMs;
+      checkpoint.startedAtWallMs =
+        Date.now() - (DEMO_DISCONNECT_END_STEP_INDEX + 2) * checkpoint.stepWallMs;
       checkpoint.localConfirmedSequence = 0;
       checkpoint.sourceSequence = 0;
       await storage.put('checkpoint', checkpoint);
@@ -341,8 +245,9 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
       true,
     );
     expect(notices.notices.some((notice) => notice.kind === 'technical_contingency')).toBe(true);
+    const damage = notices.notices.find((notice) => notice.kind === 'visible_damage_indication');
+    expect(damage?.delayedDelivery).toBe(true);
 
-    // «Recarga»: nueva consulta HTTP refleja el mismo historial canónico.
     const again = await listObservations(created.runId);
     expect(again.observations.map((item) => item.observationId)).toEqual(
       history.observations.map((item) => item.observationId),
