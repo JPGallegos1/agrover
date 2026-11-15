@@ -150,16 +150,20 @@ async function drainAlarms(runId: string, max = 40): Promise<number> {
       }
       const source = checkpoint.sourceSequence ?? checkpoint.localConfirmedSequence;
       const stepsDone = Math.floor(source / checkpoint.roverCount);
+      // Adelantar el reloj de pared y vencer la alarma: evita salir temprano si la
+      // alarma programada aún no venció (p. ej. CI más lento tras el corte T4).
       checkpoint.startedAtWallMs = Date.now() - stepsDone * checkpoint.stepWallMs;
       await storage.put('checkpoint', checkpoint);
-      if ((await storage.getAlarm()) == null) {
-        await storage.setAlarm(Date.now() + 25);
-      }
+      await storage.setAlarm(Date.now());
     });
 
     const didRun = await runDurableObjectAlarm(stub as never);
     if (!didRun) {
-      break;
+      const detail = await getRun(runId);
+      if (detail.status === 'completed') {
+        break;
+      }
+      continue;
     }
     ran += 1;
 
@@ -169,6 +173,25 @@ async function drainAlarms(runId: string, max = 40): Promise<number> {
     }
   }
   return ran;
+}
+
+/** Tras el corte, el hallazgo de daño sólo aparece al recuperar: esperar entrega. */
+async function waitForNoticeKind(
+  runId: string,
+  kind: 'visible_damage_indication' | 'technical_contingency',
+): Promise<ListNoticesResponse['notices'][number]> {
+  let notices = await listNotices(runId);
+  let match = notices.notices.find((notice) => notice.kind === kind);
+  for (let i = 0; i < 20 && !match; i += 1) {
+    await drainAlarms(runId, 2);
+    notices = await listNotices(runId);
+    match = notices.notices.find((notice) => notice.kind === kind);
+  }
+  expect(match).toBeTruthy();
+  if (!match) {
+    throw new Error(`No apareció el aviso ${kind} para ${runId}`);
+  }
+  return match;
 }
 
 /** Completa análisis pendientes/fallidos vía frontera pública de reintento. */
@@ -285,13 +308,7 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
     const created = await createRun();
     await startRun(created.runId);
     await drainAlarms(created.runId);
-
-    const notices = await listNotices(created.runId);
-    const damage = notices.notices.find((notice) => notice.kind === 'visible_damage_indication');
-    expect(damage).toBeTruthy();
-    if (!damage) {
-      return;
-    }
+    const damage = await waitForNoticeKind(created.runId, 'visible_damage_indication');
 
     const first = await settleAnalyses(created.runId);
     const firstDamage = first.analyses.find((item) => item.noticeId === damage.noticeId);
@@ -312,14 +329,10 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
     const failingRun = await createRun();
     await startRun(failingRun.runId);
     await drainAlarms(failingRun.runId);
-    const failingNotices = await listNotices(failingRun.runId);
-    const failingDamage = failingNotices.notices.find(
-      (notice) => notice.kind === 'visible_damage_indication',
+    const failingDamage = await waitForNoticeKind(
+      failingRun.runId,
+      'visible_damage_indication',
     );
-    expect(failingDamage).toBeTruthy();
-    if (!failingDamage) {
-      return;
-    }
 
     const failed = await retryAnalysis(failingRun.runId, failingDamage.noticeId);
     expect(failed.analysis.status).toBe('failed');
