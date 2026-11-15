@@ -10,16 +10,20 @@ import type {
 } from '@agrover/contracts';
 
 import { visibleDamageEvidenceReference } from '../evidence/catalog';
-import { DEMO_STEP_COUNT, sequenceToStepRover } from './demo-timeline';
+import { sequenceToStepRover } from './demo-timeline';
 
 /**
- * Paso de misión (0-based) en el que el guion emite el indicio de daño visible.
- * Coincide con el inicio del corte de comunicación (T4): se captura en fuente y
- * sólo aparece en consultas públicas tras la recuperación.
+ * Paso de misión (0-based) del indicio de daño visible.
+ * Coincide con `soil_moisture` missing (`step % 5 === 4`) para ejercitar asociaciones no válidas.
+ * También cae dentro de la ventana de corte T4 (pasos 3–5).
  */
-export const DEMO_DAMAGE_STEP_INDEX = 3;
-/** Paso de misión en el que el guion emite la contingencia técnica (post-recuperación). */
-export const DEMO_CONTINGENCY_STEP_INDEX = 7;
+export const DEMO_DAMAGE_STEP_INDEX = 4;
+/**
+ * Paso de la contingencia técnica.
+ * Coincide con `soil_ec` invalid (`step % 7 === 6`).
+ * Queda justo después de la recuperación del enlace (paso 6).
+ */
+export const DEMO_CONTINGENCY_STEP_INDEX = 6;
 
 const MEASUREMENTS_ASSOCIATION_NOTE =
   'Las mediciones asociadas conservan su propio momento, punto y validez; no se presentan como simultáneas ni con la misma precisión que la evidencia visual.';
@@ -58,6 +62,42 @@ function pendingSectorEffect(scenario: ScenarioContext): ServiceEffect {
   };
 }
 
+function baseNoticeFields(args: {
+  runId: string;
+  observationId: string;
+  payload: RoverSamplePayload;
+  createdAtIso: string;
+}): Pick<
+  MissionNotice,
+  | 'runId'
+  | 'roverId'
+  | 'roverLabel'
+  | 'position'
+  | 'occurredAt'
+  | 'createdAt'
+  | 'delayedDelivery'
+  | 'observationId'
+  | 'associatedMeasurements'
+  | 'measurementsAssociationNote'
+> {
+  return {
+    runId: args.runId,
+    roverId: args.payload.roverId,
+    roverLabel: args.payload.roverLabel,
+    position: { ...args.payload.position },
+    occurredAt: args.payload.simulatedAt,
+    createdAt: args.createdAtIso,
+    delayedDelivery: args.payload.delayedDelivery === true,
+    observationId: args.observationId,
+    associatedMeasurements: associatedFromSample(
+      args.observationId,
+      args.payload,
+      args.payload.simulatedAt,
+    ),
+    measurementsAssociationNote: MEASUREMENTS_ASSOCIATION_NOTE,
+  };
+}
+
 /**
  * Decide si, al persistir una secuencia, el guion demo debe emitir un aviso.
  * Misma semilla/secuencia ⇒ mismo aviso (reproducible).
@@ -69,10 +109,8 @@ export function scriptedNoticeForSequence(args: {
   payload: RoverSamplePayload;
   scenario: ScenarioContext;
   rovers: RepresentedRover[];
-  stepCount?: number;
   createdAtIso: string;
 }): MissionNotice | null {
-  const stepCount = args.stepCount ?? DEMO_STEP_COUNT;
   const { stepIndex, roverIndex } = sequenceToStepRover(args.sequence, args.rovers.length);
   const rover = args.rovers[roverIndex];
   if (!rover) {
@@ -84,13 +122,12 @@ export function scriptedNoticeForSequence(args: {
     return null;
   }
 
-  const delayedDelivery = args.payload.delayedDelivery === true;
+  const shared = baseNoticeFields(args);
 
   if (stepIndex === DEMO_DAMAGE_STEP_INDEX) {
-    const evidence = visibleDamageEvidenceReference();
     return {
+      ...shared,
       noticeId: noticeIdFor(args.runId, 'visible-damage-01'),
-      runId: args.runId,
       kind: 'visible_damage_indication',
       recipient: recipientFor('visible_damage_indication'),
       title: 'Indicio de daño visible para revisión',
@@ -98,28 +135,15 @@ export function scriptedNoticeForSequence(args: {
         'Alteración foliar observable en el sector inspeccionado; se señala para revisión agronómica.',
       presentationNote:
         'Es un indicio de daño visible, no una identificación de especie ni un diagnóstico de infestación activa.',
-      roverId: args.payload.roverId,
-      roverLabel: args.payload.roverLabel,
-      position: { ...args.payload.position },
-      occurredAt: args.payload.simulatedAt,
-      createdAt: args.createdAtIso,
-      delayedDelivery,
-      observationId: args.observationId,
-      evidence,
-      associatedMeasurements: associatedFromSample(
-        args.observationId,
-        args.payload,
-        args.payload.simulatedAt,
-      ),
-      measurementsAssociationNote: MEASUREMENTS_ASSOCIATION_NOTE,
+      evidence: visibleDamageEvidenceReference(),
       serviceEffect: null,
     };
   }
 
   if (stepIndex === DEMO_CONTINGENCY_STEP_INDEX) {
     return {
+      ...shared,
       noticeId: noticeIdFor(args.runId, 'technical-contingency-01'),
-      runId: args.runId,
       kind: 'technical_contingency',
       recipient: recipientFor('technical_contingency'),
       title: 'Contingencia técnica: tracción limitada',
@@ -127,25 +151,10 @@ export function scriptedNoticeForSequence(args: {
         'El T.A.T.U. reporta dificultad de avance en el tramo; requiere atención operativa de la flota.',
       presentationNote:
         'Aviso operativo de Agrover. No es un hallazgo agronómico ni un diagnóstico del cultivo.',
-      roverId: args.payload.roverId,
-      roverLabel: args.payload.roverLabel,
-      position: { ...args.payload.position },
-      occurredAt: args.payload.simulatedAt,
-      createdAt: args.createdAtIso,
-      delayedDelivery,
-      observationId: args.observationId,
       evidence: null,
-      associatedMeasurements: associatedFromSample(
-        args.observationId,
-        args.payload,
-        args.payload.simulatedAt,
-      ),
-      measurementsAssociationNote: MEASUREMENTS_ASSOCIATION_NOTE,
       serviceEffect: pendingSectorEffect(args.scenario),
     };
   }
 
-  // stepCount se documenta para dejar claro que el guion depende del plan de misión.
-  void stepCount;
   return null;
 }

@@ -3,8 +3,8 @@
  * La misión predefinida sigue capturando; la plataforma sólo recibe al recuperar.
  *
  * Pasos 0–2: enlace conectado.
- * Pasos 3–5: corte (incluye el indicio de daño del guion en el paso 3).
- * Paso 6+: recuperación y entrega de pendientes; contingencia en el paso 7.
+ * Pasos 3–5: corte (incluye el indicio de daño del guion en el paso 4).
+ * Paso 6+: recuperación y entrega de pendientes; contingencia en el paso 6.
  */
 
 /** Primer paso (0-based) inclusive del corte simulado. */
