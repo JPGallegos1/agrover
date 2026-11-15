@@ -21,7 +21,32 @@ function handleConfig(env: Env): Response {
   return json(200, { turnstileSiteKey: siteKey || null });
 }
 
-async function handleContact(request: Request, env: Env): Promise<Response> {
+async function sendConfirmationBestEffort(
+  lead: Parameters<typeof buildConfirmationEmail>[0],
+  apiKey: string,
+): Promise<void> {
+  try {
+    const confirm = buildConfirmationEmail(lead);
+    const confirmResult = await sendResendEmail({
+      apiKey,
+      to: lead.email,
+      subject: confirm.subject,
+      html: confirm.html,
+      text: confirm.text,
+    });
+    if (!confirmResult.ok) {
+      console.error('contact confirmation email failed', confirmResult.error);
+    }
+  } catch (err) {
+    console.error('contact confirmation email threw', err);
+  }
+}
+
+async function handleContact(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   if (request.method !== 'POST') {
     return json(405, { ok: false, error: 'Método no permitido.' });
   }
@@ -91,28 +116,17 @@ async function handleContact(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  // Confirmación al lead: best-effort; no falla el request si Resend la rechaza.
-  try {
-    const confirm = buildConfirmationEmail(lead);
-    const confirmResult = await sendResendEmail({
-      apiKey,
-      to: lead.email,
-      subject: confirm.subject,
-      html: confirm.html,
-      text: confirm.text,
-    });
-    if (!confirmResult.ok) {
-      console.error('contact confirmation email failed', confirmResult.error);
-    }
-  } catch (err) {
-    console.error('contact confirmation email threw', err);
+  // Confirmación al lead sólo con Turnstile configurado (evita email-bombing a terceros).
+  // Fuera del camino crítico: waitUntil no bloquea el {ok:true} al cliente.
+  if (turnstileSecret) {
+    ctx.waitUntil(sendConfirmationBestEffort(lead, apiKey));
   }
 
   return json(200, { ok: true });
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/config' && request.method === 'GET') {
@@ -120,7 +134,7 @@ export default {
     }
 
     if (url.pathname === '/api/contact') {
-      return handleContact(request, env);
+      return handleContact(request, env, ctx);
     }
 
     // Con run_worker_first: ["/api/*"] el resto no debería llegar acá;

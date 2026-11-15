@@ -30,8 +30,8 @@ Sin `RESEND_API_KEY`, `POST /api/contact` responde 500 (configuración incomplet
 | Remitente | `Agrover <contacto@agrover.lat>` |
 | Destino del lead | var `CONTACT_TO` (default `jpgallegos20@gmail.com`) |
 | Reply-To | email del lead |
-| Confirmación | email corto al lead (best-effort; no falla el request si sólo eso falla) |
-| Anti-spam | honeypot `website` + Turnstile opcional |
+| Confirmación | email corto al lead **sólo si** `TURNSTILE_SECRET_KEY` está seteado (evita bombardeo a terceros); best-effort vía `waitUntil`, no bloquea el `{ok:true}` |
+| Anti-spam | honeypot `website` + Turnstile opcional (recomendado en producción) |
 
 ### Variables y secretos
 
