@@ -63,17 +63,29 @@ await openView('mapa');
 await waitMs(1_000);
 await shot('02-mapa');
 
+await openView('flota');
+await waitMs(700);
+await shot('03-flota');
+
 await openView('hallazgos');
-await waitMs(600);
-await shot('03-hallazgos');
+await waitMs(700);
+await shot('04-hallazgos');
 
 await openView('alertas');
-await waitMs(600);
-await shot('04-alertas');
+await waitMs(700);
+await shot('05-alertas');
 
 await openView('rovertito');
-await waitMs(600);
-await shot('05-rovertito');
+await waitMs(800);
+await shot('06-rovertito');
+
+await openView('clima');
+await waitMs(700);
+await shot('07-clima');
+
+await openView('config');
+await waitMs(500);
+await shot('08-config');
 
 if (runId) {
   for (let i = 0; i < 50; i += 1) {
@@ -84,7 +96,7 @@ if (runId) {
       await waitMs(1_000);
       await openView('resumen');
       await waitMs(1_200);
-      await shot('06-resumen-completed');
+      await shot('09-resumen-completed');
       break;
     }
     await waitMs(1_000);

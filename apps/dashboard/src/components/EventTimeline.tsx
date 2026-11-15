@@ -1,4 +1,5 @@
 import type { MissionNotice, MissionObservation } from '@agrover/contracts';
+import { Clock3 } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { noticeDisplayCode } from '../lib/display-codes';
@@ -35,8 +36,18 @@ export function EventTimeline({ observations, notices }: EventTimelineProps) {
   }, [observations, notices]);
 
   return (
-    <section className="panel" aria-labelledby="timeline-heading">
-      <h2 id="timeline-heading">Línea de tiempo</h2>
+    <section className="panel team-card" aria-labelledby="timeline-heading">
+      <div className="team-card-head">
+        <span className="team-card-icon">
+          <Clock3 aria-hidden />
+        </span>
+        <div>
+          <h2 id="timeline-heading">Línea de tiempo</h2>
+          <p className="meta" style={{ margin: 0 }}>
+            Capturas confirmadas y avisos recientes
+          </p>
+        </div>
+      </div>
       {events.length === 0 ? (
         <p className="meta" style={{ marginTop: 0 }}>
           Todavía no hay eventos confirmados.

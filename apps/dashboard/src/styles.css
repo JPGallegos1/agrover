@@ -1759,6 +1759,437 @@ code {
   }
 }
 
+/* ——— Team Management / vistas ——— */
+
+.team-card {
+  margin-top: 0;
+}
+
+.team-card-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin-bottom: 0.85rem;
+}
+
+.team-card-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: rgba(47, 107, 44, 0.1);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.team-card-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.team-table-wrap {
+  overflow-x: auto;
+  margin-top: 0.35rem;
+}
+
+.team-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.team-table th {
+  text-align: left;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.team-table td {
+  padding: 0.75rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.team-table tr.is-active td {
+  background: rgba(47, 107, 44, 0.05);
+}
+
+.team-person {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+
+.team-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: rgba(47, 107, 44, 0.1);
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.team-avatar svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.team-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.team-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.team-status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.team-status-ok {
+  color: var(--primary);
+}
+
+.team-status-warn {
+  color: var(--warning);
+}
+
+.team-status-danger {
+  color: var(--destructive);
+}
+
+.team-action {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.team-action svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.team-action:hover {
+  background: rgba(47, 107, 44, 0.08);
+}
+
+.team-detail {
+  margin-top: 0.75rem;
+}
+
+.hallazgos-panel,
+.alertas-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fleet-cards {
+  gap: 0.85rem;
+}
+
+.fleet-card {
+  padding: 0.85rem !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.fleet-card .team-person {
+  margin-bottom: 0.65rem;
+}
+
+.view-panel-fill {
+  min-height: calc(100vh - 8rem);
+}
+
+/* ——— RoVertito studio ——— */
+
+.rovertito-studio {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.78fr) minmax(0, 1.6fr);
+  gap: 0.75rem;
+  min-height: calc(100vh - 8rem);
+}
+
+.rovertito-sidebar,
+.rovertito-stage {
+  margin-top: 0;
+  min-height: 0;
+}
+
+.rovertito-sidebar {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.rovertito-new {
+  margin-top: 0;
+  width: 100%;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rovertito-new-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rovertito-side-label {
+  margin: 0.35rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rovertito-side-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.rovertito-side-item {
+  width: 100%;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  padding: 0.55rem 0.6rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.rovertito-side-item svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.rovertito-side-item:hover:not(:disabled),
+.rovertito-side-item.is-active {
+  background: rgba(47, 107, 44, 0.08);
+  border-color: rgba(47, 107, 44, 0.18);
+}
+
+.rovertito-side-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rovertito-stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.85rem;
+}
+
+.rovertito-hero {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 0.65rem;
+  min-height: 18rem;
+  padding: 1rem;
+}
+
+.rovertito-orb {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 999px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 45%),
+    linear-gradient(145deg, #3d8a38 0%, var(--primary) 70%);
+  box-shadow: 0 12px 28px rgba(47, 107, 44, 0.28);
+}
+
+.rovertito-orb svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.rovertito-orb.is-sm {
+  width: 2.4rem;
+  height: 2.4rem;
+  box-shadow: none;
+}
+
+.rovertito-orb.is-sm svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.rovertito-hero-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  max-width: 22rem;
+}
+
+.rovertito-thread {
+  max-height: none;
+  min-height: 12rem;
+  overflow: auto;
+}
+
+.rovertito-composer {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.rovertito-composer-box {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: var(--shadow-soft);
+}
+
+.rovertito-composer-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 0.45rem 0.2rem;
+}
+
+.rovertito-composer-input:focus-visible {
+  outline: none;
+}
+
+.rovertito-attach,
+.rovertito-send {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.rovertito-attach svg,
+.rovertito-send svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.rovertito-send {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+}
+
+.rovertito-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rovertito-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.rovertito-chip {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.rovertito-chip:hover:not(:disabled) {
+  border-color: rgba(47, 107, 44, 0.35);
+  color: var(--primary);
+  background: rgba(47, 107, 44, 0.06);
+}
+
+.rovertito-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rovertito-compact-head {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  margin-bottom: 0.55rem;
+}
+
+.rovertito-compact-head h2 {
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .rovertito-studio {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

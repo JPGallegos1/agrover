@@ -9,12 +9,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 
+import { CloudSun, Map as MapIcon, Settings, Truck } from 'lucide-react';
+
 import { AboutData } from '../components/AboutData';
 import { AppSidebar } from '../components/AppSidebar';
 import { EventTimeline } from '../components/EventTimeline';
+import { HallazgosPanel } from '../components/HallazgosPanel';
 import { MissionGreeting } from '../components/MissionGreeting';
 import { MissionMap } from '../components/MissionMap';
-import { NoticeReview } from '../components/NoticeReview';
 import { PowerContextPanel } from '../components/PowerContextPanel';
 import { RoveritoChat } from '../components/RoveritoChat';
 import { SummaryBento } from '../components/summary/SummaryBento';
@@ -31,7 +33,6 @@ import {
   retryEventAnalysis,
   startMissionRun,
 } from '../lib/api';
-import { noticeDisplayCode } from '../lib/display-codes';
 import { FIELD_COPY } from '../lib/field-copy';
 import { isMissionView, type MissionView } from '../lib/mission-views';
 import { connectMissionSocket } from '../lib/mission-socket';
@@ -136,7 +137,6 @@ function MissionRunPage() {
   const [liveNotices, setLiveNotices] = useState<MissionNotice[]>([]);
   const [liveAnalyses, setLiveAnalyses] = useState<EventAnalysis[]>([]);
   const [liveLink, setLiveLink] = useState<MissionLinkState | null>(null);
-  const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -152,7 +152,6 @@ function MissionRunPage() {
     setLiveNotices([]);
     setLiveAnalyses([]);
     setLiveLink(null);
-    setSelectedNoticeId(null);
     setSocketConnected(false);
 
     const session = connectMissionSocket(runId, (state) => {
@@ -265,23 +264,6 @@ function MissionRunPage() {
     return [...byNotice.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }, [liveAnalyses, analysesQuery.data]);
 
-  const selectedNotice = useMemo(() => {
-    if (selectedNoticeId) {
-      const match = notices.find((notice) => notice.noticeId === selectedNoticeId);
-      if (match) {
-        return match;
-      }
-    }
-    return notices[0] ?? null;
-  }, [notices, selectedNoticeId]);
-
-  const selectedAnalysis = useMemo(() => {
-    if (!selectedNotice) {
-      return null;
-    }
-    return analyses.find((item) => item.noticeId === selectedNotice.noticeId) ?? null;
-  }, [analyses, selectedNotice]);
-
   const latestAnalysis = useMemo(() => {
     if (analyses.length === 0) return null;
     return [...analyses].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null;
@@ -340,6 +322,7 @@ function MissionRunPage() {
           <>
             <MissionGreeting
               runId={runId}
+              view={view}
               status={status}
               link={link}
               live={isLive}
@@ -399,8 +382,18 @@ function MissionRunPage() {
             )}
 
             {view === 'mapa' && (
-              <section className="panel map-panel view-panel" aria-labelledby="map-heading">
-                <h2 id="map-heading">Mapa satelital del lote</h2>
+              <section className="panel team-card map-panel view-panel" aria-labelledby="map-heading">
+                <div className="team-card-head">
+                  <span className="team-card-icon">
+                    <MapIcon aria-hidden />
+                  </span>
+                  <div>
+                    <h2 id="map-heading">Mapa satelital del lote</h2>
+                    <p className="meta" style={{ margin: 0 }}>
+                      Recorridos confirmados sobre imagen Esri World Imagery
+                    </p>
+                  </div>
+                </div>
                 <MissionMap
                   observations={observations}
                   notices={notices}
@@ -424,32 +417,47 @@ function MissionRunPage() {
             {view === 'flota' && (
               <div className="view-panel mission-grid">
                 <EventTimeline observations={observations} notices={notices} />
-                <section className="panel" aria-labelledby="rovers-heading">
-                  <h2 id="rovers-heading">
-                    {linkDisconnected ? 'Última información conocida' : 'Flota T.A.T.U.'}
-                  </h2>
+                <section className="panel team-card" aria-labelledby="rovers-heading">
+                  <div className="team-card-head">
+                    <span className="team-card-icon">
+                      <Truck aria-hidden />
+                    </span>
+                    <div>
+                      <h2 id="rovers-heading">
+                        {linkDisconnected ? 'Última información conocida' : 'Flota T.A.T.U.'}
+                      </h2>
+                      <p className="meta" style={{ margin: 0 }}>
+                        Ficha de cada rover con lecturas confirmadas
+                      </p>
+                    </div>
+                  </div>
                   {latestByRover.length === 0 ? (
                     <p className="meta" style={{ marginTop: 0 }}>
                       Todavía no hay muestras confirmadas. Iniciá el recorrido para ver el avance.
                     </p>
                   ) : (
-                    <ul className="rover-cards">
+                    <ul className="rover-cards fleet-cards">
                       {latestByRover.map((observation) => (
-                        <li key={observation.roverId}>
-                          <h3 className="subheading">{observation.payload.roverLabel}</h3>
+                        <li key={observation.roverId} className="fleet-card">
+                          <div className="team-person">
+                            <span className="team-avatar" aria-hidden>
+                              <Truck />
+                            </span>
+                            <div>
+                              <h3 className="subheading" style={{ margin: 0 }}>
+                                {observation.payload.roverLabel}
+                              </h3>
+                              <span className={`team-status team-status-ok`}>
+                                <span className="team-status-dot" aria-hidden />
+                                {roverStatusLabel(observation.payload.roverStatus)}
+                              </span>
+                            </div>
+                          </div>
                           <dl className="facts">
                             <div>
                               <dt>Batería</dt>
                               <dd className="tabular-nums">
                                 {observation.payload.batteryPercent}%
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Estado</dt>
-                              <dd>
-                                <span className="badge">
-                                  {roverStatusLabel(observation.payload.roverStatus)}
-                                </span>
                               </dd>
                             </div>
                             <div>
@@ -496,87 +504,27 @@ function MissionRunPage() {
             )}
 
             {view === 'hallazgos' && (
-              <section
-                id="hallazgos-contingencias"
-                className="panel view-panel"
-                aria-labelledby="notices-heading"
-              >
-                <h2 id="notices-heading">Hallazgos y contingencias</h2>
-                <p className="meta" style={{ marginTop: 0 }}>
-                  Supervisión por excepciones: avisos agronómicos al agrónomo y técnicos al
-                  responsable operativo.
-                </p>
-                {notices.length === 0 ? (
-                  <p className="meta">
-                    Todavía no hay avisos confirmados. Al avanzar el recorrido aparecerán un
-                    indicio de daño visible y una contingencia técnica.
-                  </p>
-                ) : (
-                  <>
-                    <ul className="notice-list">
-                      {notices.map((notice) => {
-                        const active =
-                          (selectedNoticeId ?? notices[0]?.noticeId) === notice.noticeId;
-                        return (
-                          <li key={notice.noticeId}>
-                            <button
-                              type="button"
-                              className={`notice-list-item${active ? ' is-active' : ''}`}
-                              onClick={() => setSelectedNoticeId(notice.noticeId)}
-                            >
-                              <span className={`badge badge-recipient-${notice.recipient}`}>
-                                {notice.recipient === 'agronomist'
-                                  ? 'Agrónomo'
-                                  : 'Responsable operativo'}
-                              </span>{' '}
-                              <span className="badge">
-                                {noticeDisplayCode(notice.noticeId, notice.recipient)}
-                              </span>{' '}
-                              <strong>{notice.title}</strong>
-                              <span className="meta">
-                                {' '}
-                                · {new Date(notice.occurredAt).toLocaleTimeString()} ·{' '}
-                                {notice.roverLabel}
-                              </span>
-                              {notice.delayedDelivery ? (
-                                <>
-                                  {' '}
-                                  <span className="badge badge-delayed">entrega tardía</span>
-                                </>
-                              ) : null}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {selectedNotice && (
-                      <NoticeReview
-                        notice={selectedNotice}
-                        analysis={selectedAnalysis}
-                        openaiConfigured={analysesQuery.data?.openaiConfigured}
-                        onRetryAnalysis={() => retryAnalysis.mutate(selectedNotice.noticeId)}
-                        retryPending={retryAnalysis.isPending}
-                      />
-                    )}
-                  </>
-                )}
-              </section>
+              <HallazgosPanel
+                notices={notices}
+                analyses={analyses}
+                openaiConfigured={analysesQuery.data?.openaiConfigured}
+                onRetryAnalysis={(noticeId) => retryAnalysis.mutate(noticeId)}
+                retryPending={retryAnalysis.isPending}
+              />
             )}
 
             {view === 'alertas' && (
-              <div className="view-panel">
-                <WhatsAppSimulated
-                  key={`wa-${runId}`}
-                  runId={runId}
-                  notices={notices}
-                  observations={observations}
-                  link={link}
-                />
-              </div>
+              <WhatsAppSimulated
+                key={`wa-${runId}`}
+                runId={runId}
+                notices={notices}
+                observations={observations}
+                link={link}
+              />
             )}
 
             {view === 'rovertito' && (
-              <div className="view-panel">
+              <div className="view-panel view-panel-fill">
                 <RoveritoChat key={runId} runId={runId} />
               </div>
             )}
@@ -587,8 +535,15 @@ function MissionRunPage() {
                   <p className="meta">Consultando contexto climático regional…</p>
                 )}
                 {powerQuery.isError && (
-                  <section className="panel" aria-labelledby="power-error-heading">
-                    <h2 id="power-error-heading">{FIELD_COPY.climateTitle}</h2>
+                  <section className="panel team-card" aria-labelledby="power-error-heading">
+                    <div className="team-card-head">
+                      <span className="team-card-icon">
+                        <CloudSun aria-hidden />
+                      </span>
+                      <div>
+                        <h2 id="power-error-heading">{FIELD_COPY.climateTitle}</h2>
+                      </div>
+                    </div>
                     <div className="link-callout" role="status">
                       <p className="meta" style={{ margin: 0 }}>
                         No se pudo obtener el contexto externo
@@ -605,8 +560,18 @@ function MissionRunPage() {
             )}
 
             {view === 'config' && (
-              <section className="panel view-panel" aria-labelledby="config-heading">
-                <h2 id="config-heading">Configuración y menú técnico</h2>
+              <section className="panel team-card view-panel" aria-labelledby="config-heading">
+                <div className="team-card-head">
+                  <span className="team-card-icon">
+                    <Settings aria-hidden />
+                  </span>
+                  <div>
+                    <h2 id="config-heading">Configuración y menú técnico</h2>
+                    <p className="meta" style={{ margin: 0 }}>
+                      Identificadores y notas de procedencia
+                    </p>
+                  </div>
+                </div>
                 <TechnicalIds
                   entries={[
                     { label: 'runId', value: runQuery.data.runId },

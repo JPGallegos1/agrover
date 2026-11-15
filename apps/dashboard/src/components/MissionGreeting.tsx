@@ -2,38 +2,23 @@ import type { MissionLinkState, MissionRunStatus } from '@agrover/contracts';
 
 import { missionDisplayCode } from '../lib/display-codes';
 import { FIELD_COPY } from '../lib/field-copy';
+import type { MissionView } from '../lib/mission-views';
 import { LOTE_DISPLAY_NAME } from '../lib/plot';
 import { runStatusLabel } from '../lib/status-labels';
+import { viewSubtitle, viewTitle } from '../lib/view-copy';
 
 interface MissionGreetingProps {
   runId: string;
+  view: MissionView;
   status: MissionRunStatus | null;
   link: MissionLinkState | null;
   live: boolean;
   socketConnected: boolean;
 }
 
-function subtitleFor(
-  status: MissionRunStatus | null,
-  link: MissionLinkState | null,
-): string {
-  if (link?.status === 'disconnected') {
-    return 'Hay un corte de enlace. Revisá la última ubicación conocida.';
-  }
-  if (status === 'running') {
-    return 'El recorrido del lote está en curso. Este es el resumen de hoy.';
-  }
-  if (status === 'completed') {
-    return 'El rendimiento del lote es estable. Este es el resumen de hoy.';
-  }
-  if (status === 'paused') {
-    return 'La misión está en pausa. Este es el resumen de hoy.';
-  }
-  return 'La misión está lista para iniciar. Este es el resumen de hoy.';
-}
-
 export function MissionGreeting({
   runId,
+  view,
   status,
   link,
   live,
@@ -44,8 +29,8 @@ export function MissionGreeting({
   return (
     <header className="mission-greeting">
       <div className="mission-greeting-copy">
-        <h1>Hola,</h1>
-        <p className="mission-greeting-sub">{subtitleFor(status, link)}</p>
+        <h1>{viewTitle(view)}</h1>
+        <p className="mission-greeting-sub">{viewSubtitle(view, status, link)}</p>
       </div>
 
       <aside className="mission-org-card" aria-label="Organización">

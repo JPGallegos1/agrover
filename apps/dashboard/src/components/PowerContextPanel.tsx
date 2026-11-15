@@ -1,4 +1,5 @@
 import type { PowerRegionalContext } from '@agrover/contracts';
+import { CloudSun } from 'lucide-react';
 
 import { FIELD_COPY } from '../lib/field-copy';
 
@@ -50,11 +51,18 @@ function parameterLabelEs(key: string, fallback: string): string {
 
 export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
   return (
-    <section className="panel" aria-labelledby="power-heading">
-      <h2 id="power-heading">{FIELD_COPY.climateTitle}</h2>
-      <p className="meta" style={{ marginTop: 0 }}>
-        <span className="badge badge-power">{FIELD_COPY.climateNote}</span>
-      </p>
+    <section className="panel team-card" aria-labelledby="power-heading">
+      <div className="team-card-head">
+        <span className="team-card-icon">
+          <CloudSun aria-hidden />
+        </span>
+        <div>
+          <h2 id="power-heading">{FIELD_COPY.climateTitle}</h2>
+          <p className="meta" style={{ margin: 0 }}>
+            <span className="badge badge-power">{FIELD_COPY.climateNote}</span>
+          </p>
+        </div>
+      </div>
 
       <dl className="facts">
         <div>

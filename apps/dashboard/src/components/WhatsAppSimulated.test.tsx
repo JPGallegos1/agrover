@@ -164,10 +164,11 @@ describe('WhatsAppSimulated UI journey', () => {
       await screen.findByRole('heading', { name: /Alertas del equipo · Agrover/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Canal operativo del equipo/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Para: Agrónomo/i)).toBeInTheDocument();
-    expect(screen.getByText(/Para: Responsable operativo/i)).toBeInTheDocument();
-    expect(screen.getByText('Atención humana')).toBeInTheDocument();
-    expect(screen.getByText('entrega tardía')).toBeInTheDocument();
+    expect(screen.getByText('Agrónomo')).toBeInTheDocument();
+    expect(screen.getByText('Responsable operativo')).toBeInTheDocument();
+    expect(screen.getAllByText('Contingencia técnica').length).toBeGreaterThan(0);
+    expect(screen.getByText('Entrega tardía')).toBeInTheDocument();
+    expect(screen.getByText('Batería crítica')).toBeInTheDocument();
   });
 
   it('muestra el estado desconectado sin inventar avisos pendientes', async () => {
