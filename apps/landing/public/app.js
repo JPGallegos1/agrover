@@ -3,7 +3,7 @@
  * publicado y los videos se ven con sus controles nativos.
  */
 
-export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.ar';
+export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.lat';
 export const LOCAL_DASHBOARD_URL = 'http://127.0.0.1:5173';
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
@@ -95,14 +95,17 @@ function wireHeader() {
   );
 }
 
-// TODO: completar con el email del equipo.
-export const CONTACT_EMAIL = '';
+export const CONTACT_EMAIL = 'contacto@agrover.lat';
+export const CONTACT_API_PATH = '/api/contact';
+export const CONTACT_CONFIG_PATH = '/api/config';
+export const CONTACT_SEND_ERROR =
+  'No pudimos enviar tu mensaje. Probá de nuevo o escribinos a contacto@agrover.lat.';
 
 export const REQUIRED_CONTACT_FIELDS = ['nombre', 'empresa', 'email'];
 
 /**
  * Valida los datos del formulario de contacto. Devuelve un objeto campo → mensaje
- * (vacío si todo es válido). No hay backend: los datos no se envían ni se guardan.
+ * (vacío si todo es válido). El envío real lo hace POST /api/contact.
  */
 export function validateContact(values) {
   const errors = {};
@@ -127,6 +130,52 @@ export function validateContact(values) {
   return errors;
 }
 
+function loadTurnstileScript() {
+  if (document.querySelector('script[data-agrover-turnstile]')) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.dataset.agroverTurnstile = '1';
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('No se pudo cargar Turnstile'));
+    document.head.append(script);
+  });
+}
+
+async function maybeMountTurnstile(slot) {
+  if (!slot) {
+    return null;
+  }
+  try {
+    const res = await fetch(CONTACT_CONFIG_PATH, { headers: { accept: 'application/json' } });
+    if (!res.ok) {
+      return null;
+    }
+    const config = await res.json();
+    const siteKey = typeof config?.turnstileSiteKey === 'string' ? config.turnstileSiteKey.trim() : '';
+    if (!siteKey) {
+      return null;
+    }
+    await loadTurnstileScript();
+    // Esperar a que el global esté listo (el script con render=explicit lo define).
+    const turnstile = globalThis.turnstile;
+    if (!turnstile?.render) {
+      return null;
+    }
+    slot.hidden = false;
+    const widgetId = turnstile.render(slot, { sitekey: siteKey, theme: 'light' });
+    return {
+      getToken: () => turnstile.getResponse?.(widgetId) || '',
+      reset: () => turnstile.reset?.(widgetId),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function wireContactForm() {
   const direct = document.querySelector('[data-contact-direct]');
   if (direct && CONTACT_EMAIL) {
@@ -139,10 +188,13 @@ function wireContactForm() {
 
   const form = document.querySelector('[data-contact-form]');
   const success = document.querySelector('[data-contact-success]');
+  const errorEl = document.querySelector('[data-contact-error]');
   if (!form || !success) {
     return;
   }
-  const inputs = [...form.querySelectorAll('input')];
+  const submit = form.querySelector('[type="submit"]');
+  const defaultLabel = submit?.textContent?.trim() || 'Quiero ver la demo →';
+  const inputs = [...form.querySelectorAll('input')].filter((input) => input.name !== 'website');
   const clear = (input) => {
     input.setCustomValidity('');
     input.removeAttribute('aria-invalid');
@@ -150,13 +202,43 @@ function wireContactForm() {
   for (const input of inputs) {
     input.addEventListener('input', () => clear(input));
   }
-  // Sin JavaScript el botón queda deshabilitado: el formulario no tiene adónde enviarse.
-  form.querySelector('[type="submit"]')?.removeAttribute('disabled');
 
-  form.addEventListener('submit', (event) => {
+  let turnstileApi = null;
+  void maybeMountTurnstile(form.querySelector('[data-contact-turnstile]')).then((api) => {
+    turnstileApi = api;
+  });
+
+  // Sin JavaScript el botón queda deshabilitado: el formulario no tiene adónde enviarse.
+  submit?.removeAttribute('disabled');
+
+  const showError = (message) => {
+    if (!errorEl) {
+      return;
+    }
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  };
+  const clearError = () => {
+    if (!errorEl) {
+      return;
+    }
+    errorEl.textContent = '';
+    errorEl.hidden = true;
+  };
+  const setSending = (sending) => {
+    if (!submit) {
+      return;
+    }
+    submit.disabled = sending;
+    submit.textContent = sending ? 'Enviando…' : defaultLabel;
+  };
+
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    clearError();
     inputs.forEach(clear);
-    const errors = validateContact(Object.fromEntries(new FormData(form)));
+    const values = Object.fromEntries(new FormData(form));
+    const errors = validateContact(values);
     const invalid = inputs.filter((input) => errors[input.name]);
     for (const input of invalid) {
       input.setCustomValidity(errors[input.name]);
@@ -167,9 +249,55 @@ function wireContactForm() {
       invalid[0].focus();
       return;
     }
-    form.hidden = true;
-    success.hidden = false;
-    success.focus();
+
+    const payload = {
+      nombre: String(values.nombre ?? '').trim(),
+      empresa: String(values.empresa ?? '').trim(),
+      email: String(values.email ?? '').trim(),
+      telefono: String(values.telefono ?? '').trim(),
+      localidad: String(values.localidad ?? '').trim(),
+      hectareas: String(values.hectareas ?? '').trim(),
+      website: String(values.website ?? '').trim(),
+    };
+    const token = turnstileApi?.getToken?.() || '';
+    if (token) {
+      payload['cf-turnstile-response'] = token;
+    }
+
+    setSending(true);
+    try {
+      const res = await fetch(CONTACT_API_PATH, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      let body = null;
+      try {
+        body = await res.json();
+      } catch {
+        body = null;
+      }
+      if (!res.ok || !body?.ok) {
+        turnstileApi?.reset?.();
+        showError(
+          typeof body?.error === 'string' && body.error
+            ? body.error
+            : CONTACT_SEND_ERROR,
+        );
+        return;
+      }
+      form.hidden = true;
+      success.hidden = false;
+      success.focus();
+    } catch {
+      turnstileApi?.reset?.();
+      showError(CONTACT_SEND_ERROR);
+    } finally {
+      setSending(false);
+    }
   });
 }
 
