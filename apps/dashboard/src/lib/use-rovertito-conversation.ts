@@ -46,7 +46,7 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
     queryFn: () => fetchMissionConversation(runId, channel),
     retry: false,
     // Tras recargar, un asistente puede seguir `streaming` en D1 hasta que
-    // waitUntil cierre o la reconciliación (>90s) lo marque interrupted.
+    // waitUntil cierre o la reconciliación (>20s) lo marque interrupted.
     // Refetch periódico recupera complete/failed/interrupted y habilita Reintentar.
     refetchInterval: (query) => {
       const rows = query.state.data?.conversation.messages ?? [];
@@ -59,6 +59,31 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
   const messages = conversationQuery.data?.conversation.messages ?? [];
   const openaiConfigured = conversationQuery.data?.openaiConfigured ?? false;
   const model = conversationQuery.data?.model ?? 'gpt-6-luna';
+  const hasPersistedStreaming = messages.some((message) => message.status === 'streaming');
+  const awaitingPersistedRecovery = hasPersistedStreaming && !isStreaming;
+  const showGenerating = isStreaming || awaitingPersistedRecovery;
+
+  // Al recargar: si el GET trae streaming y luego reconcilia a failed/interrupted,
+  // o si waitUntil ya dejó complete, reflejar el estado terminal en la UI.
+  useEffect(() => {
+    if (isStreaming) {
+      return;
+    }
+    const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
+    if (!lastAssistant) {
+      return;
+    }
+    if (lastAssistant.status === 'failed' || lastAssistant.status === 'interrupted') {
+      setStreamError(
+        lastAssistant.error?.message ??
+          'La generación no se completó. Podés reintentar la consulta.',
+      );
+      return;
+    }
+    if (lastAssistant.status === 'complete') {
+      setStreamError(null);
+    }
+  }, [messages, isStreaming]);
 
   const sendMessage = useMutation({
     mutationFn: async (content: string) => {
@@ -185,6 +210,8 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
     streamingText,
     streamError,
     isStreaming,
+    awaitingPersistedRecovery,
+    showGenerating,
     sendMessage,
   };
 }

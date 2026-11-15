@@ -188,23 +188,28 @@ export interface PowerParameterDescriptor {
   unit: string;
 }
 
-/** Estado de la consulta/persistencia del contexto externo. */
+/**
+ * Estado de la consulta/persistencia del contexto externo.
+ * `absent` = respuesta sin datos meteorológicos usables (sin contexto); nunca equivale a ready.
+ */
 export type PowerContextStatus =
   | 'ready'
+  | 'absent'
   | 'unavailable'
   | 'provider_error'
   | 'rate_limited';
 
 /**
  * Lectura diaria de un parámetro POWER.
- * `missing` conserva el fill del proveedor (−999); nunca se sustituye por cero inventado.
+ * `missing` conserva fill (−999) o ausencia; `invalid` valores fuera de rango físico.
+ * Nunca se sustituye por ceros inventados ni se presenta fill como válido.
  */
 export interface PowerDailyReading {
   key: PowerParameterKey;
   label: string;
   unit: string;
   value: number | null;
-  validity: Extract<MeasurementValidity, 'valid' | 'missing'>;
+  validity: Extract<MeasurementValidity, 'valid' | 'missing' | 'invalid'>;
 }
 
 /** Día de la serie regional (fecha en el estándar temporal declarado). */
@@ -599,3 +604,286 @@ export type RoveritoSseEvent =
       usage?: AiTokenUsage | null;
       error?: { code: string; message: string } | null;
     };
+
+/** Cursor de enlace para ordenar por secuencia (fuente, luego confirmados). */
+export function linkCursor(link: MissionLinkState): { source: number; confirmed: number } {
+  return {
+    source: link.sourceSequence,
+    confirmed: Math.max(0, link.sourceSequence - link.pendingCaptureCount),
+  };
+}
+
+/**
+ * Watermark de metadata de enlace en el cliente WS.
+ * Sólo acepta link con secuencia estrictamente mayor; en empate preserva el estado vivo
+ * (un start repetido o snapshot viejo no debe borrar recepción/ubicación).
+ */
+export function shouldReplaceLink(
+  current: MissionLinkState | null,
+  incoming: MissionLinkState | null | undefined,
+): boolean {
+  if (!incoming) {
+    return false;
+  }
+  if (!current) {
+    return true;
+  }
+
+  const currentCursor = linkCursor(current);
+  const incomingCursor = linkCursor(incoming);
+
+  if (incomingCursor.source !== currentCursor.source) {
+    return incomingCursor.source > currentCursor.source;
+  }
+  if (incomingCursor.confirmed !== currentCursor.confirmed) {
+    return incomingCursor.confirmed > currentCursor.confirmed;
+  }
+
+  // Misma secuencia: conservar el estado vivo existente.
+  return false;
+}
+
+/**
+ * Aplica status sólo si el confirmedSequence entrante no es anterior.
+ * En empate de secuencia no pisa un completed ya visto.
+ */
+export function shouldReplaceStatus(
+  currentConfirmed: number,
+  currentStatus: MissionRunStatus | null,
+  incomingConfirmed: number,
+  incomingStatus: MissionRunStatus,
+): boolean {
+  if (incomingConfirmed > currentConfirmed) {
+    return true;
+  }
+  if (incomingConfirmed < currentConfirmed) {
+    return false;
+  }
+  if (currentStatus == null) {
+    return true;
+  }
+  if (currentStatus === 'completed') {
+    return incomingStatus === 'completed';
+  }
+  if (incomingStatus === 'completed') {
+    return true;
+  }
+  // Empate running/pending: no hay razón para pisar el status vivo.
+  return false;
+}
+
+/**
+ * ¿El snapshot trae metadata (status/link) anterior al estado vivo?
+ * Orden: confirmedSequence; si hay link, también su cursor de fuente/confirmados.
+ */
+export function isSnapshotMetaStale(
+  current: {
+    confirmedSequence: number;
+    link: MissionLinkState | null;
+  },
+  snapshot: {
+    confirmedSequence: number;
+    link: MissionLinkState | null | undefined;
+  },
+): boolean {
+  if (snapshot.confirmedSequence < current.confirmedSequence) {
+    return true;
+  }
+  if (!current.link || !snapshot.link) {
+    return false;
+  }
+  const currentCursor = linkCursor(current.link);
+  const snapshotCursor = linkCursor(snapshot.link);
+  if (snapshotCursor.source < currentCursor.source) {
+    return true;
+  }
+  if (
+    snapshotCursor.source === currentCursor.source &&
+    snapshotCursor.confirmed < currentCursor.confirmed
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Estado vivo acumulado por el cliente WS (sin el flag connected del socket). */
+export interface MissionLiveReduceState {
+  status: MissionRunStatus | null;
+  confirmedSequence: number;
+  totalSequences: number | null;
+  observations: MissionObservation[];
+  notices: MissionNotice[];
+  analyses: EventAnalysis[];
+  link: MissionLinkState | null;
+}
+
+function mergeLiveObservations(
+  current: MissionObservation[],
+  incoming: MissionObservation[],
+): MissionObservation[] {
+  const bySequence = new Map<number, MissionObservation>();
+  for (const observation of current) {
+    bySequence.set(observation.sequence, observation);
+  }
+  for (const observation of incoming) {
+    bySequence.set(observation.sequence, observation);
+  }
+  return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
+}
+
+function mergeLiveNotices(
+  current: MissionNotice[],
+  incoming: MissionNotice[],
+): MissionNotice[] {
+  const byId = new Map<string, MissionNotice>();
+  for (const notice of current) {
+    byId.set(notice.noticeId, notice);
+  }
+  for (const notice of incoming) {
+    byId.set(notice.noticeId, notice);
+  }
+  return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+}
+
+function mergeLiveAnalyses(
+  current: EventAnalysis[],
+  incoming: EventAnalysis[],
+): EventAnalysis[] {
+  const byNotice = new Map<string, EventAnalysis>();
+  for (const analysis of [...current, ...incoming]) {
+    const previous = byNotice.get(analysis.noticeId);
+    if (!previous || previous.updatedAt <= analysis.updatedAt) {
+      byNotice.set(analysis.noticeId, analysis);
+    }
+  }
+  return [...byNotice.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export function createEmptyMissionLiveState(): MissionLiveReduceState {
+  return {
+    status: null,
+    confirmedSequence: 0,
+    totalSequences: null,
+    observations: [],
+    notices: [],
+    analyses: [],
+    link: null,
+  };
+}
+
+/**
+ * Aplica un mensaje WS al estado vivo.
+ * - Observaciones/avisos/análisis: merge por identidad (filtrados por runId).
+ * - Link/status: watermark por secuencia; start repetido o snapshot viejo no pisan.
+ */
+export function reduceMissionLiveMessage(
+  state: MissionLiveReduceState,
+  message: MissionWsServerMessage,
+  runId: string,
+): MissionLiveReduceState {
+  if (message.type === 'snapshot') {
+    const next: MissionLiveReduceState = {
+      ...state,
+      observations: mergeLiveObservations(
+        state.observations,
+        message.observations.filter((item) => item.runId === runId),
+      ),
+      notices: mergeLiveNotices(
+        state.notices,
+        (message.notices ?? []).filter((item) => item.runId === runId),
+      ),
+      analyses: mergeLiveAnalyses(
+        state.analyses,
+        (message.analyses ?? []).filter((item) => item.runId === runId),
+      ),
+      confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
+      totalSequences: message.totalSequences ?? state.totalSequences,
+    };
+
+    if (
+      !isSnapshotMetaStale(
+        { confirmedSequence: state.confirmedSequence, link: state.link },
+        { confirmedSequence: message.confirmedSequence, link: message.link },
+      )
+    ) {
+      if (
+        shouldReplaceStatus(
+          state.confirmedSequence,
+          state.status,
+          message.confirmedSequence,
+          message.status,
+        )
+      ) {
+        next.status = message.status;
+      }
+      if (shouldReplaceLink(state.link, message.link)) {
+        next.link = message.link;
+      }
+    }
+
+    return next;
+  }
+
+  if (message.type === 'observation') {
+    if (message.observation.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      observations: mergeLiveObservations(state.observations, [message.observation]),
+      confirmedSequence: Math.max(state.confirmedSequence, message.observation.sequence),
+    };
+  }
+
+  if (message.type === 'notice') {
+    if (message.notice.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      notices: mergeLiveNotices(state.notices, [message.notice]),
+    };
+  }
+
+  if (message.type === 'analysis') {
+    if (message.analysis.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      analyses: mergeLiveAnalyses(state.analyses, [message.analysis]),
+    };
+  }
+
+  if (message.type === 'link') {
+    if (!shouldReplaceLink(state.link, message.link)) {
+      return state;
+    }
+    return { ...state, link: message.link };
+  }
+
+  if (message.type === 'status') {
+    const next: MissionLiveReduceState = {
+      ...state,
+      confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
+      totalSequences: message.totalSequences ?? state.totalSequences,
+    };
+    if (
+      shouldReplaceStatus(
+        state.confirmedSequence,
+        state.status,
+        message.confirmedSequence,
+        message.status,
+      )
+    ) {
+      next.status = message.status;
+    }
+    if (shouldReplaceLink(state.link, message.link)) {
+      next.link = message.link;
+    }
+    return next;
+  }
+
+  return state;
+}
+

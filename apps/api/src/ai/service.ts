@@ -33,8 +33,11 @@ import { accumulateTokenUsage } from './usage';
 
 export const DEFAULT_CONVERSATION_CHANNEL: ConversationChannel = 'dashboard';
 
-/** Mensajes `streaming` sin actualización reciente se marcan interrupted al recargar. */
-export const ABANDONED_STREAMING_MS = 90_000;
+/**
+ * Mensajes `streaming` sin actualización reciente se marcan interrupted al GET/recargar.
+ * Umbral corto: tras reload la UI no queda colgada esperando un waitUntil ya muerto.
+ */
+export const ABANDONED_STREAMING_MS = 20_000;
 
 const CLIENT_DISCONNECTED_ERROR = {
   code: 'client_disconnected',

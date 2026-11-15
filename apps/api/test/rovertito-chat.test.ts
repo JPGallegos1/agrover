@@ -181,10 +181,10 @@ describe('RoVertito chat (comportamiento público)', () => {
     expect(firstConversation.conversation.messages.at(-1)?.status).toBe('complete');
     expect(firstConversation.conversation.messages.at(-1)?.provenance).toBe('ai_interpretation');
     expect(firstConversation.conversation.messages.at(-1)?.model).toBe('gpt-6-luna');
-    // Fixture: tool-call 20 + respuesta 70 = 90 (acumulado, no sobrescrito).
-    expect(firstConversation.conversation.messages.at(-1)?.usage?.totalTokens).toBe(90);
-    expect(firstConversation.conversation.messages.at(-1)?.usage?.inputTokens).toBe(52);
-    expect(firstConversation.conversation.messages.at(-1)?.usage?.outputTokens).toBe(38);
+    // Fixture sin observaciones: available(20) + POWER(20) + texto(70) = 110 acumulado.
+    expect(firstConversation.conversation.messages.at(-1)?.usage?.totalTokens).toBe(110);
+    expect(firstConversation.conversation.messages.at(-1)?.usage?.inputTokens).toBe(64);
+    expect(firstConversation.conversation.messages.at(-1)?.usage?.outputTokens).toBe(46);
 
     const secondConversation = (await (
       await exports.default.fetch(
@@ -331,11 +331,12 @@ describe('RoVertito chat (comportamiento público)', () => {
 
   it('accumulateTokenUsage suma vueltas del tool loop', () => {
     const first = { inputTokens: 12, outputTokens: 8, totalTokens: 20 };
-    const second = { inputTokens: 40, outputTokens: 30, totalTokens: 70 };
-    expect(accumulateTokenUsage(first, second)).toEqual({
-      inputTokens: 52,
-      outputTokens: 38,
-      totalTokens: 90,
+    const second = { inputTokens: 12, outputTokens: 8, totalTokens: 20 };
+    const third = { inputTokens: 40, outputTokens: 30, totalTokens: 70 };
+    expect(accumulateTokenUsage(accumulateTokenUsage(first, second), third)).toEqual({
+      inputTokens: 64,
+      outputTokens: 46,
+      totalTokens: 110,
     });
   });
 
@@ -351,6 +352,14 @@ describe('RoVertito chat (comportamiento público)', () => {
 
     const context = await getAvailableContext(created.runId);
     const publicObservations: ListObservationsResponse = await listObservations(created.runId);
+    const powerResponse = await exports.default.fetch(
+      new Request(
+        `https://example.com/runs/${encodeURIComponent(created.runId)}/power-context`,
+        { headers: { Origin: origin } },
+      ),
+    );
+    expect(powerResponse.status).toBe(200);
+    const publicPower = (await powerResponse.json()) as GetPowerContextResponse;
     expect(context.link.status).toBe('disconnected');
     expect(context.link.pendingCaptureCount).toBeGreaterThan(0);
     expect(context.link.sourceSequence).toBeGreaterThan(context.confirmedSequence);
@@ -394,6 +403,16 @@ describe('RoVertito chat (comportamiento público)', () => {
     const streamed = await readSseText(post);
     expect(streamed).toMatch(/desconectado|pendientes no recibidas|enlace disconnected/i);
     expect(streamed).toMatch(/estado canónico running|estado canónico/i);
+    expect(streamed).toContain(`secuencia confirmada ${context.confirmedSequence}`);
+
+    const canonical = publicObservations.observations[0]!;
+    expect(streamed).toContain(canonical.observationId);
+    expect(streamed).toContain(`seq ${canonical.sequence}`);
+    expect(streamed).toContain(canonical.capturedAt);
+    for (const parameter of publicPower.power.parameters) {
+      expect(streamed).toContain(parameter.unit);
+    }
+    expect(streamed).toContain(publicPower.power.series[0]?.date ?? '__missing_date__');
 
     for (const observationId of context.observationIds) {
       expect(streamed).toContain(observationId);
@@ -401,6 +420,16 @@ describe('RoVertito chat (comportamiento público)', () => {
     for (const pendingId of pendingSequenceIds) {
       expect(streamed).not.toContain(pendingId);
     }
+
+    const conversation = (await (
+      await exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      )
+    ).json()) as GetMissionConversationResponse;
+    // available(20) + observation(20) + power(20) + texto(70) = 130
+    expect(conversation.conversation.messages.at(-1)?.usage?.totalTokens).toBe(130);
   });
 
   it('GET conserva streaming reciente y reconcilia abandonados tras el umbral', async () => {
@@ -511,3 +540,4 @@ describe('RoVertito integración OpenAI acotada', () => {
     expect(assistant?.usage).not.toBeNull();
   }, 60_000);
 });
+

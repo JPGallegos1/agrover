@@ -53,6 +53,8 @@ export function WhatsAppSimulated({
     streamingText,
     streamError,
     isStreaming,
+    awaitingPersistedRecovery,
+    showGenerating,
     sendMessage,
   } = useRoveritoConversation(runId, WHATSAPP_CHANNEL);
 
@@ -101,7 +103,7 @@ export function WhatsAppSimulated({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [timeline.length, streamingText, isStreaming]);
+  }, [timeline.length, streamingText, isStreaming, awaitingPersistedRecovery]);
 
   return (
     <section
@@ -185,7 +187,7 @@ export function WhatsAppSimulated({
         </header>
 
         <div className="wa-log">
-          {timeline.length === 0 && !isStreaming ? (
+          {timeline.length === 0 && !showGenerating ? (
             <p className="meta wa-empty">
               Todavía no hay avisos recibidos ni consultas en este canal. Al avanzar la
               misión aparecerán el indicio de daño (agrónomo) y la contingencia técnica
@@ -193,6 +195,18 @@ export function WhatsAppSimulated({
             </p>
           ) : (
             <ul className="wa-messages">
+              {awaitingPersistedRecovery && !streamingText && (
+                <li className="wa-bubble wa-bubble-assistant is-pending">
+                  <div className="wa-meta">
+                    <strong>RoVertito</strong>{' '}
+                    <span className="badge">recuperando estado…</span>
+                  </div>
+                  <p className="wa-content meta" style={{ margin: 0 }}>
+                    Hay una generación en curso o pendiente de cierre. Actualizando desde el
+                    servidor…
+                  </p>
+                </li>
+              )}
               {timeline.map((item) => {
                 if (item.kind === 'notice') {
                   const { notice } = item;
@@ -313,7 +327,7 @@ export function WhatsAppSimulated({
           onSubmit={(event) => {
             event.preventDefault();
             const content = draft.trim();
-            if (!content || isStreaming || !openaiConfigured) {
+            if (!content || showGenerating || !openaiConfigured) {
               return;
             }
             setDraft('');
@@ -328,7 +342,7 @@ export function WhatsAppSimulated({
             className="chat-input"
             rows={2}
             value={draft}
-            disabled={isStreaming || !openaiConfigured}
+            disabled={showGenerating || !openaiConfigured}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Ej.: ¿Qué avisos hay para el agrónomo y qué los sustenta?"
           />
@@ -336,9 +350,9 @@ export function WhatsAppSimulated({
             <button
               type="submit"
               className="button"
-              disabled={isStreaming || !openaiConfigured || draft.trim().length === 0}
+              disabled={showGenerating || !openaiConfigured || draft.trim().length === 0}
             >
-              {isStreaming ? 'Generando…' : 'Enviar consulta'}
+              {showGenerating ? 'Generando…' : 'Enviar consulta'}
             </button>
           </div>
         </form>

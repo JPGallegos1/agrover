@@ -94,7 +94,7 @@ El monorepo incluye T1–T8 de la [spec del MVP](https://github.com/JPGallegos1/
 
 ### Probar misión viva (T1–T8)
 
-1. Aplicar migraciones D1 locales:  
+1. Aplicar migraciones D1 locales (`0000` + `0001` de T1, luego `0002` del cursor T2):  
    `pnpm --filter @agrover/api db:migrate:local`
 2. En una terminal: `pnpm --filter @agrover/api dev`.
 3. En otra: `pnpm --filter @agrover/dashboard dev`.

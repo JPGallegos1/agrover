@@ -28,6 +28,8 @@ export function RoveritoChat({ runId }: { runId: string }) {
     streamingText,
     streamError,
     isStreaming,
+    awaitingPersistedRecovery,
+    showGenerating,
     sendMessage,
   } = useRoveritoConversation(runId, 'dashboard');
 
@@ -37,7 +39,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages.length, streamingText, isStreaming]);
+  }, [messages.length, streamingText, isStreaming, awaitingPersistedRecovery]);
 
   const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user');
   const canRetry = Boolean(draft.trim()) || Boolean(lastUserMessage?.content?.trim());
@@ -77,7 +79,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
       )}
 
       <div className="chat-log" aria-live="polite">
-        {messages.length === 0 && !isStreaming ? (
+        {messages.length === 0 && !showGenerating ? (
           <p className="meta">Todavía no hay mensajes en esta ejecución.</p>
         ) : (
           <ul className="chat-messages">
@@ -119,6 +121,18 @@ export function RoveritoChat({ runId }: { runId: string }) {
                 <p className="chat-content">{streamingText}</p>
               </li>
             )}
+            {awaitingPersistedRecovery && !streamingText && (
+              <li className="chat-bubble chat-bubble-assistant is-pending">
+                <div className="chat-meta">
+                  <strong>RoVertito</strong>{' '}
+                  <span className="badge">recuperando estado…</span>
+                </div>
+                <p className="chat-content meta" style={{ margin: 0 }}>
+                  Hay una generación en curso o pendiente de cierre. Actualizando desde el
+                  servidor…
+                </p>
+              </li>
+            )}
           </ul>
         )}
         <div ref={bottomRef} />
@@ -139,7 +153,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
         onSubmit={(event) => {
           event.preventDefault();
           const content = draft.trim();
-          if (!content || isStreaming || !openaiConfigured) {
+          if (!content || showGenerating || !openaiConfigured) {
             return;
           }
           setDraft('');
@@ -154,7 +168,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
           className="chat-input"
           rows={3}
           value={draft}
-          disabled={isStreaming || !openaiConfigured}
+          disabled={showGenerating || !openaiConfigured}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="Ej.: ¿Qué avisos hay y qué observaciones los sustentan?"
         />
@@ -162,15 +176,15 @@ export function RoveritoChat({ runId }: { runId: string }) {
           <button
             type="submit"
             className="button"
-            disabled={isStreaming || !openaiConfigured || draft.trim().length === 0}
+            disabled={showGenerating || !openaiConfigured || draft.trim().length === 0}
           >
-            {isStreaming ? 'Generando…' : 'Consultar'}
+            {showGenerating ? 'Generando…' : 'Consultar'}
           </button>
           {showRetry && (
             <button
               type="button"
               className="button button-secondary"
-              disabled={isStreaming || !openaiConfigured || !canRetry}
+              disabled={showGenerating || !openaiConfigured || !canRetry}
               onClick={() => {
                 const content = draft.trim() || lastUserMessage?.content?.trim();
                 if (!content) {
