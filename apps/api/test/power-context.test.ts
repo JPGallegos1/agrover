@@ -98,7 +98,7 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
       'PRECTOTCORR',
     ]);
     expect(body.power.parameters.every((item) => item.unit.length > 0)).toBe(true);
-    expect(body.power.series.length).toBeGreaterThan(0);
+    expect(body.power.series).toHaveLength(15);
     expect(body.power.presentationNote).toMatch(/no es una medición del T\.A\.T\.U/i);
     expect(body.power.presentationNote).toMatch(/pronóstico|diagnóstico/i);
     expect(body.power.error).toBeNull();
@@ -115,11 +115,40 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
     const created = await createRun();
     const body = (await (await getPowerContext(created.runId)).json()) as GetPowerContextResponse;
 
+    expect(body.power.status).toBe('ready');
+    expect(body.power.series).toHaveLength(15);
     const missingDay = body.power.series.find((day) => day.date === '2025-12-08');
     expect(missingDay).toBeDefined();
     expect(missingDay!.readings.every((reading) => reading.validity === 'missing')).toBe(true);
     expect(missingDay!.readings.every((reading) => reading.value === null)).toBe(true);
     expect(missingDay!.readings.some((reading) => reading.value === 0)).toBe(false);
+  });
+
+  it('reconciliá días ausentes del período como faltantes y rechaza payloads vacíos', async () => {
+    installPowerHttpFetch(createPowerFixtureFetch({ omitTrailingDays: true }));
+    const created = await createRun();
+    const body = (await (await getPowerContext(created.runId)).json()) as GetPowerContextResponse;
+
+    expect(body.power.status).toBe('ready');
+    expect(body.power.series).toHaveLength(15);
+    expect(body.power.series[0]?.date).toBe('2025-12-01');
+    expect(body.power.series[0]?.readings.every((reading) => reading.validity === 'valid')).toBe(
+      true,
+    );
+    const omitted = body.power.series.find((day) => day.date === '2025-12-15');
+    expect(omitted).toBeDefined();
+    expect(omitted!.readings.every((reading) => reading.validity === 'missing')).toBe(true);
+    expect(omitted!.readings.every((reading) => reading.value === null)).toBe(true);
+
+    await clearPowerTables();
+    installPowerHttpFetch(createPowerFixtureFetch({ malformedBody: true }));
+    const malformedRun = await createRun();
+    const malformed = (await (
+      await getPowerContext(malformedRun.runId)
+    ).json()) as GetPowerContextResponse;
+    expect(malformed.power.status).toBe('provider_error');
+    expect(malformed.power.error?.code).toBe('power_malformed_payload');
+    expect(malformed.power.series).toEqual([]);
   });
 
   it('expone HTTP 429 como rate_limited sin inventar serie', async () => {
@@ -243,18 +272,24 @@ describe('Integración acotada NASA POWER (proveedor real)', () => {
 
     const body = (await response.json()) as GetPowerContextResponse;
     expect(body.power.provenance).toBe('external_power');
-    expect(['ready', 'rate_limited', 'provider_error', 'unavailable']).toContain(body.power.status);
     expect(body.power.requestUrl).toContain('power.larc.nasa.gov');
 
-    if (body.power.status === 'ready') {
-      expect(body.power.series.length).toBeGreaterThan(0);
-      expect(body.power.parameters.length).toBe(4);
-      expect(body.power.apiVersion).toBeTruthy();
-      // Distinto de la fixture controlada usada en el resto de la suite.
-      expect(fixturePowerDailyOk().header?.api?.version).toBeTruthy();
-    } else {
-      expect(body.power.series).toEqual([]);
-      expect(body.power.error).not.toBeNull();
+    // #3: la comprobación real acredita que la conexión funciona, no la degradación.
+    if (body.power.status !== 'ready') {
+      throw new Error(
+        `Integración POWER no disponible (${body.power.status}): ${body.power.error?.message ?? 'sin detalle'}. No se acredita la conexión real.`,
+      );
     }
+
+    expect(body.power.series.length).toBeGreaterThan(0);
+    expect(body.power.series.length).toBe(
+      // Período demo reconciliado (1–15 dic 2025).
+      15,
+    );
+    expect(body.power.parameters.length).toBe(4);
+    expect(body.power.apiVersion).toBeTruthy();
+    expect(body.power.error).toBeNull();
+    // Distinto de la fixture controlada usada en el resto de la suite.
+    expect(fixturePowerDailyOk().header?.api?.version).toBeTruthy();
   }, 30_000);
 });
