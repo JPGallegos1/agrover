@@ -332,6 +332,7 @@
                       type="text"
                       autocomplete="name"
                       placeholder="Nombre *"
+                      maxlength="120"
                       required
                     />
                   </div>
@@ -345,6 +346,7 @@
                       type="text"
                       autocomplete="organization"
                       placeholder="Campo o empresa *"
+                      maxlength="160"
                       required
                     />
                   </div>
@@ -357,6 +359,7 @@
                       autocomplete="email"
                       inputmode="email"
                       placeholder="Email *"
+                      maxlength="254"
                       required
                     />
                   </div>
@@ -368,6 +371,7 @@
                       type="tel"
                       autocomplete="tel"
                       placeholder="Teléfono"
+                      maxlength="40"
                     />
                   </div>
                   <div class="field">
@@ -378,6 +382,7 @@
                       type="text"
                       autocomplete="address-level2"
                       placeholder="Localidad"
+                      maxlength="120"
                     />
                   </div>
                   <div class="field">
@@ -394,12 +399,25 @@
                       placeholder="Hectáreas aproximadas"
                     />
                   </div>
+                  <!-- Honeypot anti-spam: oculto a humanos; si se completa, el servidor responde ok sin enviar. -->
+                  <div class="field contact-honeypot" aria-hidden="true">
+                    <label for="contacto-website">Sitio web</label>
+                    <input
+                      id="contacto-website"
+                      name="website"
+                      type="text"
+                      tabindex="-1"
+                      autocomplete="off"
+                    />
+                  </div>
                 </div>
+                <div class="contact-turnstile" data-contact-turnstile hidden></div>
                 <div class="contact-actions">
                   <button class="btn contact-submit" type="submit" disabled>
                     Quiero ver la demo →
                   </button>
                 </div>
+                <p class="contact-error" data-contact-error role="alert" hidden></p>
                 <p class="contact-note">
                   Agrover es un prototipo con rover simulado, presentado en NASA Space Apps
                   Challenge 2026 – Rosario.

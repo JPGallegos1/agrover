@@ -8,7 +8,7 @@
     "build": "wrangler deploy --dry-run --outdir=dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "node --test test/landing.test.mjs",
+    "test": "node --experimental-strip-types --test test/landing.test.mjs test/contact-api.test.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
