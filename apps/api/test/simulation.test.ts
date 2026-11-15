@@ -496,6 +496,11 @@ describe('Simulación viva (comportamiento público T2)', () => {
     expect(done.status).toBe('completed');
     expect(done.confirmedSequence).toBe(done.totalSequences);
 
+    // POST /start sobre terminal es idempotente a nivel HTTP (no reabre la ejecución).
+    const httpRetry = await startRun(created.runId);
+    expect(httpRetry.status).toBe('completed');
+    expect(httpRetry.confirmedSequence).toBe(done.confirmedSequence);
+
     const upgrade = await exports.default.fetch(
       new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/ws`, {
         headers: {
