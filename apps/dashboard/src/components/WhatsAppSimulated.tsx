@@ -1,23 +1,17 @@
 import type {
   ConversationMessage,
-  GetMissionConversationResponse,
   MissionLinkState,
   MissionNotice,
   MissionObservation,
 } from '@agrover/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import {
-  ApiClientError,
-  fetchMissionConversation,
-  postConversationMessageStream,
-} from '../lib/api';
+import { ApiClientError } from '../lib/api';
 import {
   indexObservationsById,
   resolveNoticeDelivery,
 } from '../lib/notice-delivery';
-import { consumeSse, isRoveritoEvent } from '../lib/sse';
+import { useRoveritoConversation } from '../lib/use-rovertito-conversation';
 
 const WHATSAPP_CHANNEL = 'whatsapp_simulated' as const;
 
@@ -47,13 +41,20 @@ export function WhatsAppSimulated({
   observations: MissionObservation[];
   link: MissionLinkState | null;
 }) {
-  const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
-  const [streamingText, setStreamingText] = useState('');
-  const [streamError, setStreamError] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const linkDisconnected = link?.status === 'disconnected';
+  const {
+    conversationQuery,
+    conversationId,
+    messages,
+    openaiConfigured,
+    model,
+    streamingText,
+    streamError,
+    isStreaming,
+    sendMessage,
+  } = useRoveritoConversation(runId, WHATSAPP_CHANNEL);
 
   const observationsById = useMemo(
     () => indexObservationsById(observations),
@@ -69,17 +70,6 @@ export function WhatsAppSimulated({
     }
     return count;
   }, [notices, observationsById]);
-
-  const conversationQuery = useQuery({
-    queryKey: ['runs', runId, 'conversation', WHATSAPP_CHANNEL],
-    queryFn: () => fetchMissionConversation(runId, WHATSAPP_CHANNEL),
-    retry: false,
-  });
-
-  const messages = conversationQuery.data?.conversation.messages ?? [];
-  const conversationId = conversationQuery.data?.conversation.conversationId;
-  const openaiConfigured = conversationQuery.data?.openaiConfigured ?? false;
-  const model = conversationQuery.data?.model ?? 'gpt-6-luna';
 
   const timeline = useMemo(() => {
     const items: TimelineItem[] = [
@@ -108,96 +98,6 @@ export function WhatsAppSimulated({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [timeline.length, streamingText, isStreaming]);
-
-  const sendMessage = useMutation({
-    mutationFn: async (content: string) => {
-      setStreamError(null);
-      setStreamingText('');
-      setIsStreaming(true);
-
-      const optimisticUser: ConversationMessage = {
-        messageId: `local-wa-user-${Date.now()}`,
-        conversationId: conversationId ?? 'pending',
-        role: 'user',
-        content,
-        status: 'complete',
-        provenance: null,
-        model: null,
-        usage: null,
-        error: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      queryClient.setQueryData<GetMissionConversationResponse>(
-        ['runs', runId, 'conversation', WHATSAPP_CHANNEL],
-        (previous) => {
-          if (!previous) {
-            return previous;
-          }
-          return {
-            ...previous,
-            conversation: {
-              ...previous.conversation,
-              messages: [...previous.conversation.messages, optimisticUser],
-            },
-          };
-        },
-      );
-
-      const response = await postConversationMessageStream(
-        runId,
-        content,
-        WHATSAPP_CHANNEL,
-      );
-      await consumeSse(response, (payload) => {
-        if (isRoveritoEvent(payload)) {
-          if (payload.type === 'rovertito.status' && payload.status === 'failed') {
-            setStreamError(payload.error?.message ?? 'La generación falló');
-          }
-          return;
-        }
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          (payload as { type?: string }).type === 'TEXT_MESSAGE_CONTENT' &&
-          typeof (payload as { delta?: unknown }).delta === 'string'
-        ) {
-          setStreamingText((current) => current + (payload as { delta: string }).delta);
-        }
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          (payload as { type?: string }).type === 'RUN_ERROR'
-        ) {
-          const message =
-            typeof (payload as { message?: unknown }).message === 'string'
-              ? (payload as { message: string }).message
-              : 'Error del proveedor de IA';
-          setStreamError(message);
-        }
-      });
-    },
-    onSettled: async () => {
-      setIsStreaming(false);
-      setStreamingText('');
-      await queryClient.invalidateQueries({
-        queryKey: ['runs', runId, 'conversation', WHATSAPP_CHANNEL],
-      });
-    },
-    onError: (error) => {
-      setIsStreaming(false);
-      setStreamingText('');
-      setStreamError(
-        error instanceof ApiClientError
-          ? error.message
-          : 'No se pudo completar la consulta a RoVertito.',
-      );
-      void queryClient.invalidateQueries({
-        queryKey: ['runs', runId, 'conversation', WHATSAPP_CHANNEL],
-      });
-    },
-  });
 
   return (
     <section className="panel wa-panel" aria-labelledby="wa-sim-heading">

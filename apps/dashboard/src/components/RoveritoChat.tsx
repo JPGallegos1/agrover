@@ -1,16 +1,8 @@
-import type {
-  ConversationMessage,
-  GetMissionConversationResponse,
-} from '@agrover/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ConversationMessage } from '@agrover/contracts';
 import { useEffect, useRef, useState } from 'react';
 
-import {
-  ApiClientError,
-  fetchMissionConversation,
-  postConversationMessageStream,
-} from '../lib/api';
-import { consumeSse, isRoveritoEvent } from '../lib/sse';
+import { ApiClientError } from '../lib/api';
+import { useRoveritoConversation } from '../lib/use-rovertito-conversation';
 
 function statusLabel(status: ConversationMessage['status']): string {
   switch (status) {
@@ -26,115 +18,25 @@ function statusLabel(status: ConversationMessage['status']): string {
 }
 
 export function RoveritoChat({ runId }: { runId: string }) {
-  const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
-  const [streamingText, setStreamingText] = useState('');
-  const [streamError, setStreamError] = useState<string | null>(null);
-  const [isStreaming, setIsStreaming] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
-
-  const conversationQuery = useQuery({
-    queryKey: ['runs', runId, 'conversation', 'dashboard'],
-    queryFn: () => fetchMissionConversation(runId, 'dashboard'),
-    retry: false,
-  });
+  const {
+    conversationQuery,
+    messages,
+    openaiConfigured,
+    model,
+    streamingText,
+    streamError,
+    isStreaming,
+    sendMessage,
+  } = useRoveritoConversation(runId, 'dashboard');
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [conversationQuery.data?.conversation.messages.length, streamingText, isStreaming]);
+  }, [messages.length, streamingText, isStreaming]);
 
-  const sendMessage = useMutation({
-    mutationFn: async (content: string) => {
-      setStreamError(null);
-      setStreamingText('');
-      setIsStreaming(true);
-
-      const optimisticUser: ConversationMessage = {
-        messageId: `local-user-${Date.now()}`,
-        conversationId: conversationQuery.data?.conversation.conversationId ?? 'pending',
-        role: 'user',
-        content,
-        status: 'complete',
-        provenance: null,
-        model: null,
-        usage: null,
-        error: null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      queryClient.setQueryData<GetMissionConversationResponse>(
-        ['runs', runId, 'conversation', 'dashboard'],
-        (previous) => {
-          if (!previous) {
-            return previous;
-          }
-          return {
-            ...previous,
-            conversation: {
-              ...previous.conversation,
-              messages: [...previous.conversation.messages, optimisticUser],
-            },
-          };
-        },
-      );
-
-      const response = await postConversationMessageStream(runId, content, 'dashboard');
-      await consumeSse(response, (payload) => {
-        if (isRoveritoEvent(payload)) {
-          if (payload.type === 'rovertito.status' && payload.status === 'failed') {
-            setStreamError(payload.error?.message ?? 'La generación falló');
-          }
-          return;
-        }
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          (payload as { type?: string }).type === 'TEXT_MESSAGE_CONTENT' &&
-          typeof (payload as { delta?: unknown }).delta === 'string'
-        ) {
-          setStreamingText((current) => current + (payload as { delta: string }).delta);
-        }
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          (payload as { type?: string }).type === 'RUN_ERROR'
-        ) {
-          const message =
-            typeof (payload as { message?: unknown }).message === 'string'
-              ? (payload as { message: string }).message
-              : 'Error del proveedor de IA';
-          setStreamError(message);
-        }
-      });
-    },
-    onSettled: async () => {
-      setIsStreaming(false);
-      setStreamingText('');
-      await queryClient.invalidateQueries({
-        queryKey: ['runs', runId, 'conversation', 'dashboard'],
-      });
-    },
-    onError: (error) => {
-      setIsStreaming(false);
-      setStreamingText('');
-      setStreamError(
-        error instanceof ApiClientError
-          ? error.message
-          : 'No se pudo completar la consulta a RoVertito.',
-      );
-      void queryClient.invalidateQueries({
-        queryKey: ['runs', runId, 'conversation', 'dashboard'],
-      });
-    },
-  });
-
-  const messages = conversationQuery.data?.conversation.messages ?? [];
-  const openaiConfigured = conversationQuery.data?.openaiConfigured ?? false;
-  const model = conversationQuery.data?.model ?? 'gpt-6-luna';
   const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user');
-  const canRetry =
-    Boolean(draft.trim()) || Boolean(lastUserMessage?.content?.trim());
+  const canRetry = Boolean(draft.trim()) || Boolean(lastUserMessage?.content?.trim());
   const showRetry =
     Boolean(streamError) ||
     sendMessage.isError ||
