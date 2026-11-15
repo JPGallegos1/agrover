@@ -73,15 +73,19 @@ export const findings = sqliteTable('findings', {
   payloadJson: text('payload_json').notNull(),
 });
 
-export const conversations = sqliteTable('conversations', {
-  id: text('id').primaryKey(),
-  runId: text('run_id')
-    .notNull()
-    .references(() => missionRuns.id),
-  channel: text('channel').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
-});
+export const conversations = sqliteTable(
+  'conversations',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => missionRuns.id),
+    channel: text('channel').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [uniqueIndex('conversations_run_channel_uidx').on(table.runId, table.channel)],
+);
 
 /**
  * Mensajes de una conversación (T6 / #9).

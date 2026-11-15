@@ -160,6 +160,33 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const totalSequences = stepCount * body.rovers.length;
     const nowWall = Date.now();
 
+    const existing = await this.ctx.storage.get<CoordinatorCheckpoint>('checkpoint');
+    if (existing && existing.runId === body.runId) {
+      // Reconciliar handoff sin resetear el progreso: alinear cursor local con D1 y rearmar alarma.
+      const db = createDb(this.env.DB);
+      const run = await findMissionRunById(db, body.runId);
+      const confirmed = run?.confirmedSequence ?? existing.localConfirmedSequence;
+      existing.localConfirmedSequence = Math.max(existing.localConfirmedSequence, confirmed);
+      await this.ctx.storage.put('checkpoint', existing);
+      await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
+      await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
+      if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
+        await this.ctx.storage.setAlarm(nowWall);
+      }
+      return Response.json({
+        ok: true,
+        runId: body.runId,
+        totalSequences: existing.totalSequences,
+        stepWallMs: existing.stepWallMs,
+        resumed: true,
+      });
+    }
+
+    const db = createDb(this.env.DB);
+    const run = await findMissionRunById(db, body.runId);
+    const confirmedSequence = run?.confirmedSequence ?? 0;
+    const stepsDone = Math.floor(confirmedSequence / body.rovers.length);
+
     const checkpoint: CoordinatorCheckpoint = {
       runId: body.runId,
       seed: body.seed,
@@ -167,10 +194,11 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       stepCount,
       roverCount: body.rovers.length,
       totalSequences,
-      startedAtWallMs: nowWall,
-      localConfirmedSequence: 0,
-      sourceSequence: 0,
-      linkStatus: 'connected',
+      // Conserva el ritmo de pared respecto del cursor ya confirmado en D1.
+      startedAtWallMs: nowWall - stepsDone * stepWallMs,
+      localConfirmedSequence: confirmedSequence,
+      sourceSequence: Math.max(confirmedSequence, run?.sourceSequence ?? 0),
+      linkStatus: run?.linkStatus === 'disconnected' ? 'disconnected' : 'connected',
     };
 
     await this.ctx.storage.put('runId', body.runId);
@@ -178,6 +206,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
     await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
 
+    // Primera alarma inmediata: el handler calcula el atraso y emite el siguiente paso.
     await this.ctx.storage.setAlarm(nowWall);
 
     return Response.json({
@@ -185,6 +214,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       runId: body.runId,
       totalSequences,
       stepWallMs,
+      resumed: false,
     });
   }
 
@@ -252,15 +282,21 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const newlyPersistedNotices: MissionNotice[] = [];
     let linkChanged = false;
     let lastReceivedAt: Date | undefined;
+    const sourceSequenceBefore = sourceSequence;
 
-    const persistSequence = async (sequence: number, receivedAt: Date): Promise<void> => {
-      const payload = generateRoverSample({
+    const persistSequence = async (
+      sequence: number,
+      receivedAt: Date,
+      delayedDelivery: boolean,
+    ): Promise<void> => {
+      const sample = generateRoverSample({
         seed,
         sequence,
         scenario,
         rovers,
         stepCount,
       });
+      const payload = { ...sample, delayedDelivery };
       const capturedAt = new Date(payload.simulatedAt);
       const observationId = observationIdFor(checkpoint.runId, sequence);
 
@@ -305,10 +341,10 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       }
     };
 
-    /** Entrega capturas pendientes (confirmed+1 … upTo) con recepción actual. */
+    /** Entrega capturas pendientes (confirmed+1 … upTo) marcadas como entrega tardía. */
     const flushPendingUpTo = async (upTo: number, receivedAt: Date): Promise<void> => {
       for (let sequence = confirmedSequence + 1; sequence <= upTo; sequence += 1) {
-        await persistSequence(sequence, receivedAt);
+        await persistSequence(sequence, receivedAt, true);
       }
     };
 
@@ -336,7 +372,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       }
 
       const receivedAt = new Date();
-      await persistSequence(sequence, receivedAt);
+      await persistSequence(sequence, receivedAt, false);
       sourceSequence = Math.max(sourceSequence, sequence);
       if (linkStatus !== 'connected') {
         linkStatus = 'connected';
@@ -382,7 +418,14 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         ? buildMissionLinkStateFromRows(refreshed, observationRows)
         : this.fallbackLink(checkpoint, confirmedSequence);
 
-    if (linkChanged || newlyPersisted.length > 0 || newlyPersistedNotices.length > 0) {
+    // Incluir avances de fuente/pending durante el corte (no sólo el cambio connected→disconnected).
+    const sourceAdvanced = sourceSequence !== sourceSequenceBefore;
+    if (
+      linkChanged ||
+      sourceAdvanced ||
+      newlyPersisted.length > 0 ||
+      newlyPersistedNotices.length > 0
+    ) {
       this.broadcast({ type: 'link', runId: checkpoint.runId, link });
     }
 

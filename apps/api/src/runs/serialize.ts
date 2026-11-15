@@ -55,6 +55,7 @@ export function rowToMissionRunDetail(
 
 export function rowToMissionObservation(row: ObservationRow): MissionObservation {
   const payload = JSON.parse(row.payloadJson) as RoverSamplePayload;
+  const delayedDelivery = payload.delayedDelivery === true;
   return {
     observationId: row.id,
     runId: row.runId,
@@ -62,7 +63,11 @@ export function rowToMissionObservation(row: ObservationRow): MissionObservation
     roverId: payload.roverId,
     capturedAt: row.capturedAt.toISOString(),
     receivedAt: (row.receivedAt ?? row.capturedAt).toISOString(),
-    payload,
+    delayedDelivery,
+    payload: {
+      ...payload,
+      delayedDelivery,
+    },
   };
 }
 

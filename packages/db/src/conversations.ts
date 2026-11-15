@@ -34,6 +34,32 @@ export async function insertConversation(
   return db.insert(conversations).values(row).returning().get();
 }
 
+/**
+ * Crea la conversación del canal si no existe (único por runId+channel).
+ * Ante carrera, relee la fila ganadora en lugar de duplicar.
+ */
+export async function ensureConversationForRunChannel(
+  db: Db,
+  row: NewConversationRow,
+): Promise<ConversationRow> {
+  const inserted = await db
+    .insert(conversations)
+    .values(row)
+    .onConflictDoNothing()
+    .returning()
+    .get();
+  if (inserted) {
+    return inserted;
+  }
+  const existing = await findConversationByRunAndChannel(db, row.runId, row.channel);
+  if (!existing) {
+    throw new Error(
+      `No se pudo obtener la conversación para run=${row.runId} channel=${row.channel}`,
+    );
+  }
+  return existing;
+}
+
 export async function touchConversation(
   db: Db,
   conversationId: string,
