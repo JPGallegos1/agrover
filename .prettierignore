@@ -1,0 +1,8 @@
+node_modules
+dist
+.turbo
+.wrangler
+pnpm-lock.yaml
+coverage
+*.md
+docs

@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "agrover-landing",
+  // nodejs_compat implícito en fechas >= 2026-08-04; tope del workerd de tests: 2026-08-22
+  "compatibility_date": "2026-08-22",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  }
+  // Custom Domains (aprovisionar después; no cablear zonas reales en el scaffold):
+  // "routes": [{ "pattern": "agrover.ar", "custom_domain": true }]
+}

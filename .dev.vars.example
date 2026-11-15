@@ -1,0 +1,3 @@
+# Copiar a apps/api/.dev.vars para desarrollo local del Worker de API.
+# Nunca commitear valores reales.
+OPENAI_API_KEY=

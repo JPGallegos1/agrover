@@ -10,6 +10,66 @@ La primera entrega es una demostración con misión y datos simulados, consultas
 
 La issue es la fuente de alcance e historias de usuario. Los acuerdos arquitectónicos están en los ADRs; las investigaciones preservan su evidencia y las alternativas consideradas.
 
+## Monorepo
+
+Organización según [ADR-0010](docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md) (fuente de verdad frente a nombres propuestos en la investigación):
+
+```text
+apps/
+  landing/      agrover.ar — estático (Workers Static Assets)
+  dashboard/    dash.agrover.ar — SPA Vite + React + TanStack Router/Query
+  api/          api.agrover.ar — Worker + Durable Object + D1
+packages/
+  contracts/    tipos/contratos públicos
+  db/           esquema Drizzle (SQLite/D1), sólo servidor
+  rovertito/    composición IA (shell), sólo servidor
+```
+
+Runtime de producción: Cloudflare Workers (`workerd`). Node.js 24 es la toolchain local y de CI.
+
+## Desarrollo local
+
+Requisitos: **Node.js 24** (ver `.nvmrc`) y **pnpm** 10.
+
+```bash
+pnpm install
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```
+
+Levantar cada superficie (en terminales distintas):
+
+```bash
+# API — http://127.0.0.1:8787
+pnpm --filter @agrover/api dev
+
+# Dashboard — http://127.0.0.1:5173
+pnpm --filter @agrover/dashboard dev
+
+# Landing — wrangler elige un puerto local
+pnpm --filter @agrover/landing dev
+```
+
+Secretos locales de la API: copiar `apps/api/.dev.vars.example` a `apps/api/.dev.vars` y completar `OPENAI_API_KEY` si hace falta. Nunca commitear `.dev.vars`.
+
+La variable `DASHBOARD_ORIGIN` (por defecto `http://127.0.0.1:5173`) controla CORS y la comprobación de origen WebSocket. En el dashboard, `VITE_API_BASE_URL` apunta a la API (por defecto `http://127.0.0.1:8787`).
+
+## Cloudflare por aprovisionar
+
+El scaffold declara bindings y placeholders; **no** crea recursos en la cuenta ni cablea DNS. Pendiente de infra:
+
+| Recurso | Notas |
+|---|---|
+| Zona `agrover.ar` en Cloudflare | DNS y certificados |
+| Custom Domains | `agrover.ar`, `dash.agrover.ar`, `api.agrover.ar` (comentados en cada `wrangler.jsonc`) |
+| Base D1 `agrover` | Sustituir el `database_id` placeholder en `apps/api/wrangler.jsonc` |
+| Secret `OPENAI_API_KEY` | Sólo en el Worker de API (`wrangler secret put`) |
+| (Opcional más adelante) R2 | Evidencia/archivos; fuera del scaffold mínimo |
+
+No hace falta Queues, KV, Workers AI, Agents SDK ni Stream para el MVP acordado.
+
 ## Documentación
 
 - [Glosario de dominio](GLOSSARY.md).
@@ -30,6 +90,4 @@ Los informes de investigación reflejan su fecha y pueden incluir recomendacione
 
 ## Estado del trabajo
 
-La investigación, el glosario, los diez ADRs y el setup de las skills están documentados. La [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3) está publicada con `ready-for-agent`; la implementación aún no comenzó.
-
-El siguiente paso es `/to-tickets`: proponer entregas verticales y dependencias, revisarlas con el equipo y publicar el desglose aprobado como sub-issues. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) corresponde a observaciones adicionales futuras y permanece fuera del MVP.
+Hay scaffold de monorepo (apps + packages + CI) listo para implementar el MVP. La [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3) está publicada con `ready-for-agent`. El siguiente paso de producto sigue siendo desglosar entregas verticales (`/to-tickets`) sobre este código base. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
