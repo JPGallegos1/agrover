@@ -1,4 +1,4 @@
-import type { MissionNotice } from '@agrover/contracts';
+import type { MissionNotice, MissionObservation } from '@agrover/contracts';
 import { runDurableObjectAlarm } from 'cloudflare:test';
 import { exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
@@ -11,9 +11,11 @@ import {
 } from '../src/simulation/demo-notices';
 import {
   TEST_ORIGIN,
+  advanceWallToStep,
   createRun,
   drainAlarms,
   listNotices,
+  listObservations,
   startRun,
   stubFor,
   withCoordinatorStorage,
@@ -28,6 +30,34 @@ async function getNotice(runId: string, noticeId: string): Promise<MissionNotice
   );
   expect(response.status).toBe(200);
   return (await response.json()) as MissionNotice;
+}
+
+function assertAssociatedMatchSource(
+  notice: MissionNotice,
+  source: MissionObservation,
+): void {
+  expect(notice.observationId).toBe(source.observationId);
+  expect(notice.roverId).toBe(source.roverId);
+  expect(notice.occurredAt).toBe(source.payload.simulatedAt);
+  expect(notice.position).toEqual(source.payload.position);
+  expect(notice.associatedMeasurements.length).toBe(source.payload.measurements.length);
+
+  for (const reading of notice.associatedMeasurements) {
+    const sourceReading = source.payload.measurements.find(
+      (item) => item.key === reading.measurementKey,
+    );
+    expect(sourceReading).toBeTruthy();
+    if (!sourceReading) {
+      continue;
+    }
+    expect(reading.observationId).toBe(source.observationId);
+    expect(reading.label).toBe(sourceReading.label);
+    expect(reading.unit).toBe(sourceReading.unit);
+    expect(reading.value).toBe(sourceReading.value);
+    expect(reading.validity).toBe(sourceReading.validity);
+    expect(reading.capturedAt).toBe(source.payload.simulatedAt);
+    expect(reading.position).toEqual(source.payload.position);
+  }
 }
 
 describe('Hallazgos y contingencias (comportamiento público T3)', () => {
@@ -61,6 +91,7 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
     await drainAlarms(created.runId);
 
     const listed = await listNotices(created.runId);
+    const history = await listObservations(created.runId);
     const damage = listed.notices.find((notice) => notice.kind === 'visible_damage_indication');
     const contingency = listed.notices.find((notice) => notice.kind === 'technical_contingency');
     expect(damage).toBeTruthy();
@@ -78,24 +109,42 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
     expect(damage.evidence?.sourceNote.length).toBeGreaterThan(0);
     expect(damage.evidence?.contentPath).toContain('/evidence/');
 
-    expect(damage.associatedMeasurements.length).toBeGreaterThan(0);
     expect(damage.measurementsAssociationNote.length).toBeGreaterThan(0);
     expect(damage.measurementsAssociationNote.toLowerCase()).toContain('simult');
 
-    for (const reading of damage.associatedMeasurements) {
-      expect(reading.observationId.length).toBeGreaterThan(0);
-      expect(reading.capturedAt.length).toBeGreaterThan(0);
-      expect(reading.position.latitude).toBeTypeOf('number');
-      expect(['valid', 'missing', 'invalid']).toContain(reading.validity);
-      if (reading.validity === 'valid') {
-        expect(reading.value).toBeTypeOf('number');
-      } else {
-        expect(reading.value).toBeNull();
-      }
-      if (reading.unit) {
-        expect(reading.unit.length).toBeGreaterThan(0);
-      }
+    const damageSource = history.observations.find(
+      (item) => item.observationId === damage.observationId,
+    );
+    const contingencySource = history.observations.find(
+      (item) => item.observationId === contingency.observationId,
+    );
+    expect(damageSource).toBeTruthy();
+    expect(contingencySource).toBeTruthy();
+    if (!damageSource || !contingencySource) {
+      return;
     }
+
+    expect(damageSource.payload.stepIndex).toBe(DEMO_DAMAGE_STEP_INDEX);
+    expect(contingencySource.payload.stepIndex).toBe(DEMO_CONTINGENCY_STEP_INDEX);
+
+    assertAssociatedMatchSource(damage, damageSource);
+    assertAssociatedMatchSource(contingency, contingencySource);
+
+    // El guion elige pasos con lecturas missing/invalid para no asociar sólo valores válidos.
+    const damageValidities = new Set(damage.associatedMeasurements.map((item) => item.validity));
+    const contingencyValidities = new Set(
+      contingency.associatedMeasurements.map((item) => item.validity),
+    );
+    expect(damageValidities.has('missing')).toBe(true);
+    expect(contingencyValidities.has('invalid')).toBe(true);
+
+    const missing = damage.associatedMeasurements.find((item) => item.validity === 'missing');
+    expect(missing?.value).toBeNull();
+    expect(missing?.unit).toBe('% vol');
+
+    const invalid = contingency.associatedMeasurements.find((item) => item.validity === 'invalid');
+    expect(invalid?.value).toBeNull();
+    expect(invalid?.unit).toBe('dS/m');
 
     const detail = await getNotice(created.runId, damage.noticeId);
     expect(detail.noticeId).toBe(damage.noticeId);
@@ -105,10 +154,19 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
   it('expone el efecto de la contingencia (sector pendiente) sin exigir observación continua', async () => {
     const created = await createRun();
     await startRun(created.runId);
+    // Llevar el reloj operativo hasta el paso de contingencia y drenar el resto.
+    await advanceWallToStep(created.runId, DEMO_CONTINGENCY_STEP_INDEX);
     await drainAlarms(created.runId);
 
-    const listed = await listNotices(created.runId);
-    const contingency = listed.notices.find((notice) => notice.kind === 'technical_contingency');
+    let contingency = (await listNotices(created.runId)).notices.find(
+      (notice) => notice.kind === 'technical_contingency',
+    );
+    for (let i = 0; i < 10 && !contingency; i += 1) {
+      await drainAlarms(created.runId, 5);
+      contingency = (await listNotices(created.runId)).notices.find(
+        (notice) => notice.kind === 'technical_contingency',
+      );
+    }
     expect(contingency).toBeTruthy();
     if (!contingency) {
       return;

@@ -32,7 +32,7 @@ export interface PowerDailyApiJson {
     start?: string;
     end?: string;
   };
-  parameters?: Record<string, { units?: string; longname?: string }>;
+  parameters?: Record<string, { units?: unknown; longname?: string }>;
   messages?: string[];
 }
 
@@ -118,8 +118,21 @@ export async function fetchPowerDailyPoint(
   }
 
   try {
-    const body = (await response.json()) as PowerDailyApiJson;
-    return { kind: 'ok', requestUrl, httpStatus: response.status, body };
+    const parsed: unknown = await response.json();
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {
+        kind: 'http_error',
+        requestUrl,
+        httpStatus: response.status,
+        bodyText: 'Respuesta POWER no es un objeto JSON',
+      };
+    }
+    return {
+      kind: 'ok',
+      requestUrl,
+      httpStatus: response.status,
+      body: parsed as PowerDailyApiJson,
+    };
   } catch {
     return {
       kind: 'http_error',
