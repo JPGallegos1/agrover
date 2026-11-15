@@ -88,14 +88,6 @@ export async function getOrCreateConversation(
   };
 }
 
-/** @deprecated Preferí getOrCreateConversation con canal explícito. */
-export async function getOrCreateDashboardConversation(
-  env: Env,
-  runId: string,
-): Promise<GetMissionConversationResponse> {
-  return getOrCreateConversation(env, runId, DEFAULT_CONVERSATION_CHANNEL);
-}
-
 function encodeSseData(payload: unknown): Uint8Array {
   const encoder = new TextEncoder();
   return encoder.encode(`data: ${JSON.stringify(payload)}\n\n`);

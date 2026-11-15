@@ -3,7 +3,7 @@ import type {
   GetMissionConversationResponse,
   MissionLinkState,
   MissionNotice,
-  RoveritoSseEvent,
+  MissionObservation,
 } from '@agrover/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,18 +13,13 @@ import {
   fetchMissionConversation,
   postConversationMessageStream,
 } from '../lib/api';
+import {
+  indexObservationsById,
+  resolveNoticeDelivery,
+} from '../lib/notice-delivery';
+import { consumeSse, isRoveritoEvent } from '../lib/sse';
 
 const WHATSAPP_CHANNEL = 'whatsapp_simulated' as const;
-
-function isRoveritoEvent(value: unknown): value is RoveritoSseEvent {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'type' in value &&
-    (((value as { type: string }).type === 'rovertito.meta') ||
-      (value as { type: string }).type === 'rovertito.status')
-  );
-}
 
 function recipientLabel(recipient: MissionNotice['recipient']): string {
   return recipient === 'agronomist' ? 'Agrónomo' : 'Responsable operativo';
@@ -36,46 +31,6 @@ function kindLabel(kind: MissionNotice['kind']): string {
     : 'Contingencia técnica';
 }
 
-async function consumeSse(
-  response: Response,
-  onEvent: (payload: unknown) => void,
-): Promise<void> {
-  if (!response.body) {
-    throw new Error('La respuesta SSE no incluye cuerpo');
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() ?? '';
-    for (const part of parts) {
-      const dataLines = part
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trimStart());
-      if (dataLines.length === 0) {
-        continue;
-      }
-      const raw = dataLines.join('\n');
-      if (!raw || raw === '[DONE]') {
-        continue;
-      }
-      try {
-        onEvent(JSON.parse(raw) as unknown);
-      } catch {
-        // Ignorar marcos no JSON.
-      }
-    }
-  }
-}
-
 type TimelineItem =
   | { kind: 'notice'; notice: MissionNotice; at: number }
   | { kind: 'message'; message: ConversationMessage; at: number }
@@ -84,10 +39,12 @@ type TimelineItem =
 export function WhatsAppSimulated({
   runId,
   notices,
+  observations,
   link,
 }: {
   runId: string;
   notices: MissionNotice[];
+  observations: MissionObservation[];
   link: MissionLinkState | null;
 }) {
   const queryClient = useQueryClient();
@@ -97,6 +54,21 @@ export function WhatsAppSimulated({
   const [isStreaming, setIsStreaming] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const linkDisconnected = link?.status === 'disconnected';
+
+  const observationsById = useMemo(
+    () => indexObservationsById(observations),
+    [observations],
+  );
+
+  const delayedNoticeCount = useMemo(() => {
+    let count = 0;
+    for (const notice of notices) {
+      if (resolveNoticeDelivery(notice, observationsById).delayedDelivery) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [notices, observationsById]);
 
   const conversationQuery = useQuery({
     queryKey: ['runs', runId, 'conversation', WHATSAPP_CHANNEL],
@@ -255,6 +227,18 @@ export function WhatsAppSimulated({
         </div>
       )}
 
+      {!linkDisconnected && delayedNoticeCount > 0 && (
+        <div className="link-callout" role="status">
+          <p className="meta" style={{ margin: 0 }}>
+            {delayedNoticeCount === 1
+              ? 'Hay 1 aviso con entrega tardía'
+              : `Hay ${delayedNoticeCount} avisos con entrega tardía`}{' '}
+            (capturado durante el corte y recibido al recuperar). La etiqueta permanece en cada
+            burbuja aunque el enlace ya esté conectado.
+          </p>
+        </div>
+      )}
+
       {!openaiConfigured && (
         <div className="link-callout" role="status">
           <p className="meta" style={{ margin: 0 }}>
@@ -304,6 +288,7 @@ export function WhatsAppSimulated({
               {timeline.map((item) => {
                 if (item.kind === 'notice') {
                   const { notice } = item;
+                  const delivery = resolveNoticeDelivery(notice, observationsById);
                   return (
                     <li key={`notice-${notice.noticeId}`} className="wa-bubble wa-bubble-notice">
                       <div className="wa-meta">
@@ -319,6 +304,12 @@ export function WhatsAppSimulated({
                             </span>
                           </>
                         )}
+                        {delivery.delayedDelivery && (
+                          <>
+                            {' '}
+                            <span className="badge badge-delayed">entrega tardía</span>
+                          </>
+                        )}
                       </div>
                       <p className="wa-content">
                         <strong>{notice.title}</strong>
@@ -330,9 +321,21 @@ export function WhatsAppSimulated({
                           : ''}
                       </p>
                       <p className="meta" style={{ marginBottom: 0 }}>
-                        {notice.roverLabel} ·{' '}
-                        {new Date(notice.occurredAt).toLocaleTimeString()} · aviso{' '}
-                        <code>{notice.noticeId}</code>
+                        {notice.roverLabel} · momento simulado{' '}
+                        {new Date(delivery.simulatedAt).toLocaleTimeString()}
+                        {delivery.capturedAt != null ? (
+                          <>
+                            {' '}
+                            · captura {new Date(delivery.capturedAt).toLocaleTimeString()}
+                          </>
+                        ) : null}
+                        {delivery.receivedAt != null ? (
+                          <>
+                            {' '}
+                            · recepción {new Date(delivery.receivedAt).toLocaleTimeString()}
+                          </>
+                        ) : null}{' '}
+                        · aviso <code>{notice.noticeId}</code>
                         {notice.evidence ? (
                           <>
                             {' '}

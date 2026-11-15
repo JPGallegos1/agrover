@@ -487,7 +487,12 @@ function MissionRunPage() {
 
           <RoveritoChat runId={runId} />
 
-          <WhatsAppSimulated runId={runId} notices={notices} link={link} />
+          <WhatsAppSimulated
+            runId={runId}
+            notices={notices}
+            observations={observations}
+            link={link}
+          />
 
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>

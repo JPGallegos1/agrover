@@ -1,6 +1,7 @@
 import type {
   GetMissionConversationResponse,
   ListNoticesResponse,
+  ListObservationsResponse,
   MissionAvailableContext,
   MissionRunDetail,
 } from '@agrover/contracts';
@@ -124,6 +125,16 @@ async function listNotices(runId: string): Promise<ListNoticesResponse> {
   );
   expect(response.status).toBe(200);
   return (await response.json()) as ListNoticesResponse;
+}
+
+async function listObservations(runId: string): Promise<ListObservationsResponse> {
+  const response = await exports.default.fetch(
+    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/observations`, {
+      headers: { Origin: origin },
+    }),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as ListObservationsResponse;
 }
 
 async function getAvailableContext(runId: string): Promise<MissionAvailableContext> {
@@ -272,11 +283,23 @@ describe('WhatsApp simulado (comportamiento público T8)', () => {
     expect(agronomic?.kind).toBe('visible_damage_indication');
     expect(technical?.kind).toBe('technical_contingency');
     expect(technical?.serviceEffect?.kind).toBe('pending_sector');
+    expect(agronomic?.observationId).toBeTruthy();
+
+    // El daño del guion llega con demora: el canal WA debe poder etiquetarlo
+    // con delayedDelivery de la observación asociada (no restando relojes).
+    const observations = await listObservations(created.runId);
+    const damageObservation = observations.observations.find(
+      (item) => item.observationId === agronomic?.observationId,
+    );
+    expect(damageObservation).toBeTruthy();
+    expect(damageObservation?.delayedDelivery).toBe(true);
+    expect(notices.link.status).toBe('connected');
 
     const context = await getAvailableContext(created.runId);
     expect(context.noticeIds).toEqual(
       expect.arrayContaining(notices.notices.map((n) => n.noticeId)),
     );
+    expect(context.link.status).toBe('connected');
 
     const waConversation = await getConversation(created.runId, WHATSAPP);
     expect(waConversation.conversation.channel).toBe(WHATSAPP);
