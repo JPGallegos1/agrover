@@ -151,6 +151,98 @@ describe('Contexto NASA POWER (comportamiento público)', () => {
     expect(malformed.power.series).toEqual([]);
   });
 
+  it('trata valores no numéricos como faltantes y rechaza body null / series vacías', async () => {
+    const base = fixturePowerDailyOk();
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...base,
+          properties: {
+            parameter: {
+              T2M: { '20251201': 'bad', '20251202': null, '20251203': true, '20251204': 21.5 },
+              RH2M: base.properties?.parameter?.RH2M,
+              WS2M: base.properties?.parameter?.WS2M,
+              PRECTOTCORR: base.properties?.parameter?.PRECTOTCORR,
+            },
+          },
+        },
+      }),
+    );
+    const created = await createRun();
+    const body = (await (await getPowerContext(created.runId)).json()) as GetPowerContextResponse;
+    expect(body.power.status).toBe('ready');
+    const day1 = body.power.series.find((day) => day.date === '2025-12-01');
+    const t2m = day1?.readings.find((reading) => reading.key === 'T2M');
+    expect(t2m?.validity).toBe('missing');
+    expect(t2m?.value).toBeNull();
+    const day4 = body.power.series.find((day) => day.date === '2025-12-04');
+    expect(day4?.readings.find((reading) => reading.key === 'T2M')?.validity).toBe('valid');
+
+    await clearPowerTables();
+    installPowerHttpFetch(createPowerFixtureFetch({ body: null }));
+    const nullRun = await createRun();
+    const nullBody = (await (await getPowerContext(nullRun.runId)).json()) as GetPowerContextResponse;
+    expect(nullBody.power.status).toBe('provider_error');
+    expect(['power_http_error', 'power_malformed_payload']).toContain(nullBody.power.error?.code);
+
+    await clearPowerTables();
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...fixturePowerDailyOk(),
+          properties: { parameter: { T2M: {}, RH2M: {}, WS2M: {}, PRECTOTCORR: {} } },
+        },
+      }),
+    );
+    const emptySeriesRun = await createRun();
+    const emptySeries = (await (
+      await getPowerContext(emptySeriesRun.runId)
+    ).json()) as GetPowerContextResponse;
+    expect(emptySeries.power.status).toBe('provider_error');
+    expect(emptySeries.power.error?.code).toBe('power_no_usable_values');
+  });
+
+  it('rechaza metadata incompatible (time_standard / units) sin relabelarla', async () => {
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...fixturePowerDailyOk(),
+          header: {
+            ...fixturePowerDailyOk().header,
+            time_standard: 'BOGUS',
+          },
+        },
+      }),
+    );
+    const bogusTime = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(bogusTime.power.status).toBe('provider_error');
+    expect(bogusTime.power.error?.code).toBe('power_incompatible_metadata');
+    expect(bogusTime.power.series).toEqual([]);
+
+    await clearPowerTables();
+    installPowerHttpFetch(
+      createPowerFixtureFetch({
+        body: {
+          ...fixturePowerDailyOk(),
+          parameters: {
+            T2M: { units: 'K', longname: 'Temperature at 2 Meters' },
+            RH2M: { units: '%', longname: 'Relative Humidity at 2 Meters' },
+            WS2M: { units: 'm/s', longname: 'Wind Speed at 2 Meters' },
+            PRECTOTCORR: { units: 'mm/day', longname: 'Precipitation Corrected' },
+          },
+        },
+      }),
+    );
+    const kelvin = (await (
+      await getPowerContext((await createRun()).runId)
+    ).json()) as GetPowerContextResponse;
+    expect(kelvin.power.status).toBe('provider_error');
+    expect(kelvin.power.error?.code).toBe('power_incompatible_metadata');
+    expect(kelvin.power.series).toEqual([]);
+  });
+
   it('expone HTTP 429 como rate_limited sin inventar serie', async () => {
     installPowerHttpFetch(createPowerFixtureFetch({ status: 429 }));
 
@@ -281,14 +373,16 @@ describe('Integración acotada NASA POWER (proveedor real)', () => {
       );
     }
 
-    expect(body.power.series.length).toBeGreaterThan(0);
-    expect(body.power.series.length).toBe(
-      // Período demo reconciliado (1–15 dic 2025).
-      15,
-    );
+    expect(body.power.series.length).toBe(15);
     expect(body.power.parameters.length).toBe(4);
     expect(body.power.apiVersion).toBeTruthy();
     expect(body.power.error).toBeNull();
+    expect(['LST', 'UTC']).toContain(body.power.timeStandard);
+    const validReadings = body.power.series.flatMap((day) =>
+      day.readings.filter((reading) => reading.validity === 'valid'),
+    );
+    expect(validReadings.length).toBeGreaterThan(0);
+    expect(validReadings.every((reading) => typeof reading.value === 'number')).toBe(true);
     // Distinto de la fixture controlada usada en el resto de la suite.
     expect(fixturePowerDailyOk().header?.api?.version).toBeTruthy();
   }, 30_000);

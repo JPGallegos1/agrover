@@ -20,6 +20,14 @@ import {
   POWER_TIME_STANDARD,
 } from './constants';
 
+/** Unidades aceptadas por parámetro según comunidad AG / docs POWER. */
+const ACCEPTED_UNITS: Record<PowerParameterKey, readonly string[]> = {
+  T2M: ['c', '°c', 'degc'],
+  RH2M: ['%', 'percent'],
+  WS2M: ['m/s', 'm s-1', 'ms-1'],
+  PRECTOTCORR: ['mm/day', 'mm day-1', 'mm/d', 'mm'],
+};
+
 function dateKeyToIso(dateKey: string): string {
   if (dateKey.length === 8) {
     return `${dateKey.slice(0, 4)}-${dateKey.slice(4, 6)}-${dateKey.slice(6, 8)}`;
@@ -46,13 +54,21 @@ export function enumeratePeriodDateKeys(period: ScenarioPeriod): string[] {
   return keys;
 }
 
+/**
+ * Sólo números finitos distintos del fill son `valid`.
+ * Strings/bool/null/NaN/undefined se conservan como faltantes (no como lecturas válidas).
+ */
 function readingFor(
   key: PowerParameterKey,
-  raw: number | undefined,
+  raw: unknown,
   fillValue: number,
 ): PowerDailyReading {
   const descriptor = POWER_PARAMETERS.find((item) => item.key === key)!;
-  if (raw === undefined || raw === fillValue || Number.isNaN(raw)) {
+  if (
+    typeof raw !== 'number' ||
+    !Number.isFinite(raw) ||
+    raw === fillValue
+  ) {
     return {
       key,
       label: descriptor.label,
@@ -93,39 +109,102 @@ export function buildCacheKey(args: {
   ].join(':');
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
- * Una respuesta usable declara el mapa `properties.parameter` con al menos
- * uno de los parámetros solicitados como objeto de series diarias.
+ * Una respuesta usable es un objeto no nulo con `properties.parameter`
+ * y al menos un parámetro solicitado como mapa de series.
  */
-export function isUsablePowerBody(body: PowerDailyApiJson): boolean {
-  const parameter = body.properties?.parameter;
-  if (!parameter || typeof parameter !== 'object' || Array.isArray(parameter)) {
+export function isUsablePowerBody(body: unknown): body is PowerDailyApiJson {
+  if (!isPlainObject(body)) {
+    return false;
+  }
+  const properties = body.properties;
+  if (!isPlainObject(properties)) {
+    return false;
+  }
+  const parameter = properties.parameter;
+  if (!isPlainObject(parameter)) {
     return false;
   }
   return POWER_PARAMETER_KEYS.some((key) => {
     const series = parameter[key];
-    return series !== undefined && typeof series === 'object' && !Array.isArray(series);
+    return isPlainObject(series);
   });
+}
+
+export function parseDeclaredTimeStandard(raw: unknown): 'LST' | 'UTC' | null {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const normalized = raw.trim().toUpperCase();
+  if (normalized === 'LST' || normalized === 'UTC') {
+    return normalized;
+  }
+  return null;
+}
+
+/**
+ * Si POWER declara unidades, deben ser compatibles con el descriptor AG.
+ * Ausencia de declaración no inventa conversión: se usan las unidades del contrato.
+ */
+export function findIncompatibleParameterUnits(body: PowerDailyApiJson): string | null {
+  const declared = body.parameters;
+  if (!declared || !isPlainObject(declared)) {
+    return null;
+  }
+  for (const key of POWER_PARAMETER_KEYS) {
+    const entry = declared[key];
+    if (!isPlainObject(entry) || entry.units === undefined || entry.units === null) {
+      continue;
+    }
+    if (typeof entry.units !== 'string') {
+      return `${key} declara units no textual`;
+    }
+    const normalized = entry.units.trim().toLowerCase();
+    const accepted = ACCEPTED_UNITS[key];
+    if (!accepted.some((unit) => unit === normalized)) {
+      return `${key} declara units="${entry.units}" incompatibles con ${accepted.join('|')}`;
+    }
+  }
+  return null;
+}
+
+export function countValidReadings(series: PowerDailyPoint[]): number {
+  let count = 0;
+  for (const day of series) {
+    for (const reading of day.readings) {
+      if (reading.validity === 'valid') {
+        count += 1;
+      }
+    }
+  }
+  return count;
 }
 
 /**
  * Reconciliá la respuesta con el período pedido: cada día del intervalo aparece
- * en la serie; ausencias y fill (−999) se conservan como `missing`.
+ * en la serie; ausencias, fill (−999) y valores no numéricos se conservan como `missing`.
  */
 export function seriesFromPowerBody(
   body: PowerDailyApiJson,
   period: ScenarioPeriod,
 ): PowerDailyPoint[] {
   const parameter = body.properties?.parameter ?? {};
+  const fillRaw = body.header?.fill_value;
   const fillValue =
-    typeof body.header?.fill_value === 'number' ? body.header.fill_value : POWER_FILL_VALUE;
+    typeof fillRaw === 'number' && Number.isFinite(fillRaw) ? fillRaw : POWER_FILL_VALUE;
 
   return enumeratePeriodDateKeys(period).map((dateKey) => ({
     dateKey,
     date: dateKeyToIso(dateKey),
-    readings: POWER_PARAMETERS.map((descriptor) =>
-      readingFor(descriptor.key, parameter[descriptor.key]?.[dateKey], fillValue),
-    ),
+    readings: POWER_PARAMETERS.map((descriptor) => {
+      const series = parameter[descriptor.key];
+      const raw = isPlainObject(series) ? series[dateKey] : undefined;
+      return readingFor(descriptor.key, raw, fillValue);
+    }),
   }));
 }
 
@@ -205,8 +284,8 @@ export function normalizePowerOutcome(args: {
   const queriedAt = args.queriedAt.toISOString();
 
   if (args.outcome.kind === 'ok') {
-    const body = args.outcome.body;
-    if (!isUsablePowerBody(body)) {
+    const bodyUnknown: unknown = args.outcome.body;
+    if (!isUsablePowerBody(bodyUnknown)) {
       return failureContext({
         contextId: args.contextId,
         zone: args.zone,
@@ -219,10 +298,37 @@ export function normalizePowerOutcome(args: {
           'NASA POWER respondió HTTP 200 sin una estructura de parámetros usable. El contexto no está disponible; no se inventan valores.',
       });
     }
+    const body = bodyUnknown;
 
-    const timeStandardRaw = body.header?.time_standard?.toUpperCase();
-    const timeStandard: 'LST' | 'UTC' =
-      timeStandardRaw === 'LST' ? 'LST' : POWER_TIME_STANDARD;
+    const timeStandard = parseDeclaredTimeStandard(body.header?.time_standard);
+    if (!timeStandard) {
+      return failureContext({
+        contextId: args.contextId,
+        zone: args.zone,
+        period: args.period,
+        queriedAt,
+        requestUrl: args.outcome.requestUrl,
+        status: 'provider_error',
+        code: 'power_incompatible_metadata',
+        message:
+          'NASA POWER no declaró un time_standard LST/UTC reconocible. No se atribuye un estándar distinto al recibido.',
+      });
+    }
+
+    const incompatibleUnits = findIncompatibleParameterUnits(body);
+    if (incompatibleUnits) {
+      return failureContext({
+        contextId: args.contextId,
+        zone: args.zone,
+        period: args.period,
+        queriedAt,
+        requestUrl: args.outcome.requestUrl,
+        status: 'provider_error',
+        code: 'power_incompatible_metadata',
+        message: `NASA POWER declaró unidades incompatibles (${incompatibleUnits}). No se convierten ni se presentan como °C/%/m/s/mm/day.`,
+      });
+    }
+
     const sources = Array.isArray(body.header?.sources)
       ? body.header.sources.filter((item): item is string => typeof item === 'string')
       : [];
@@ -230,7 +336,6 @@ export function normalizePowerOutcome(args: {
       typeof body.header?.api?.version === 'string' ? body.header.api.version : null;
     const series = seriesFromPowerBody(body, args.period);
 
-    // Sin días reconciliables del período no hay contexto usable que conservar como ready.
     if (series.length === 0) {
       return failureContext({
         contextId: args.contextId,
@@ -242,6 +347,21 @@ export function normalizePowerOutcome(args: {
         code: 'power_empty_period',
         message:
           'El período solicitado no pudo reconciliarse con la respuesta de NASA POWER. El contexto no está disponible; no se inventan valores.',
+      });
+    }
+
+    // Una serie sólo de faltantes (p. ej. T2M:{}) no acredita datos recibidos.
+    if (countValidReadings(series) === 0) {
+      return failureContext({
+        contextId: args.contextId,
+        zone: args.zone,
+        period: args.period,
+        queriedAt,
+        requestUrl: args.outcome.requestUrl,
+        status: 'provider_error',
+        code: 'power_no_usable_values',
+        message:
+          'NASA POWER no entregó ningún valor numérico usable en el período. Los faltantes se conservan como tales; el contexto no se marca ready.',
       });
     }
 
