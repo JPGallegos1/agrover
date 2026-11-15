@@ -153,13 +153,16 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       await this.ctx.storage.put('checkpoint', existing);
       await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
       await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
-      if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
+
+      // ADR-0010: D1 es canónico. Un start atrasado no puede resucitar running tras completed.
+      const canonicalStatus = this.canonicalRunStatus(run?.status);
+      if (canonicalStatus === 'running' && (await this.ctx.storage.getAlarm()) == null) {
         await this.ctx.storage.setAlarm(nowWall);
       }
       this.broadcast({
         type: 'status',
         runId: body.runId,
-        status: 'running',
+        status: canonicalStatus,
         confirmedSequence: existing.localConfirmedSequence,
         totalSequences: existing.totalSequences,
       });
@@ -169,6 +172,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         totalSequences: existing.totalSequences,
         stepWallMs: existing.stepWallMs,
         resumed: true,
+        status: canonicalStatus,
       });
     }
 
@@ -176,6 +180,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     const run = await findMissionRunById(db, body.runId);
     const confirmedSequence = run?.confirmedSequence ?? 0;
     const stepsDone = Math.floor(confirmedSequence / body.rovers.length);
+    const canonicalStatus = this.canonicalRunStatus(run?.status);
 
     const checkpoint: CoordinatorCheckpoint = {
       runId: body.runId,
@@ -194,14 +199,15 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
     await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
 
-    // Primera alarma inmediata: el handler calcula el atraso y emite el siguiente paso.
-    await this.ctx.storage.setAlarm(nowWall);
+    // Sólo rearma si D1 sigue en running (un handoff tardío puede llegar tras completed).
+    if (canonicalStatus === 'running') {
+      await this.ctx.storage.setAlarm(nowWall);
+    }
 
-    // Transición canónica running: evita que el cliente conserve pending del snapshot previo.
     this.broadcast({
       type: 'status',
       runId: body.runId,
-      status: 'running',
+      status: canonicalStatus,
       confirmedSequence,
       totalSequences,
     });
@@ -212,7 +218,21 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       totalSequences,
       stepWallMs,
       resumed: false,
+      status: canonicalStatus,
     });
+  }
+
+  private canonicalRunStatus(status: string | null | undefined): MissionRunStatus {
+    if (
+      status === 'pending' ||
+      status === 'running' ||
+      status === 'paused' ||
+      status === 'completed' ||
+      status === 'failed'
+    ) {
+      return status;
+    }
+    return 'pending';
   }
 
   /**

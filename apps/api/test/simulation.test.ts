@@ -486,4 +486,68 @@ describe('Simulación viva (comportamiento público T2)', () => {
     expect(snapIds.length).toBe(history.observations.length);
     socket2.close(1000, 'done');
   });
+
+  it('un start atrasado no resucita running tras completed', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+    await drainAlarms(created.runId, 80);
+
+    const done = await getRun(created.runId);
+    expect(done.status).toBe('completed');
+    expect(done.confirmedSequence).toBe(done.totalSequences);
+
+    const upgrade = await exports.default.fetch(
+      new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/ws`, {
+        headers: {
+          Upgrade: 'websocket',
+          Origin: origin,
+        },
+      }),
+    );
+    const socket = upgrade.webSocket;
+    expect(socket).toBeTruthy();
+    if (!socket) {
+      return;
+    }
+    socket.accept();
+
+    const statuses: string[] = [];
+    socket.addEventListener('message', (event) => {
+      if (typeof event.data !== 'string') {
+        return;
+      }
+      const parsed = JSON.parse(event.data) as MissionWsServerMessage;
+      if (parsed.type === 'status') {
+        statuses.push(parsed.status);
+      }
+    });
+
+    // Handoff directo al DO (simula POST /start que leyó running antes de completar).
+    const stub = stubFor(created.runId);
+    const handoff = await stub.fetch(
+      new Request('https://do/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          runId: created.runId,
+          seed: created.runId,
+          scenario: done.scenario,
+          rovers: done.rovers,
+        }),
+      }),
+    );
+    expect(handoff.status).toBe(200);
+    const body = (await handoff.json()) as { status?: string; resumed?: boolean };
+    expect(body.status).toBe('completed');
+    expect(body.resumed).toBe(true);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(statuses.length).toBeGreaterThan(0);
+    expect(statuses.every((status) => status === 'completed')).toBe(true);
+    expect(statuses.includes('running')).toBe(false);
+
+    const after = await getRun(created.runId);
+    expect(after.status).toBe('completed');
+    socket.close(1000, 'done');
+  });
 });

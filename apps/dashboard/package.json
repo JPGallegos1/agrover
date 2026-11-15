@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "node -e \"process.exit(0)\""
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@agrover/contracts": "workspace:*",
