@@ -1,7 +1,7 @@
 /**
- * RoVertito — paquete de servidor para composición IA (TanStack AI + OpenAI).
- * Vacío a propósito en el scaffold: la API lo importará; no debe entrar al bundle del cliente.
- * OPENAI_API_KEY vive sólo como secret del Worker de API.
+ * RoVertito — server package for AI composition (TanStack AI + OpenAI).
+ * Intentionally empty scaffold: the API will import it; keep it out of the client bundle.
+ * OPENAI_API_KEY lives only as a secret in the API Worker.
  */
 
 export const ROVERTITO_PACKAGE = '@agrover/rovertito' as const;

@@ -31,13 +31,13 @@ async function parseCreateBody(request: Request): Promise<CreateMissionRunReques
   }
   const parsed: unknown = JSON.parse(text);
   if (!isPlainObject(parsed)) {
-    throw new RequestValidationError('El cuerpo debe ser un objeto JSON');
+    throw new RequestValidationError('The body must be a JSON object');
   }
   if (!('scenarioKey' in parsed) || parsed.scenarioKey === undefined) {
     return {};
   }
   if (typeof parsed.scenarioKey !== 'string') {
-    throw new RequestValidationError('scenarioKey debe ser una cadena');
+    throw new RequestValidationError('scenarioKey must be a string');
   }
   return { scenarioKey: parsed.scenarioKey };
 }
@@ -55,7 +55,7 @@ export async function handleCreateRun(request: Request, env: Env): Promise<Respo
       return jsonError(400, { error: error.message, code: error.code }, env, request);
     }
     if (error instanceof SyntaxError) {
-      return jsonError(400, { error: 'JSON inválido', code: 'invalid_json' }, env, request);
+      return jsonError(400, { error: 'Invalid JSON', code: 'invalid_json' }, env, request);
     }
     throw error;
   }

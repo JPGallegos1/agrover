@@ -1,5 +1,5 @@
-# Copiar a .dev.vars en este directorio para `wrangler dev`.
-# Nunca commitear valores reales.
+# Copy to .dev.vars in this directory for `wrangler dev`.
+# Never commit real values.
 OPENAI_API_KEY=
-# Opcional: sobrescribe CORS / origen WebSocket (coma-separado).
+# Optional: override CORS / WebSocket origins (comma-separated).
 # DASHBOARD_ORIGIN=http://127.0.0.1:5173,http://localhost:5173

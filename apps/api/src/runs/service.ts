@@ -33,7 +33,7 @@ export async function createMissionRun(
 ): Promise<MissionRunDetail> {
   const resolved = resolveScenario(body?.scenarioKey);
   if (!resolved) {
-    throw new RunServiceError('Escenario no encontrado', 404, 'scenario_not_found');
+    throw new RunServiceError('Scenario not found', 404, 'scenario_not_found');
   }
 
   const now = new Date();
@@ -51,7 +51,7 @@ export async function createMissionRun(
     updatedAt: now,
   });
 
-  // Costura mínima para entregas posteriores: un DO por runId.
+  // Minimal seam for later releases: one Durable Object per runId.
   await notifyCoordinator(env, runId);
 
   return rowToMissionRunDetail(row);
@@ -61,7 +61,7 @@ export async function getMissionRun(env: Env, runId: string): Promise<MissionRun
   const db = createDb(env.DB);
   const row = await findMissionRunById(db, runId);
   if (!row) {
-    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+    throw new RunServiceError('Mission run not found', 404, 'run_not_found');
   }
   return rowToMissionRunDetail(row);
 }

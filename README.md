@@ -1,35 +1,35 @@
 # Agrover
 
-Servicio con visión multicultivo para ampliar la capacidad de monitoreo del ingeniero agrónomo mediante rovers terrestres **T.A.T.U.**, evidencia georreferenciada y asistencia de **RoVertito**.
+A service with a multi-crop vision that expands agronomists' monitoring capacity through **T.A.T.U.** ground rovers, georeferenced evidence, and assistance from **RoVertito**.
 
-## MVP de hackathon
+## Hackathon MVP
 
-La primera entrega es una demostración con misión y datos simulados, consultas y análisis reales de IA, un canal WhatsApp demostrativo y contexto regional real de NASA POWER. El video 3D del rover es una pieza independiente para el pitch y la posible landing; la demo no incluye hardware ni pruebas de campo.
+The first deliverable is a demo with a simulated mission and data, real AI queries and analysis, a demonstration WhatsApp channel, and real regional context from NASA POWER. The rover's 3D video is a separate asset for the pitch and potentially the landing page; the demo includes neither hardware nor field testing.
 
-**Especificación principal:** [issue #3 — MVP de monitoreo multicultivo simulado con RoVertito y NASA POWER](https://github.com/JPGallegos1/agrover/issues/3).
+**Main specification:** [issue #3 — Simulated multi-crop monitoring MVP with RoVertito and NASA POWER](https://github.com/JPGallegos1/agrover/issues/3).
 
-La issue es la fuente de alcance e historias de usuario. Los acuerdos arquitectónicos están en los ADRs; las investigaciones preservan su evidencia y las alternativas consideradas.
+The issue is the source of scope and user stories. Architectural agreements are recorded in the ADRs; research documents preserve their supporting evidence and the alternatives considered.
 
 ## Monorepo
 
-Organización según [ADR-0010](docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md) (fuente de verdad frente a nombres propuestos en la investigación):
+Structure according to [ADR-0010](docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md) (the source of truth over names proposed in research):
 
 ```text
 apps/
-  landing/      agrover.ar — estático (Workers Static Assets)
+  landing/      agrover.ar — static (Workers Static Assets)
   dashboard/    dash.agrover.ar — SPA Vite + React + TanStack Router/Query
   api/          api.agrover.ar — Worker + Durable Object + D1
 packages/
-  contracts/    tipos/contratos públicos
-  db/           esquema Drizzle (SQLite/D1), sólo servidor
-  rovertito/    composición IA (shell), sólo servidor
+  contracts/    public types/contracts
+  db/           Drizzle schema (SQLite/D1), server-only
+  rovertito/    AI composition (shell), server-only
 ```
 
-Runtime de producción: Cloudflare Workers (`workerd`). Node.js 24 es la toolchain local y de CI.
+Production runtime: Cloudflare Workers (`workerd`). Node.js 24 is the local and CI toolchain.
 
-## Desarrollo local
+## Local development
 
-Requisitos: **Node.js 24** (ver `.nvmrc`) y **pnpm** 10.
+Requirements: **Node.js 24** (see `.nvmrc`) and **pnpm** 10.
 
 ```bash
 pnpm install
@@ -39,7 +39,7 @@ pnpm test
 pnpm build
 ```
 
-Levantar cada superficie (en terminales distintas):
+Start each application (in separate terminals):
 
 ```bash
 # API — http://127.0.0.1:8787
@@ -48,55 +48,57 @@ pnpm --filter @agrover/api dev
 # Dashboard — http://127.0.0.1:5173
 pnpm --filter @agrover/dashboard dev
 
-# Landing — wrangler elige un puerto local
+# Landing — wrangler selects a local port
 pnpm --filter @agrover/landing dev
 ```
 
-Secretos locales de la API: copiar `apps/api/.dev.vars.example` a `apps/api/.dev.vars` y completar `OPENAI_API_KEY` si hace falta. Nunca commitear `.dev.vars`.
+Local API secrets: copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and fill in `OPENAI_API_KEY` if needed. Never commit `.dev.vars`.
 
-La variable `DASHBOARD_ORIGIN` (por defecto `http://127.0.0.1:5173,http://localhost:5173`) controla CORS y la comprobación de origen WebSocket. En el dashboard, `VITE_API_BASE_URL` apunta a la API (por defecto `http://127.0.0.1:8787`).
+The `DASHBOARD_ORIGIN` variable (default: `http://127.0.0.1:5173,http://localhost:5173`) controls CORS and WebSocket origin checks. In the dashboard, `VITE_API_BASE_URL` points to the API (default: `http://127.0.0.1:8787`).
 
-## Cloudflare por aprovisionar
+## Cloudflare provisioning pending
 
-El scaffold declara bindings y placeholders; **no** crea recursos en la cuenta ni cablea DNS. Pendiente de infra:
+The scaffold declares bindings and placeholders; it does **not** create account resources or configure DNS. Infrastructure still needed:
 
-| Recurso | Notas |
+| Resource | Notes |
 |---|---|
-| Zona `agrover.ar` en Cloudflare | DNS y certificados |
-| Custom Domains | `agrover.ar`, `dash.agrover.ar`, `api.agrover.ar` (comentados en cada `wrangler.jsonc`) |
-| Base D1 `agrover` | Sustituir el `database_id` placeholder en `apps/api/wrangler.jsonc` |
-| Secret `OPENAI_API_KEY` | Sólo en el Worker de API (`wrangler secret put`) |
-| (Opcional más adelante) R2 | Evidencia/archivos; fuera del scaffold mínimo |
+| Cloudflare zone for `agrover.ar` | DNS and certificates |
+| Custom Domains | `agrover.ar`, `dash.agrover.ar`, `api.agrover.ar` (commented out in each `wrangler.jsonc`) |
+| D1 database `agrover` | Replace the placeholder `database_id` in `apps/api/wrangler.jsonc` |
+| `OPENAI_API_KEY` secret | API Worker only (`wrangler secret put`) |
+| (Optional, later) R2 | Evidence/files; outside the minimal scaffold |
 
-No hace falta Queues, KV, Workers AI, Agents SDK ni Stream para el MVP acordado.
+Queues, KV, Workers AI, Agents SDK, and Stream are not needed for the agreed MVP.
 
-## Documentación
+## Documentation
 
-- [Glosario de dominio](GLOSSARY.md).
-- [Decisiones de arquitectura y alcance](docs/adr/).
-- [Arquitectura Cloudflare y monorepo aceptada](docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md).
-- [Investigaciones y fuentes](docs/research/).
-- [Documento HTML para el equipo: NASA y los rovers](docs/research/agrover-nasa-equipo.html). Descargar y abrir en un navegador; es autocontenido y permite imprimir o guardar PDF.
-- [Verificación del flujo grilling → spec → tickets](docs/research/flujo-grilling-spec-tickets.md).
+- [Domain glossary](GLOSSARY.md).
+- [Architecture and scope decisions](docs/adr/).
+- [Accepted Cloudflare and monorepo architecture](docs/adr/0010-cloudflare-monorepo-capa-agentica-interna.md).
+- [Research and sources](docs/research/).
+- [Team HTML document: NASA and the rovers](docs/research/agrover-nasa-equipo.html). Download and open it in a browser; it is self-contained and supports printing or saving as PDF.
+- [Grilling → spec → tickets workflow verification](docs/research/flujo-grilling-spec-tickets.md).
 
-Los informes de investigación reflejan su fecha y pueden incluir recomendaciones previas; para decisiones vigentes, consultar los ADRs aceptados y la especificación principal.
+Research reports reflect their date and may include earlier recommendations; consult the accepted ADRs and main specification for current decisions.
 
-## Trabajo con agentes
+## Working with agents
 
-- [Instrucciones del repositorio](AGENTS.md).
-- [GitHub Issues y relaciones entre tickets](docs/agents/issue-tracker.md).
-- [Etiquetas de triage](docs/agents/triage-labels.md).
-- [Reglas de documentación de dominio](docs/agents/domain.md).
+- [Repository instructions](AGENTS.md).
+- [GitHub Issues and ticket relationships](docs/agents/issue-tracker.md).
+- [Triage labels](docs/agents/triage-labels.md).
+- [Domain documentation rules](docs/agents/domain.md).
 
-## Estado del trabajo
+See the [language convention](AGENTS.md#language) for English repository prose and EN/ES product UI copy.
 
-El monorepo incluye la entrega T1: crear y recuperar una ejecución de misión desde el dashboard ([issue #4](https://github.com/JPGallegos1/agrover/issues/4)). La [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3) guía el resto de tickets. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
+## Work status
 
-### Probar creación/recuperación (T1)
+The monorepo includes T1: create and retrieve a mission run from the dashboard ([issue #4](https://github.com/JPGallegos1/agrover/issues/4)). The [MVP spec](https://github.com/JPGallegos1/agrover/issues/3) guides the remaining tickets. [Backlog #2](https://github.com/JPGallegos1/agrover/issues/2) remains outside the MVP.
 
-1. Aplicar migraciones D1 locales (conserva `0000` de main y aplica el upgrade `0001`):  
+### Test creation/retrieval (T1)
+
+1. Apply local D1 migrations (retain `0000` from main and apply upgrade `0001`):
    `pnpm --filter @agrover/api db:migrate:local`
-2. En una terminal: `pnpm --filter @agrover/api dev`.
-3. En otra: `pnpm --filter @agrover/dashboard dev`.
-4. Abrir `http://127.0.0.1:5173`, pulsar **Crear ejecución de demostración** y comprobar identidad, escenario sintético y rovers.
-5. Recargar la URL `/runs/<runId>`: los datos vuelven desde la API/D1 (no hay fuente de verdad en el navegador).
+2. In one terminal: `pnpm --filter @agrover/api dev`.
+3. In another: `pnpm --filter @agrover/dashboard dev`.
+4. Open `http://127.0.0.1:5173`, select **Create demo run**, and check its identity, synthetic scenario and rovers.
+5. Reload `/runs/<runId>`: data is retrieved from the API/D1 (the browser is not the source of truth).

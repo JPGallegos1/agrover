@@ -1,4 +1,4 @@
-/** Contratos públicos compartidos entre cliente y servidor. */
+/** Public contracts shared by client and server. */
 
 export type HealthStatus = 'ok' | 'degraded';
 
@@ -8,14 +8,14 @@ export interface HealthResponse {
   time: string;
 }
 
-/** Identidad canónica de una ejecución de misión (runId). */
+/** Canonical identity of a mission run (runId). */
 export type RunId = string;
 
 export type MissionRunStatus = 'pending' | 'running' | 'paused' | 'completed' | 'failed';
 
 /**
- * Procedencia de un dato o contexto en la demo.
- * `synthetic` distingue el escenario simulado de POWER real o interpretaciones de IA.
+ * Provenance of demo data or context.
+ * `synthetic` distinguishes the simulated scenario from real POWER data or AI interpretations.
  */
 export type DataProvenance = 'synthetic' | 'external_power' | 'ai_interpretation';
 
@@ -25,13 +25,13 @@ export interface ScenarioZone {
   longitude: number;
 }
 
-/** Período del escenario (fechas ISO `YYYY-MM-DD`), distinto del tiempo simulado de la misión. */
+/** Scenario period (ISO `YYYY-MM-DD` dates), distinct from simulated mission time. */
 export interface ScenarioPeriod {
   startDate: string;
   endDate: string;
 }
 
-/** Parámetro descriptivo del escenario; no fija umbrales agronómicos. */
+/** Descriptive scenario parameter; does not set agronomic thresholds. */
 export interface ScenarioParameter {
   key: string;
   label: string;
@@ -40,8 +40,8 @@ export interface ScenarioParameter {
 }
 
 /**
- * Contexto de escenario de monitoreo (cultivo + estadio + zona/período).
- * El cultivo es ilustrativo: la plataforma no queda fijada a maíz ni a un único cultivo.
+ * Monitoring scenario context (crop + growth stage + area/period).
+ * The crop is illustrative: the platform is not restricted to maize or any single crop.
  */
 export interface ScenarioContext {
   key: string;
@@ -55,7 +55,7 @@ export interface ScenarioContext {
   notes?: string;
 }
 
-/** T.A.T.U. representado en una ejecución (identidad inicial; sin telemetría viva aún). */
+/** T.A.T.U. represented in a mission run (initial identity; no live telemetry yet). */
 export interface RepresentedRover {
   roverId: string;
   label: string;
@@ -67,7 +67,7 @@ export interface MissionRunSummary {
   status: MissionRunStatus;
 }
 
-/** Vista pública de una ejecución: identidad, estado, escenario y rovers. */
+/** Public mission run view: identity, status, scenario and rovers. */
 export interface MissionRunDetail {
   runId: RunId;
   status: MissionRunStatus;
@@ -78,7 +78,7 @@ export interface MissionRunDetail {
 }
 
 export interface CreateMissionRunRequest {
-  /** Clave de escenario; por defecto el escenario de demostración del servidor. */
+  /** Scenario key; defaults to the server's demo scenario. */
   scenarioKey?: string;
 }
 

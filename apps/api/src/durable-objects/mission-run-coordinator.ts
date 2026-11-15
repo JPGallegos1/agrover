@@ -1,9 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
 /**
- * Durable Object por ejecución (runId).
- * T1: registra el vínculo runId (costura para simulación/WebSocket en #5+).
- * El historial canónico permanece en D1.
+ * Per-mission-run Durable Object (runId).
+ * T1: records the runId association (a seam for simulation/WebSocket in #5+).
+ * Canonical history remains in D1.
  */
 export class MissionRunCoordinator extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -15,14 +15,14 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       const server = pair[1];
       this.ctx.acceptWebSocket(server);
       const runId = (await this.ctx.storage.get<string>('runId')) ?? null;
-      server.send(JSON.stringify({ type: 'stub', message: 'MissionRunCoordinator listo', runId }));
+      server.send(JSON.stringify({ type: 'stub', message: 'MissionRunCoordinator ready', runId }));
       return new Response(null, { status: 101, webSocket: client });
     }
 
     if (url.pathname.endsWith('/bind') && request.method === 'POST') {
       const body = (await request.json()) as { runId?: string };
       if (!body.runId) {
-        return Response.json({ error: 'runId requerido' }, { status: 400 });
+        return Response.json({ error: 'runId required' }, { status: 400 });
       }
       await this.ctx.storage.put('runId', body.runId);
       await this.ctx.storage.put('boundAt', new Date().toISOString());

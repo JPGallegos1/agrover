@@ -1,11 +1,11 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /**
- * Esquema D1 alineado con ADR-0010 / issue #3:
- * registros canónicos de ejecuciones, observaciones, eventos, hallazgos y conversaciones.
+ * D1 schema aligned with ADR-0010 / issue #3:
+ * canonical mission runs, observations, events, findings and conversations.
  *
- * T1 (#4): mission_runs conserva el snapshot de escenario y de rovers iniciales.
- * Tablas posteriores se amplían en entregas siguientes sin mezclar historiales.
+ * T1 (#4): mission_runs retains the scenario and initial rover snapshots.
+ * Later releases extend subsequent tables without mixing histories.
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -13,9 +13,9 @@ export const missionRuns = sqliteTable('mission_runs', {
   scenarioKey: text('scenario_key').notNull(),
   status: text('status').notNull().default('pending'),
   seed: text('seed'),
-  /** Snapshot JSON del ScenarioContext al crear la ejecución. */
+  /** JSON snapshot of ScenarioContext when creating the mission run. */
   scenarioJson: text('scenario_json').notNull(),
-  /** Snapshot JSON de RepresentedRover[] al crear la ejecución. */
+  /** JSON snapshot of RepresentedRover[] when creating the mission run. */
   roversJson: text('rovers_json').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),

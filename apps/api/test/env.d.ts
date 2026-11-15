@@ -1,6 +1,6 @@
 declare namespace Cloudflare {
   interface Env {
-    /** Binding sólo de tests: migraciones D1 leídas en Node y aplicadas en workerd. */
+    /** Test-only binding: D1 migrations read in Node and applied in workerd. */
     TEST_MIGRATIONS: {
       name: string;
       queries: string[];

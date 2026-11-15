@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="es-AR">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Documento de discusión para el equipo Agrover: qué podrían aportar HLS y NASA POWER a una flota de rovers, qué no resuelven y cuándo conservarlos en un servicio comercial.">
-  <title>Agrover + NASA · Del satélite a la inspección</title>
+  <meta name="description" content="Discussion document for the Agrover team: what HLS and NASA POWER could contribute to a rover fleet, what they do not solve and when to retain them in a commercial service.">
+  <title>Agrover + NASA · From satellite to inspection</title>
   <style>
     :root{--ink:#192c28;--muted:#52635e;--green:#175343;--paper:#fff;--wash:#eef4f0;--blue:#eaf1f8;--line:#ccd8d1;--amber:#805217;--amber-wash:#faf2e5;--max:1120px}
     *{box-sizing:border-box}
@@ -101,55 +101,55 @@
   <!-- READ surface. Temporary team brief, not the Agrover application or an accepted product specification.
        Thesis: explain which observation changes which decision, then earn the integration through evidence.
        Offline-first: inline CSS and SVG, system fonts, no analytics, external assets, APIs or build tooling. -->
-  <a class="skip" href="#contenido">Ir al contenido</a>
+  <a class="skip" href="#contenido">Skip to content</a>
   <div class="wrap">
     <header class="top">
       <div class="wordmark">agrover</div>
-      <p class="meta">Documento temporal para el equipo<br>14 de noviembre de 2026 · Lectura: 8–10 min</p>
+      <p class="meta">Temporary team document<br>November 14, 2026 · Reading time: 8–10 min</p>
     </header>
     <div class="hero">
-      <h1>Del satélite a la inspección.</h1>
-      <p class="lead">Qué podrían aportar los datos NASA a nuestros T.A.T.U., qué seguiría resolviendo el rover y cuándo vale la pena conservar esa integración.</p>
+      <h1>From satellite to inspection.</h1>
+      <p class="lead">What NASA data could contribute to our T.A.T.U. rovers, what the rover would still handle and when that integration is worth retaining.</p>
       <div class="answer">
-        <p><strong>El servicio puede existir sin NASA.</strong>El valor central de Agrover es ampliar el monitoreo del agrónomo mediante evidencia visual cercana, georreferenciada y revisable.</p>
-        <p><strong>NASA podría ayudar a enfocar el esfuerzo.</strong>Su aporte potencial es orientar parte de las inspecciones y aportar contexto ambiental. Esa mejora todavía requiere validación.</p>
+        <p><strong>The service can exist without NASA.</strong>Agrover's core value is extending the agronomist's monitoring capacity through close-range, georeferenced visual evidence that can be reviewed.</p>
+        <p><strong>NASA could help focus the effort.</strong>Its potential contribution is to guide some inspections and provide environmental context. That improvement still requires validation.</p>
       </div>
     </div>
     <div class="layout">
-      <nav class="toc" aria-label="Contenido del documento">
-        <p class="toc-title">En este documento</p>
-        <a href="#problema">El problema original</a>
-        <a href="#interaccion">Cómo se conectan</a>
-        <a href="#recursos">Qué aporta cada dato</a>
-        <a href="#oportunidad">La oportunidad ideal</a>
-        <a href="#negocio">Después de la hackathon</a>
-        <a href="#validacion">Cómo decidir</a>
-        <a href="#hackathon">El encuadre del desafío</a>
-        <a href="#fuentes">Evidencia y fuentes</a>
+      <nav class="toc" aria-label="Document contents">
+        <p class="toc-title">In this document</p>
+        <a href="#problema">The original problem</a>
+        <a href="#interaccion">How they connect</a>
+        <a href="#recursos">What each dataset adds</a>
+        <a href="#oportunidad">The ideal opportunity</a>
+        <a href="#negocio">After the hackathon</a>
+        <a href="#validacion">How to decide</a>
+        <a href="#hackathon">Challenge alignment</a>
+        <a href="#fuentes">Evidence and sources</a>
       </nav>
       <main id="contenido">
-        <article aria-label="NASA y la flota Agrover">
+        <article aria-label="NASA and the Agrover fleet">
           <section id="problema">
-            <h2>El problema original sigue siendo el mismo.</h2>
-            <p>Un agrónomo tiene varios lotes y tiempo limitado para recorrerlos. Agrover propone que una flota de <strong>T.A.T.U.</strong> tome muestras visuales en sectores transitables; <strong>RoVertito</strong> asista en el análisis y la priorización; y el agrónomo valide los hallazgos y decida si corresponde intervenir.</p>
-            <p>Hay dos preguntas diferentes: <strong>«¿Dónde conviene mirar?»</strong> y <strong>«¿Qué encontramos al mirar de cerca?»</strong>. Las observaciones satelitales podrían aportar a la primera. Las cámaras del rover y la revisión agronómica aportarían a la segunda.</p>
-            <p class="statement">La conexión es de planificación y contexto. No es un satélite que encuentra insectos y envía automáticamente un robot.</p>
-            <p class="note">La detección visual del rover también está por validar. Todavía debemos elegir cultivo, plaga o daño observable, estadio y ventana útil. Las dos cámaras laterales y la cámara 360° siguen siendo opciones abiertas.</p>
+            <h2>The original problem remains the same.</h2>
+            <p>An agronomist has several fields and limited time to inspect them. Agrover proposes that a fleet of <strong>T.A.T.U.</strong> rovers take visual samples in traversable areas; <strong>RoVertito</strong> assist with analysis and prioritization; and the agronomist validate findings and decide whether intervention is warranted.</p>
+            <p>There are two different questions: <strong>“Where should we look?”</strong> and <strong>“What do we find when we look closely?”</strong>. Satellite observations could contribute to the first. Rover cameras and agronomic review would contribute to the second.</p>
+            <p class="statement">The connection is about planning and context. It is not a satellite finding insects and automatically dispatching a robot.</p>
+            <p class="note">The rover's visual detection also remains to be validated. We still need to choose a crop, pest or observable damage, growth stage and useful window. Two side-facing cameras and a 360° camera remain open options.</p>
           </section>
 
           <section id="interaccion">
-            <h2>Una misión, con una capa adicional de información.</h2>
+            <h2>One mission, with an additional information layer.</h2>
             <ol class="flow">
-              <li><div><strong>El agrónomo define el objetivo y el muestreo base.</strong><p>Qué observar, en qué lote, en qué momento y con qué cobertura mínima. Este plan existe aunque no haya una imagen satelital útil.</p></div></li>
-              <li><div><strong>HLS señala variaciones para revisar; POWER aporta contexto.</strong><p>Una imagen válida puede mostrar una mancha de vigor diferente. Los antecedentes meteorológicos describen condiciones regionales. Son indicios para interpretar, no diagnósticos.</p></div></li>
-              <li><div><strong>El agrónomo aprueba las prioridades y el T.A.T.U. recoge evidencia.</strong><p>Se agregan o reasignan inspecciones dentro de los límites del protocolo y del presupuesto. La ruta ejecutable depende de surcos, accesos y obstáculos locales, no del píxel satelital.</p></div></li>
-              <li><div><strong>RoVertito asiste; el agrónomo confirma o descarta.</strong><p>Fotos, ubicación, fecha y contexto llegan a la revisión humana. Una sospecha de plaga se diferencia de daño, estrés hídrico u otra causa. Si la imagen no permite decidir, hace falta inspección adicional.</p></div></li>
+              <li><div><strong>The agronomist defines the objective and baseline sampling.</strong><p>What to observe, in which field, at what time and with what minimum coverage. This plan exists even if no useful satellite image is available.</p></div></li>
+              <li><div><strong>HLS flags variations for review; POWER provides context.</strong><p>A valid image may show a patch with different vigor. Weather history describes regional conditions. These are indications to interpret, not diagnoses.</p></div></li>
+              <li><div><strong>The agronomist approves priorities and T.A.T.U. collects evidence.</strong><p>Inspections are added or reassigned within protocol and budget limits. An executable route depends on local rows, access and obstacles, not the satellite pixel.</p></div></li>
+              <li><div><strong>RoVertito assists; the agronomist confirms or rules out.</strong><p>Photos, location, date and context reach human review. A suspected pest is distinguished from damage, water stress or another cause. If the image does not support a decision, additional inspection is needed.</p></div></li>
             </ol>
             <figure class="diagram">
               <div class="diagram-layout">
               <svg viewBox="0 0 454 264" role="img" aria-labelledby="map-title map-desc">
-                <title id="map-title">Muestreo base más un sector candidato a revisión</title>
-                <desc id="map-desc">Esquema ficticio de un lote. Seis puntos de muestreo base están distribuidos por todo el lote. Dos puntos adicionales propuestos están en una mancha de vigor distinto. La mancha no identifica una plaga ni define una ruta de navegación.</desc>
+                <title id="map-title">Baseline sampling plus an area proposed for review</title>
+                <desc id="map-desc">Fictional field diagram. Six baseline sampling points are distributed throughout the field. Two proposed additional points lie in a patch with different vigor. The patch neither identifies a pest nor defines a navigation route.</desc>
                 <defs><pattern id="rows" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M12 0v24" stroke="#cad9cd" stroke-width="2"/></pattern></defs>
                 <rect x="12" y="12" width="430" height="240" rx="6" fill="#e2ece0" stroke="#758c79"/>
                 <rect x="14" y="14" width="426" height="236" fill="url(#rows)"/>
@@ -157,125 +157,125 @@
                 <g fill="#175343" stroke="#fff" stroke-width="3"><circle cx="76" cy="60" r="8"/><circle cx="212" cy="60" r="8"/><circle cx="364" cy="60" r="8"/><circle cx="76" cy="209" r="8"/><circle cx="212" cy="209" r="8"/><circle cx="364" cy="209" r="8"/></g>
                 <g fill="#fff" stroke="#805217" stroke-width="3"><circle cx="312" cy="106" r="8"/><circle cx="360" cy="142" r="8"/></g>
               </svg>
-              <div class="diagram-key"><p><strong>Vigor diferente</strong>Candidato a revisión.<br>Causa desconocida.</p><p><strong>El resto se muestrea.</strong>Sin anomalía no significa sin plagas.</p></div>
+              <div class="diagram-key"><p><strong>Different vigor</strong>Proposed for review.<br>Cause unknown.</p><p><strong>The rest is sampled too.</strong>No anomaly does not mean no pests.</p></div>
               </div>
-              <div class="legend" aria-hidden="true"><span><i class="dot"></i>Puntos del muestreo base</span><span><i class="dot extra"></i>Inspecciones propuestas</span></div>
-              <figcaption><strong>Esquema conceptual, completamente ficticio.</strong> No es un lote real, un NDVI calculado ni una ruta autónoma. La forma y los puntos sólo explican la relación potencial.</figcaption>
+              <div class="legend" aria-hidden="true"><span><i class="dot"></i>Baseline sampling points</span><span><i class="dot extra"></i>Proposed inspections</span></div>
+              <figcaption><strong>Entirely fictional conceptual diagram.</strong> This is not a real field, a calculated NDVI or an autonomous route. The shape and points only explain the potential relationship.</figcaption>
             </figure>
           </section>
 
           <section id="recursos">
-            <h2>Dos recursos, dos funciones distintas.</h2>
+            <h2>Two resources, two different roles.</h2>
             <div class="dataset">
-              <div class="dataset-head"><h3>HLS: una vista general del lote.</h3><span>Reflectancia armonizada · 30 m</span></div>
-              <p>Combina observaciones de Landsat y Sentinel-2 en una grilla común. Permite calcular índices como NDVI —una forma de resumir la respuesta espectral de la vegetación— y comparar variaciones dentro del lote o entre fechas.<sup><a href="#s1" aria-label="Ver fuente HLS">[1]</a></sup></p>
-              <p><strong>La decisión que podría mejorar:</strong> qué sectores merecen una revisión adicional, considerando calidad de imagen, cultivo y momento. La propuesta se presenta al agrónomo junto con la fecha y el motivo.</p>
-              <div class="limit"><strong>No identifica la causa.</strong> Menor vigor puede relacionarse con agua, nutrientes, suelo, implantación, plagas u otros factores. Un insecto o un daño inicial pequeño pueden no dejar una señal visible a 30 m. Nubes y latencia pueden volver inútil una imagen para esa misión.</div>
-              <p class="note" style="margin-top:14px">Sentinel-2 nativo conserva rojo y NIR amplio a 10 m; es una alternativa si ese detalle cambia la utilidad. Sus bandas red-edge son de 20 m. Mayor detalle espacial tampoco equivale a diagnóstico.<sup><a href="#s2" aria-label="Ver fuente Sentinel-2">[2]</a></sup></p>
+              <div class="dataset-head"><h3>HLS: a field overview.</h3><span>Harmonized reflectance · 30 m</span></div>
+              <p>Combines Landsat and Sentinel-2 observations on a common grid. It enables calculation of indices such as NDVI—a way to summarize vegetation's spectral response—and comparison of variations within a field or between dates.<sup><a href="#s1" aria-label="View HLS source">[1]</a></sup></p>
+              <p><strong>The decision it could improve:</strong> which areas merit additional review, considering image quality, crop and timing. The proposal is presented to the agronomist with the date and reason.</p>
+              <div class="limit"><strong>It does not identify the cause.</strong> Lower vigor may relate to water, nutrients, soil, crop establishment, pests or other factors. An insect or small amount of initial damage may leave no visible signal at 30 m. Clouds and latency can make an image useless for that mission.</div>
+              <p class="note" style="margin-top:14px">Native Sentinel-2 retains red and broad NIR at 10 m; it is an alternative if that detail changes its usefulness. Its red-edge bands are 20 m. Greater spatial detail does not equal a diagnosis either.<sup><a href="#s2" aria-label="View Sentinel-2 source">[2]</a></sup></p>
             </div>
             <div class="dataset">
-              <div class="dataset-head"><h3>POWER: antecedentes del ambiente.</h3><span>Meteorología regional · Series temporales</span></div>
-              <p>Entrega temperatura, humedad, viento y precipitación, entre otras variables. Las cuatro que probamos provienen de modelos de asimilación/reanálisis, con una grilla meteorológica de aproximadamente <strong>56 × 58 km</strong> en esta latitud.<sup><a href="#s3" aria-label="Ver fuente NASA POWER">[3]</a></sup></p>
-              <p><strong>La decisión que podría mejorar:</strong> interpretar el contexto de una observación o revisar cuándo intensificar el monitoreo, <em>si existe un criterio agronómico validado para la plaga y el cultivo elegidos</em>.</p>
-              <div class="limit"><strong>No es el clima medido entre las plantas.</strong> Estos datos no justifican por sí solos un puntaje de riesgo de plagas, ni autorizan una aplicación de fitosanitarios, ni indican si un surco está transitable. Los datos recientes tienen demora y no son un pronóstico.</div>
-              <p class="note" style="margin-top:14px">POWER puede aportar contexto entre regiones o períodos; no conviene usarlo para ordenar lotes vecinos como si cada uno tuviera una estación meteorológica independiente.</p>
+              <div class="dataset-head"><h3>POWER: environmental history.</h3><span>Regional meteorology · Time series</span></div>
+              <p>Provides temperature, humidity, wind and precipitation, among other variables. The four we tested come from assimilation/reanalysis models, with a meteorological grid of approximately <strong>56 × 58 km</strong> at this latitude.<sup><a href="#s3" aria-label="View NASA POWER source">[3]</a></sup></p>
+              <p><strong>The decision it could improve:</strong> interpreting an observation's context or reviewing when to intensify monitoring, <em>if a validated agronomic criterion exists for the chosen pest and crop</em>.</p>
+              <div class="limit"><strong>This is not weather measured among the plants.</strong> These data alone do not justify a pest-risk score, authorize a crop-protection product application or indicate whether a row is traversable. Recent data are delayed and are not a forecast.</div>
+              <p class="note" style="margin-top:14px">POWER can provide context across regions or periods; it should not be used to rank neighboring fields as if each had an independent weather station.</p>
             </div>
           </section>
 
           <section id="oportunidad">
-            <h2>La oportunidad ideal: inspeccionar mejor un territorio que no llegamos a cubrir.</h2>
-            <p>El mejor encaje aparece cuando hay varios lotes o sectores, capacidad de inspección limitada y variaciones suficientemente extensas para observarlas desde arriba, <strong>dentro de una ventana en la que todavía se puede actuar</strong>.</p>
-            <p>Además, el T.A.T.U. debe poder acceder a esos sectores y <strong>circular sin dañar el cultivo</strong>. Un cultivo desarrollado puede favorecer la observación satelital y, a la vez, bloquear el paso del rover. Las dos ventanas tienen que coincidir.</p>
+            <h2>The ideal opportunity: better inspection of ground we cannot fully cover.</h2>
+            <p>The best fit occurs with several fields or areas, limited inspection capacity and variations extensive enough to observe from above, <strong>within a window when action is still possible</strong>.</p>
+            <p>In addition, T.A.T.U. must be able to access those areas and <strong>travel without damaging the crop</strong>. A developed crop may favor satellite observation while blocking the rover's passage. Both windows must coincide.</p>
             <div class="comparison">
               <div>
-                <h3>Un caso con relación plausible</h3>
-                <p>Hay cultivo desarrollado, imágenes útiles y una mancha persistente de vigor distinto. El agrónomo propone inspeccionarla sin abandonar la cobertura base. El rover recoge fotos y evidencia cercana para investigar qué sucede.</p>
-                <p class="note">Ejemplo hipotético: justifica investigar una anomalía; no demuestra detección temprana de una plaga.</p>
+                <h3>A case with a plausible connection</h3>
+                <p>There is a developed crop, useful imagery and a persistent patch with different vigor. The agronomist proposes inspecting it without abandoning baseline coverage. The rover collects photos and close-range evidence to investigate what is happening.</p>
+                <p class="note">Hypothetical example: it justifies investigating an anomaly; it does not demonstrate early pest detection.</p>
               </div>
               <div class="caution">
-                <h3>Un caso donde aporta poco</h3>
-                <p>Buscamos un insecto o daño muy inicial en maíz pequeño. Predomina el suelo en la imagen, el foco es reducido o hay nubes. Esperar una mancha podría hacer llegar tarde al monitoreo.</p>
-                <p class="note">En ese caso, el muestreo cercano es el protagonista. El plan debe poder funcionar sin prioridades satelitales.</p>
+                <h3>A case where it adds little</h3>
+                <p>We are looking for an insect or very early damage in young maize. Soil dominates the image, the affected patch is small or there are clouds. Waiting for a patch to appear could make monitoring too late.</p>
+                <p class="note">In that case, close-range sampling takes the leading role. The plan must work without satellite priorities.</p>
               </div>
             </div>
-            <p style="margin-top:24px">La hipótesis original de <strong>plagas tempranas</strong> hace especialmente importante esta distinción: si el satélite sólo muestra estrés cuando el daño ya avanzó, no cumple el papel de alerta temprana que necesitamos. Puede servir para otra decisión, pero hay que nombrarla y medirla por separado.</p>
+            <p style="margin-top:24px">The original hypothesis of <strong>early pest monitoring</strong> makes this distinction especially important: if the satellite shows stress only after damage has progressed, it does not fulfill the early-warning role we need. It may support another decision, but that decision must be named and measured separately.</p>
           </section>
 
           <section id="negocio">
-            <h2>Después de la hackathon: conservar lo que genere valor.</h2>
+            <h2>After the hackathon: keep what creates value.</h2>
             <div class="commercial">
-              <h3>¿NASA es necesaria para vender Agrover? No, por lo que sabemos hoy.</h3>
-              <p>El servicio comercial se sostendría en cobertura útil, evidencia confiable, revisión agronómica y una operación de flota viable. Podría prestarse con misiones definidas por el agrónomo, incluso sin imágenes satelitales ni POWER. La viabilidad y el precio del servicio completo todavía requieren un piloto.</p>
+              <h3>Is NASA necessary to sell Agrover? Not according to what we know today.</h3>
+              <p>The commercial service would rest on useful coverage, reliable evidence, agronomic review and viable fleet operations. It could be provided through agronomist-defined missions, even without satellite imagery or POWER. The viability and price of the complete service still require a pilot.</p>
             </div>
             <div class="table-wrap">
               <table>
-                <caption class="note" style="text-align:left;margin-bottom:10px">Qué sería central y qué debe ganarse su lugar</caption>
-                <thead><tr><th scope="col">Componente</th><th scope="col">Razón para conservarlo</th></tr></thead>
+                <caption class="note" style="text-align:left;margin-bottom:10px">What would be central and what must earn its place</caption>
+                <thead><tr><th scope="col">Component</th><th scope="col">Reason to retain it</th></tr></thead>
                 <tbody>
-                  <tr><td>Rover + evidencia + agrónomo</td><td>Es el núcleo propuesto del servicio. Debe demostrar que monitorea con calidad y una operación económicamente viable.</td></tr>
-                  <tr><td>Prioridades HLS</td><td>Conservar si mejoran hallazgos oportunos, cobertura o tiempo de decisión sin aumentar omisiones ni generar revisiones innecesarias.</td></tr>
-                  <tr><td>Contexto POWER</td><td>Conservar si cambia una decisión o ayuda a interpretarla. Una gráfica atractiva sin uso concreto no justifica mantener la integración.</td></tr>
+                  <tr><td>Rover + evidence + agronomist</td><td>The proposed core of the service. It must demonstrate quality monitoring and economically viable operations.</td></tr>
+                  <tr><td>HLS priorities</td><td>Retain if they improve timely findings, coverage or decision time without increasing omissions or generating unnecessary reviews.</td></tr>
+                  <tr><td>POWER context</td><td>Retain if it changes a decision or helps interpret it. An attractive chart with no concrete use does not justify maintaining the integration.</td></tr>
                 </tbody>
               </table>
             </div>
-            <p style="margin-top:24px"><strong>Los recursos no vencen al terminar la hackathon.</strong> Son servicios abiertos preexistentes, no un acceso temporal exclusivo del evento. HLS se distribuye gratuitamente y POWER funcionó sin credenciales en las consultas probadas. Eso no garantiza disponibilidad, condiciones ni latencia inmutables.<sup><a href="#s1" aria-label="Ver acceso HLS">[1]</a> <a href="#s4" aria-label="Ver acceso POWER">[4]</a></sup></p>
-            <p><strong>El uso comercial es compatible con el marco abierto de estos datos</strong>, respetando las condiciones del producto, citas y procedencia; los derivados de Sentinel requieren conservar la atribución Copernicus correspondiente. NASA no avala comercialmente a Agrover por usar sus datos.<sup><a href="#s5" aria-label="Ver uso y citas NASA">[5]</a> <a href="#s6" aria-label="Ver condiciones Copernicus">[6]</a></sup></p>
-            <p><strong>Dato gratuito no significa integración sin costo.</strong> Hay trabajo de autenticación, descarga, control de nubes, procesamiento, almacenamiento, mantenimiento y explicación de resultados. No identificamos una licencia paga del dato para las rutas estudiadas; el costo total del servicio todavía no está presupuestado.</p>
-            <p><strong>La flota debería seguir operando si falla la fuente externa.</strong> La recomendación es descargar y procesar antes de la misión, conservar fecha/calidad/procedencia y mostrar «sin dato útil» cuando corresponda. Así la conectividad del T.A.T.U. no depende de consultar NASA continuamente. Es una propuesta de operación, pendiente de acordar.</p>
+            <p style="margin-top:24px"><strong>The resources do not expire when the hackathon ends.</strong> They are preexisting open services, not temporary event-exclusive access. HLS is distributed free of charge, and POWER worked without credentials in the tested queries. That does not guarantee unchanging availability, terms or latency.<sup><a href="#s1" aria-label="View HLS access">[1]</a> <a href="#s4" aria-label="View POWER access">[4]</a></sup></p>
+            <p><strong>Commercial use is compatible with these data's open framework</strong>, subject to product terms, citations and provenance; Sentinel derivatives require retaining the appropriate Copernicus attribution. NASA does not commercially endorse Agrover for using its data.<sup><a href="#s5" aria-label="View NASA use and citation guidance">[5]</a> <a href="#s6" aria-label="View Copernicus terms">[6]</a></sup></p>
+            <p><strong>Free data does not mean cost-free integration.</strong> Authentication, downloading, cloud checks, processing, storage, maintenance and explaining results all require work. We identified no paid data license for the routes studied; the service's total cost has not yet been budgeted.</p>
+            <p><strong>The fleet should keep operating if the external source fails.</strong> The recommendation is to download and process before the mission, retain date/quality/provenance and show “no useful data” when appropriate. This keeps T.A.T.U.'s connectivity from depending on continuous NASA queries. It is an operational proposal, pending agreement.</p>
           </section>
 
           <section id="validacion">
-            <h2>La integración tiene que superar una comparación justa.</h2>
-            <p>Primero elegimos qué observar y en qué ventana cambia una decisión. Después comparamos misiones con prioridades del agrónomo frente a misiones que sumen contexto NASA, con un <strong>presupuesto equivalente de inspección</strong>, cobertura base comparable y confirmación agronómica independiente.</p>
+            <h2>The integration must pass a fair comparison.</h2>
+            <p>First, we choose what to observe and within which window it changes a decision. Then we compare missions using the agronomist's priorities with missions adding NASA context, with an <strong>equivalent inspection budget</strong>, comparable baseline coverage and independent agronomic confirmation.</p>
             <ul>
-              <li><strong>Calidad:</strong> hallazgos verdaderos, falsas alarmas y problemas que no se detectaron; incluir sectores sin anomalías satelitales.</li>
-              <li><strong>Oportunidad:</strong> si la evidencia llegó antes de que cerrara la ventana de decisión.</li>
-              <li><strong>Esfuerzo total:</strong> preparación, despliegue, muestreo, traslados, análisis y revisión humana. Separar duración de misión de horas humanas.</li>
-              <li><strong>Costo incremental:</strong> si el beneficio adicional supera procesamiento, mantenimiento y revisiones que provoca la integración.</li>
+              <li><strong>Quality:</strong> true findings, false alarms and missed problems; include areas without satellite anomalies.</li>
+              <li><strong>Timeliness:</strong> whether the evidence arrived before the decision window closed.</li>
+              <li><strong>Total effort:</strong> preparation, deployment, sampling, travel, analysis and human review. Separate mission duration from human hours.</li>
+              <li><strong>Incremental cost:</strong> whether the additional benefit outweighs the processing, maintenance and reviews caused by the integration.</li>
             </ul>
             <div class="decision">
-              <h3>La regla recomendada para el equipo</h3>
-              <p>Conservar NASA si mejora una decisión real del agrónomo y ese beneficio justifica su costo. Si no mejora el monitoreo temprano elegido, ofrecer el servicio con su muestreo base y posponer o retirar la capa NASA.</p>
+              <h3>The recommended rule for the team</h3>
+              <p>Retain NASA if it improves a real agronomist decision and that benefit justifies its cost. If it does not improve the chosen early monitoring, offer the service with its baseline sampling and postpone or remove the NASA layer.</p>
             </div>
-            <p class="note" style="margin-top:16px">No fijamos porcentajes de ahorro ni umbrales de éxito sin elegir el caso y acordar una línea de base. Una demo o simulación prueba un flujo; no prueba eficacia de campo.</p>
+            <p class="note" style="margin-top:16px">We do not set savings percentages or success thresholds without choosing the case and agreeing on a baseline. A demo or simulation tests a workflow; it does not prove field efficacy.</p>
           </section>
 
           <section id="hackathon">
-            <h2>Una cosa es el aporte al producto; otra, el desafío en el que se presenta.</h2>
-            <p>El eje local de Rosario incluye <strong>robótica y monitoreo de malezas y plagas</strong>, y propone HLS y POWER. Allí hay afinidad con Agrover.<sup><a href="#s7" aria-label="Ver documento Rosario">[7]</a></sup></p>
-            <p>La consigna global <strong>Field Shift</strong> busca una herramienta que ayude a explorar <strong>rotaciones de cultivos y salud del suelo</strong>. Usar NASA para priorizar inspecciones no equivale a comparar rotaciones.<sup><a href="#s8" aria-label="Ver desafío oficial">[8]</a></sup></p>
-            <p>Por eso se planteó resolver el encuadre con la organización: <strong>es una cuestión de adecuación de la propuesta a la consigna, no una necesidad técnica de cambiar el problema original</strong>. La elección del encuadre sigue abierta. Incorporar rotaciones sería una ampliación de producto que el equipo tendría que elegir conscientemente.</p>
+            <h2>Contribution to the product and the challenge it enters are different questions.</h2>
+            <p>Rosario's local track includes <strong>robotics and weed and pest monitoring</strong>, and proposes HLS and POWER. That aligns thematically with Agrover.<sup><a href="#s7" aria-label="View Rosario document">[7]</a></sup></p>
+            <p>The global <strong>Field Shift</strong> brief seeks a tool to help explore <strong>crop rotations and soil health</strong>. Using NASA to prioritize inspections is not equivalent to comparing rotations.<sup><a href="#s8" aria-label="View official challenge">[8]</a></sup></p>
+            <p>That is why resolving alignment with the organizers was proposed: <strong>this concerns how the proposal fits the brief, not a technical need to change the original problem</strong>. The alignment choice remains open. Adding rotations would expand the product, which the team would need to choose consciously.</p>
           </section>
 
           <section id="fuentes">
-            <h2>Qué sabemos y de dónde sale.</h2>
+            <h2>What we know and where it comes from.</h2>
             <div class="evidence">
-              <h3>Evidencia obtenida en la investigación</h3>
+              <h3>Evidence obtained in the research</h3>
               <ul>
-                <li><strong>HLS:</strong> descubrimiento real de 30 gránulos sobre un área alrededor de Rosario en noviembre de 2025. Ocho pasaron un filtro exploratorio de nube ≤20 %, repartidos en tres fechas. No es una medición de píxeles válidos dentro de un lote.</li>
-                <li><strong>Acceso satelital:</strong> metadatos HLS públicos; las bandas ensayadas redirigieron a Earthdata Login. Sentinel-2 tuvo descubrimiento positivo y la ruta de descarga probada pidió token.</li>
-                <li><strong>POWER:</strong> consultas reales sin credenciales para un punto regional. La consulta reciente tuvo valores hasta el 13/11/2026 y faltantes el 14/11. Su respuesta HTTP correcta no significó que todos los días tuvieran datos.</li>
-                <li><strong>Pendiente:</strong> no se descargó un recorte de reflectancia, no se calculó NDVI y no se demostró mejora agronómica ni ahorro económico. Los hallazgos históricos de 2025 no describen el estado actual de un lote en 2026.</li>
+                <li><strong>HLS:</strong> actual discovery of 30 granules over an area around Rosario in November 2025. Eight passed an exploratory cloud filter of ≤20%, spread across three dates. This is not a measurement of valid pixels within a field.</li>
+                <li><strong>Satellite access:</strong> public HLS metadata; the tested bands redirected to Earthdata Login. Sentinel-2 discovery succeeded, and the tested download route required a token.</li>
+                <li><strong>POWER:</strong> real credential-free queries for a regional point. The recent query had values through November 13, 2026, and missing values on November 14. Its successful HTTP response did not mean that every day had data.</li>
+                <li><strong>Outstanding:</strong> no reflectance subset was downloaded, no NDVI was calculated and no agronomic improvement or financial savings were demonstrated. Historical findings from 2025 do not describe a field's current state in 2026.</li>
               </ul>
             </div>
             <ul class="sources">
-              <li id="s1"><a href="https://hls.gsfc.nasa.gov/data-products/">[1] NASA HLS · Productos</a> y <a href="https://hls.gsfc.nasa.gov/data-access-and-tools/">acceso y herramientas</a><small>Resolución, reflectancia armonizada, autenticación y distribución. También: <a href="https://hls.gsfc.nasa.gov/about-hls/">frecuencia y latencia</a>.</small></li>
-              <li id="s2"><a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html">[2] Copernicus · Sentinel-2 L2A</a><small>Resoluciones por banda y calidad de las observaciones.</small></li>
-              <li id="s3"><a href="https://power.larc.nasa.gov/docs/methodology/data/sources_meteorology/">[3] NASA POWER · Fuentes meteorológicas</a><small>MERRA-2, GEOS-IT, grilla nativa, latencia y alcance regional del viento.</small></li>
-              <li id="s4"><a href="https://power.larc.nasa.gov/docs/services/api/temporal/daily/">[4] NASA POWER · API diaria</a><small>Consulta de series, formatos, límites y estándares temporales. <a href="https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M%2CRH2M%2CWS2M%2CPRECTOTCORR&amp;community=AG&amp;longitude=-60.95&amp;latitude=-33.05&amp;start=20251101&amp;end=20251107&amp;format=JSON">Ejemplo histórico consultado</a>.</small></li>
-              <li id="s5"><a href="https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance">[5] NASA Earthdata · Uso y citas</a> y <a href="https://power.larc.nasa.gov/docs/referencing/">referencias POWER</a><small>Uso abierto, reconocimiento y condiciones de datos de terceros. No implica aval de NASA.</small></li>
-              <li id="s6"><a href="https://dataspace.copernicus.eu/terms-and-conditions">[6] Copernicus Data Space · Condiciones</a><small>Conservar atribución del dato Sentinel y sus derivados; distinguir datos abiertos de cuotas de servicios de procesamiento.</small></li>
-              <li id="s7"><a href="https://www.nasaspaceappschallenge.com/docs/desafios-agtech-rosario-2026.pdf">[7] Rosario 2026 · Desafíos AgTech</a><small>Páginas 7, 9 y 10: eje local, entregables y evaluación.</small></li>
-              <li id="s8"><a href="https://www.spaceappschallenge.org/2026/challenges/adapting-farms-with-nasa-data/">[8] NASA Space Apps · Field Shift</a><small>Consigna oficial recuperada: explorar estrategias de rotación y salud del suelo.</small></li>
+              <li id="s1"><a href="https://hls.gsfc.nasa.gov/data-products/">[1] NASA HLS · Products</a> and <a href="https://hls.gsfc.nasa.gov/data-access-and-tools/">access and tools</a><small>Resolution, harmonized reflectance, authentication and distribution. Also: <a href="https://hls.gsfc.nasa.gov/about-hls/">frequency and latency</a>.</small></li>
+              <li id="s2"><a href="https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html">[2] Copernicus · Sentinel-2 L2A</a><small>Band resolutions and observation quality.</small></li>
+              <li id="s3"><a href="https://power.larc.nasa.gov/docs/methodology/data/sources_meteorology/">[3] NASA POWER · Meteorological sources</a><small>MERRA-2, GEOS-IT, native grid, latency and regional wind scale.</small></li>
+              <li id="s4"><a href="https://power.larc.nasa.gov/docs/services/api/temporal/daily/">[4] NASA POWER · Daily API</a><small>Time-series queries, formats, limits and time standards. <a href="https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M%2CRH2M%2CWS2M%2CPRECTOTCORR&amp;community=AG&amp;longitude=-60.95&amp;latitude=-33.05&amp;start=20251101&amp;end=20251107&amp;format=JSON">Historical example queried</a>.</small></li>
+              <li id="s5"><a href="https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance">[5] NASA Earthdata · Use and citation</a> and <a href="https://power.larc.nasa.gov/docs/referencing/">POWER references</a><small>Open use, acknowledgment and third-party data terms. Does not imply NASA endorsement.</small></li>
+              <li id="s6"><a href="https://dataspace.copernicus.eu/terms-and-conditions">[6] Copernicus Data Space · Terms</a><small>Retain attribution for Sentinel data and derivatives; distinguish open data from processing-service quotas.</small></li>
+              <li id="s7"><a href="https://www.nasaspaceappschallenge.com/docs/desafios-agtech-rosario-2026.pdf">[7] Rosario 2026 · AgTech Challenges</a><small>Pages 7, 9 and 10: local track, deliverables and evaluation.</small></li>
+              <li id="s8"><a href="https://www.spaceappschallenge.org/2026/challenges/adapting-farms-with-nasa-data/">[8] NASA Space Apps · Field Shift</a><small>Official brief retrieved: explore rotation strategies and soil health.</small></li>
             </ul>
-            <p class="note" style="margin-top:20px">Base de este documento: investigaciones de Agrover fechadas el 14/11/2026, guardadas en <code>docs/research/</code>. Las respuestas registradas después de medianoche UTC todavía correspondían al día 14 en Argentina. Este documento informa la discusión del equipo; no constituye una especificación aprobada.</p>
+            <p class="note" style="margin-top:20px">Basis for this document: Agrover research dated November 14, 2026, stored in <code>docs/research/</code>. Responses recorded after midnight UTC still fell on the 14th in Argentina. This document informs the team's discussion; it is not an approved specification.</p>
           </section>
         </article>
       </main>
     </div>
     <footer class="footer">
-      <p>Agrover · Documento temporal de discusión<br>Archivo autocontenido: se puede compartir y leer sin conexión. Los enlaces a fuentes requieren internet.</p>
-      <button type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
+      <p>Agrover · Temporary discussion document<br>Self-contained file: can be shared and read offline. Source links require internet access.</p>
+      <button type="button" onclick="window.print()">Print / Save PDF</button>
     </footer>
   </div>
 </body>

@@ -1,14 +1,14 @@
-# Mantener el alcance multicultivo y validar primero un escenario delimitado
+# Retain multi-crop scope and validate a bounded scenario first
 
-Estado: aceptado por el usuario durante el grilling de producto.
+Status: accepted by the user during product grilling.
 
-Agrover tiene alcance multicultivo: la propuesta no se limita al maíz y contempla distintos cultivos de relevancia comercial en Argentina, como soja y trigo, en etapas compatibles con el monitoreo y la circulación del T.A.T.U. Elegimos delimitar un primer escenario de demostración y evaluar después su aplicación a otros cultivos, para obtener evidencia concreta sin exigir validar simultáneamente todas las combinaciones ni convertir el primer caso en una restricción permanente del producto.
+Agrover has a multi-crop scope: the proposal is not limited to corn and covers different commercially relevant crops in Argentina, such as soybeans and wheat, at stages compatible with monitoring and T.A.T.U. movement. We chose to define a bounded first demonstration scenario and then evaluate its application to other crops, to obtain concrete evidence without requiring simultaneous validation of every combination or turning the first case into a permanent product restriction.
 
-## Consecuencias
+## Consequences
 
-- El primer escenario sigue sin elegirse; no se aceptó priorizar maíz de siembra temprana.
-- Según Q1 de la ronda 8, el primer resultado agronómico se delimita a señalar indicios de daño visible para revisión del agrónomo, sin exigir inicialmente identificar la especie causante.
-- La selección debe considerar en conjunto cultivo, hallazgo, estadio, utilidad agronómica y acceso del rover sin dañar las plantas.
-- Las cámaras, el procesamiento y la arquitectura no deben tomar una particularidad del primer cultivo como un requisito universal sin evaluar sus consecuencias para el alcance multicultivo.
-- Demostrar un escenario no acredita desempeño en soja, trigo ni otros cultivos; la extensión requiere evaluar cada nuevo escenario.
-- Según la aclaración de la ronda 8, la demostración de hackathon será simulada y no incluye ensayos con un rover físico ni pruebas de campo. Demostrará el flujo propuesto, no el desempeño de un detector real; el alcance de la simulación se documenta en ADR-0006.
+- The first scenario has not yet been selected; prioritizing early-sown corn was not accepted.
+- Under Q1 of round 8, the first agronomic outcome is limited to flagging signs of visible damage for agronomist review, without initially requiring identification of the causative species.
+- Selection must jointly consider the crop, finding, growth stage, agronomic usefulness, and rover access without damaging plants.
+- Cameras, processing, and architecture must not treat a characteristic of the first crop as a universal requirement without evaluating its consequences for the multi-crop scope.
+- Demonstrating one scenario does not establish performance in soybeans, wheat, or other crops; expansion requires evaluating each new scenario.
+- As clarified in round 8, the hackathon demonstration will be simulated and includes neither physical rover trials nor field testing. It will demonstrate the proposed workflow, not the performance of a real detector; ADR-0006 documents the simulation scope.

@@ -1,16 +1,16 @@
-# Continuar una misión predefinida y conservar observaciones durante cortes
+# Continue a predefined mission and retain observations during outages
 
-Estado: conservación y envío aceptados en Q2 de la ronda 6; continuidad de misión aceptada como objetivo en Q1 de la ronda 7.
+Status: retention and transmission accepted in Q2 of round 6; mission continuity accepted as an objective in Q1 of round 7.
 
-Ante conectividad intermitente, el T.A.T.U. conserva localmente las observaciones que obtenga y las envía al recuperar conexión, manteniendo su momento de captura. Elegimos preservar evidencia y hacer visible su antigüedad, en lugar de depender de una transmisión ininterrumpida o presentar datos atrasados como actuales.
+With intermittent connectivity, the T.A.T.U. retains the observations it collects locally and sends them when the connection is restored, preserving their capture time. We chose to preserve evidence and make its age visible, rather than depend on uninterrupted transmission or present stale data as current.
 
-El objetivo aceptado es que el T.A.T.U. pueda continuar una misión previamente definida aunque pierda conexión, sin requerir instrucciones continuas del dashboard para ejecutar el recorrido. Esta capacidad debe contrastarse con el equipo de electrónica y navegación antes de presentarla como demostrada.
+The accepted objective is for the T.A.T.U. to be able to continue a previously defined mission even if it loses connection, without requiring continuous dashboard instructions to execute the route. This capability must be checked with the electronics and navigation team before being presented as demonstrated.
 
-## Consecuencias
+## Consequences
 
-- La interfaz muestra la desconexión y la antigüedad de la última información recibida; una posición anterior se identifica como última ubicación conocida.
-- Las observaciones recibidas después de un corte conservan su hora de captura, distinta del momento de recepción.
-- Durante la desconexión no se ofrece supervisión remota en tiempo real.
-- Se debe dimensionar y verificar el almacenamiento local y la recuperación del envío durante la definición de arquitectura y del piloto.
-- La pérdida de conexión por sí sola no debe obligar a detener la misión predefinida si el vehículo dispone de las capacidades locales necesarias para ejecutarla.
-- Las condiciones locales que sí obligan a detenerse, por ejemplo un problema de navegación, quedan pendientes de definición y verificación con electrónica; no se presupone que estén resueltas.
+- The interface shows the disconnection and the age of the last information received; an earlier position is identified as the last known location.
+- Observations received after an outage retain their capture time, distinct from their reception time.
+- Real-time remote supervision is not offered while disconnected.
+- Local storage capacity and resumption of transmission must be sized and verified when defining the architecture and pilot.
+- Connection loss alone must not force the predefined mission to stop if the vehicle has the local capabilities needed to execute it.
+- Local conditions that do require a stop, such as a navigation problem, remain to be defined and verified with the electronics team; they are not presumed resolved.

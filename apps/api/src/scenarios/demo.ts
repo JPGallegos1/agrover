@@ -1,20 +1,20 @@
 import type { RepresentedRover, ScenarioContext } from '@agrover/contracts';
 
-/** Clave del escenario de demostración servido por la API. */
+/** Key of the demo scenario served by the API. */
 export const DEMO_SCENARIO_KEY = 'demo-default';
 
 /**
- * Escenario sintético ilustrativo (cultivo/estadio/zona/período parametrizables).
- * No fija el producto a maíz: el cultivo es un ejemplo dentro de la visión multicultivo.
+ * Illustrative synthetic scenario (configurable crop/stage/area/period).
+ * Does not restrict the product to maize: the crop illustrates the multi-crop vision.
  */
 export const DEMO_SCENARIO: ScenarioContext = {
   key: DEMO_SCENARIO_KEY,
-  name: 'Escenario de demostración',
+  name: 'Demo scenario',
   provenance: 'synthetic',
-  crop: 'Soja',
-  growthStage: 'Vegetativo',
+  crop: 'Soybean',
+  growthStage: 'Vegetative',
   zone: {
-    label: 'Lote demostrativo — Santa Fe (Argentina)',
+    label: 'Demo field — Santa Fe (Argentina)',
     latitude: -32.9442,
     longitude: -60.6505,
   },
@@ -25,25 +25,25 @@ export const DEMO_SCENARIO: ScenarioContext = {
   parameters: [
     {
       key: 'soil_moisture',
-      label: 'Humedad del suelo',
+      label: 'Soil moisture',
       unit: '% vol',
-      description: 'Contexto medido sintético; no es umbral de intervención.',
+      description: 'Synthetic measured context; not an intervention threshold.',
     },
     {
       key: 'soil_temperature',
-      label: 'Temperatura del suelo',
+      label: 'Soil temperature',
       unit: '°C',
-      description: 'Lectura sintética de punto; no sustituye el microclima foliar.',
+      description: 'Synthetic point reading; does not replace the leaf microclimate.',
     },
     {
       key: 'soil_ec',
-      label: 'Conductividad eléctrica del suelo',
+      label: 'Soil electrical conductivity',
       unit: 'dS/m',
-      description: 'Magnitud sintética; no diagnostica salinidad ni fertilidad.',
+      description: 'Synthetic quantity; does not diagnose salinity or fertility.',
     },
   ],
   notes:
-    'Datos de procedencia sintética para la demo. El cultivo ilustra un escenario; Agrover conserva visión multicultivo.',
+    'Synthetic data for the demo. The crop illustrates one scenario; Agrover retains a multi-crop vision.',
 };
 
 export const DEMO_ROVERS: RepresentedRover[] = [

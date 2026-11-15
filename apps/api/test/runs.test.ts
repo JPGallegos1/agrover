@@ -27,8 +27,8 @@ async function getRun(runId: string): Promise<Response> {
   );
 }
 
-describe('Ejecuciones de misión (comportamiento público)', () => {
-  it('crea una ejecución con identidad, estado inicial, escenario sintético y rovers', async () => {
+describe('Mission runs (public behavior)', () => {
+  it('creates a run with identity, initial status, synthetic scenario and rovers', async () => {
     const response = await createRun({});
     expect(response.status).toBe(201);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
@@ -47,12 +47,12 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
     expect(detail.scenario.parameters.length).toBeGreaterThan(0);
     expect(detail.rovers.length).toBeGreaterThan(0);
     expect(detail.rovers.every((rover) => rover.label.includes('T.A.T.U.'))).toBe(true);
-    // El escenario no fija el producto a maíz.
-    expect(detail.scenario.crop.toLowerCase()).not.toBe('maíz');
+    // The scenario does not restrict the product to maize.
+    expect(detail.scenario.crop.toLowerCase()).not.toBe('maize');
     expect(detail.scenario.crop.toLowerCase()).not.toBe('maiz');
   });
 
-  it('persiste en D1 y recupera la misma ejecución tras una nueva consulta', async () => {
+  it('persists in D1 and retrieves the same run on a new query', async () => {
     const createdResponse = await createRun({ scenarioKey: 'demo-default' });
     expect(createdResponse.status).toBe(201);
     const created = (await createdResponse.json()) as MissionRunDetail;
@@ -70,7 +70,7 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
     expect(first.runId).not.toBe(second.runId);
   });
 
-  it('responde 404 para una ejecución inexistente', async () => {
+  it('returns 404 for a missing run', async () => {
     const response = await getRun('00000000-0000-4000-8000-000000000000');
     expect(response.status).toBe(404);
     const body = (await response.json()) as { code?: string };
@@ -84,7 +84,7 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
     expect(body.code).toBe('scenario_not_found');
   });
 
-  it('rechaza un scenarioKey con tipo inválido sin romper CORS', async () => {
+  it('rejects an invalid scenarioKey type while preserving CORS', async () => {
     const response = await createRun({ scenarioKey: 42 });
     expect(response.status).toBe(400);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
@@ -93,7 +93,7 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
     expect(body.error).toMatch(/scenarioKey/i);
   });
 
-  it('vincula el Durable Object a la ejecución creada', async () => {
+  it('binds the Durable Object to the created run', async () => {
     const created = (await (await createRun()).json()) as MissionRunDetail;
     const ping = await exports.default.fetch(
       new Request(`https://example.com/runs/${created.runId}/ping`, {

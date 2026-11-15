@@ -1,11 +1,11 @@
 # Triage Labels
 
-| Rol de las skills | Etiqueta de GitHub | Significado |
+| Skill role | GitHub label | Meaning |
 |---|---|---|
-| needs-triage | needs-triage | Requiere evaluación del mantenedor. |
-| needs-info | needs-info | Requiere información adicional. |
-| ready-for-agent | ready-for-agent | Especificado y preparado para un agente. |
-| ready-for-human | ready-for-human | Requiere implementación humana. |
-| wontfix | wontfix | No se realizará. |
+| needs-triage | needs-triage | Requires maintainer evaluation. |
+| needs-info | needs-info | Requires additional information. |
+| ready-for-agent | ready-for-agent | Specified and ready for an agent. |
+| ready-for-human | ready-for-human | Requires human implementation. |
+| wontfix | wontfix | Will not be implemented. |
 
-Usar esta correspondencia cuando una skill indique un rol de triage. El usuario aceptó las etiquetas predeterminadas; todas existen en GitHub.
+Use this mapping when a skill specifies a triage role. The user accepted the default labels; all of them exist in GitHub.

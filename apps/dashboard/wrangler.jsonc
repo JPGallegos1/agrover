@@ -3,9 +3,9 @@
   "name": "agrover-dashboard",
   "compatibility_date": "2026-08-22",
   "assets": {
-    // Con el plugin de Vite, directory se rellena en el output del build.
+    // The Vite plugin fills directory in the build output.
     "not_found_handling": "single-page-application"
   }
-  // Custom Domains (aprovisionar después):
+  // Custom Domains (provision later):
   // "routes": [{ "pattern": "dash.agrover.ar", "custom_domain": true }]
 }

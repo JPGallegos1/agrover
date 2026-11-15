@@ -9,7 +9,7 @@ export type NewMissionRunRow = typeof missionRuns.$inferInsert;
 export async function insertMissionRun(db: Db, row: NewMissionRunRow): Promise<MissionRunRow> {
   const inserted = await db.insert(missionRuns).values(row).returning().get();
   if (!inserted) {
-    throw new Error('No se pudo insertar la ejecución en D1');
+    throw new Error('Could not insert the mission run into D1');
   }
   return inserted;
 }

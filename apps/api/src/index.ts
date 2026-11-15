@@ -25,7 +25,7 @@ export default {
       return withCors(Response.json(body), env, request);
     }
 
-    // Stub: confirma que el paquete de servidor está disponible sin exponer secretos.
+    // Stub: confirm the server package is available without exposing secrets.
     if (url.pathname === '/ai/status') {
       return withCors(
         Response.json({
@@ -47,14 +47,14 @@ export default {
       return handleGetRun(request, env, runId);
     }
 
-    // WebSocket hacia el DO de una ejecución: /runs/:runId/ws
+    // WebSocket to a mission run's Durable Object: /runs/:runId/ws
     const runWsMatch = url.pathname.match(/^\/runs\/([^/]+)\/ws$/);
     if (runWsMatch) {
       if (!isAllowedWebSocketOrigin(env, request)) {
-        return withCors(new Response('Origen WebSocket no permitido', { status: 403 }), env, request);
+        return withCors(new Response('WebSocket origin not allowed', { status: 403 }), env, request);
       }
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
-        return withCors(new Response('Se esperaba Upgrade: websocket', { status: 426 }), env, request);
+        return withCors(new Response('Expected Upgrade: websocket', { status: 426 }), env, request);
       }
       const runId = decodeURIComponent(runWsMatch[1] ?? '');
       const id = env.MISSION_RUN.idFromName(runId);
@@ -62,7 +62,7 @@ export default {
       return stub.fetch(request);
     }
 
-    // Ping HTTP al DO (útil en smoke tests locales)
+    // HTTP ping to the Durable Object (useful for local smoke tests).
     const runPingMatch = url.pathname.match(/^\/runs\/([^/]+)\/ping$/);
     if (runPingMatch && request.method === 'GET') {
       const runId = decodeURIComponent(runPingMatch[1] ?? '');
