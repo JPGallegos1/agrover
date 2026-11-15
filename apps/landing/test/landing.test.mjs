@@ -433,7 +433,7 @@ describe('contacto', () => {
     assert.doesNotMatch(copy, /rota(r|ción|ciones)|suelo|satelit/i);
     assert.match(copy, /indicios de plagas y daños/);
     assert.match(copy, /NASA POWER/);
-    assert.match(copy, /prototipo con rover simulado/);
+    assert.doesNotMatch(copy, /prototipo con rover simulado|También podés escribirnos/);
   });
 
   it('cada campo tiene label y los tipos y obligatorios correctos', () => {
@@ -466,27 +466,32 @@ describe('contacto', () => {
     );
   });
 
-  it('usa el email público de contacto', () => {
+  it('usa el email público de contacto en errores de envío, no como línea visible', () => {
     assert.equal(CONTACT_EMAIL, 'contacto@agrover.lat');
-    // El HTML de la sección no hardcodea mailto; app.js lo arma desde CONTACT_EMAIL.
-    assert.doesNotMatch(section, /mailto:|tel:/i);
+    assert.doesNotMatch(section, /mailto:|tel:|También podés escribirnos/i);
+    assert.doesNotMatch(section, /data-contact-direct|contact-direct/);
   });
 });
 
-describe('acceso a la demo', () => {
-  it('el llamado principal y los demás enlaces llevan al dashboard publicado', () => {
-    const links = [...html.matchAll(/<a\b[^>]*data-dashboard-link[^>]*>/g)].map((m) =>
-      attributesOf(m[0]),
+describe('CTAs de contacto', () => {
+  it('los CTAs visibles dicen Contactanos y apuntan a #contacto', () => {
+    const ctas = [...html.matchAll(/<a\b[^>]*href="#contacto"[^>]*>\s*Contactanos\s*<\/a>/g)];
+    assert.ok(ctas.length >= 4, `esperaba ≥4 CTAs Contactanos, hay ${ctas.length}`);
+    assert.match(html, /id="cta-contacto"[^>]*href="#contacto"/);
+    assert.doesNotMatch(html, /data-dashboard-link/);
+    assert.doesNotMatch(
+      html,
+      /<a\b[^>]*href="https:\/\/dash\.agrover\.lat"[^>]*>/,
     );
-    assert.ok(links.length >= 2);
-    for (const link of links) {
-      assert.equal(link.href, DEFAULT_DASHBOARD_URL);
-    }
-    assert.ok(links.some((link) => link.id === 'cta-demo'));
-    assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.lat"/);
+    assert.doesNotMatch(html, /Abrir la demo|Abrir la demo interactiva|Ver demo(?!nstrativo)/);
   });
 
-  it('en local apunta al dashboard de vite dev', () => {
+  it('conserva la URL del dashboard sólo como config no-CTA', () => {
+    assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.lat"/);
+    assert.equal(DEFAULT_DASHBOARD_URL, 'https://dash.agrover.lat');
+  });
+
+  it('en local resolveDashboardUrl apunta al dashboard de vite dev', () => {
     for (const hostname of ['localhost', '127.0.0.1']) {
       assert.equal(
         resolveDashboardUrl({ hostname, configured: DEFAULT_DASHBOARD_URL }),
@@ -495,7 +500,7 @@ describe('acceso a la demo', () => {
     }
   });
 
-  it('en cualquier otro host usa la URL configurada', () => {
+  it('en cualquier otro host resolveDashboardUrl usa la URL configurada', () => {
     assert.equal(
       resolveDashboardUrl({ hostname: 'agrover.lat', configured: 'https://dash.agrover.lat' }),
       'https://dash.agrover.lat',
@@ -507,5 +512,19 @@ describe('acceso a la demo', () => {
       }),
       DEFAULT_DASHBOARD_URL,
     );
+  });
+});
+
+describe('copy retirado', () => {
+  it('no muestra las aclaraciones de hackathon, prototipo ni simulación del hero', () => {
+    assert.doesNotMatch(text, /Demo de hackathon/);
+    assert.doesNotMatch(text, /prototipo con rover simulado/);
+    assert.doesNotMatch(text, /También podés escribirnos a contacto@agrover\.lat/);
+    assert.doesNotMatch(
+      text,
+      /La demo es una simulación:\s*no usa un rover físico ni datos de campo/,
+    );
+    assert.doesNotMatch(text, /Qué es simulado y qué es real/);
+    assert.doesNotMatch(html, /class="note"|contact-note|footer-meta|data-contact-direct/);
   });
 });

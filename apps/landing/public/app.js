@@ -1,6 +1,6 @@
 /**
- * Mejoras progresivas de la landing. Sin JavaScript, los enlaces apuntan al dashboard
- * publicado y los videos se ven con sus controles nativos.
+ * Mejoras progresivas de la landing. Los CTAs visibles apuntan a #contacto;
+ * la meta `agrover:dashboard-url` queda como configuración no-CTA.
  */
 
 export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.lat';
@@ -9,30 +9,16 @@ export const LOCAL_DASHBOARD_URL = 'http://127.0.0.1:5173';
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
 /**
- * Resuelve la URL del dashboard para el entorno donde se sirve la landing.
+ * Resuelve la URL del dashboard configurada (meta / default). Ya no se usa en CTAs
+ * visibles; se conserva para config y tests.
  * - En localhost se usa el dashboard de `vite dev`.
  * - En cualquier otro host, el valor configurado en la página (meta `agrover:dashboard-url`).
- * No se aceptan destinos desde la URL, para que un enlace manipulado no redirija la demo.
  */
 export function resolveDashboardUrl({ hostname, configured }) {
   if (LOCAL_HOSTNAMES.has(hostname)) {
     return LOCAL_DASHBOARD_URL;
   }
   return configured || DEFAULT_DASHBOARD_URL;
-}
-
-function readMeta(name) {
-  return document.querySelector(`meta[name="${name}"]`)?.getAttribute('content') ?? undefined;
-}
-
-function wireDashboardLinks() {
-  const target = resolveDashboardUrl({
-    hostname: window.location.hostname,
-    configured: readMeta('agrover:dashboard-url'),
-  });
-  for (const link of document.querySelectorAll('a[data-dashboard-link]')) {
-    link.setAttribute('href', target);
-  }
 }
 
 /**
@@ -177,15 +163,6 @@ async function maybeMountTurnstile(slot) {
 }
 
 function wireContactForm() {
-  const direct = document.querySelector('[data-contact-direct]');
-  if (direct && CONTACT_EMAIL) {
-    const link = document.createElement('a');
-    link.href = `mailto:${CONTACT_EMAIL}`;
-    link.textContent = CONTACT_EMAIL;
-    direct.replaceChildren('También podés escribirnos a ', link, '.');
-    direct.hidden = false;
-  }
-
   const form = document.querySelector('[data-contact-form]');
   const success = document.querySelector('[data-contact-success]');
   const errorEl = document.querySelector('[data-contact-error]');
@@ -303,7 +280,6 @@ function wireContactForm() {
 
 if (typeof document !== 'undefined') {
   wireHeader();
-  wireDashboardLinks();
   wireHeroVideo();
   wireContactForm();
 }
