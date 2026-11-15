@@ -321,6 +321,22 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         latestSequence = Math.max(latestSequence, sequence);
       }
 
+      // Asociación desde un paso anterior del mismo rover: otro momento/punto, sin simultaneidad.
+      const priorSequence = sequence - rovers.length;
+      const priorAssociation =
+        priorSequence >= 1
+          ? {
+              observationId: observationIdFor(checkpoint.runId, priorSequence),
+              payload: generateRoverSample({
+                seed,
+                sequence: priorSequence,
+                scenario,
+                rovers,
+                stepCount: checkpoint.stepCount || DEMO_STEP_COUNT,
+              }),
+            }
+          : null;
+
       // Avisos del guion: se confirman en D1 con id estable (idempotente ante reintentos).
       const scripted = scriptedNoticeForSequence({
         runId: checkpoint.runId,
@@ -330,6 +346,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         scenario,
         rovers,
         createdAtIso: receivedAt.toISOString(),
+        priorAssociation,
       });
       if (scripted) {
         const noticeRow = await insertFindingIfAbsent(db, {
