@@ -36,6 +36,13 @@
       "when": 1795000000003,
       "tag": "0003_t5_power_contexts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795000000004,
+      "tag": "0004_t5_power_context_immutable",
+      "breakpoints": true
     }
   ]
 }
