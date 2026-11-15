@@ -84,6 +84,15 @@ describe('Ejecuciones de misión (comportamiento público)', () => {
     expect(body.code).toBe('scenario_not_found');
   });
 
+  it('rechaza un scenarioKey con tipo inválido sin romper CORS', async () => {
+    const response = await createRun({ scenarioKey: 42 });
+    expect(response.status).toBe(400);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+    const body = (await response.json()) as { code?: string; error?: string };
+    expect(body.code).toBe('invalid_request');
+    expect(body.error).toMatch(/scenarioKey/i);
+  });
+
   it('vincula el Durable Object a la ejecución creada', async () => {
     const created = (await (await createRun()).json()) as MissionRunDetail;
     const ping = await exports.default.fetch(

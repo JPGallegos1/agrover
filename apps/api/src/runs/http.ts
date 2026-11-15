@@ -7,6 +7,19 @@ function jsonError(status: number, body: ApiErrorBody, env: Env, request: Reques
   return withCors(Response.json(body, { status }), env, request);
 }
 
+class RequestValidationError extends Error {
+  readonly code = 'invalid_request';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'RequestValidationError';
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 async function parseCreateBody(request: Request): Promise<CreateMissionRunRequest | undefined> {
   const contentType = request.headers.get('Content-Type') ?? '';
   if (!contentType.includes('application/json')) {
@@ -16,8 +29,17 @@ async function parseCreateBody(request: Request): Promise<CreateMissionRunReques
   if (!text.trim()) {
     return undefined;
   }
-  const parsed = JSON.parse(text) as CreateMissionRunRequest;
-  return parsed;
+  const parsed: unknown = JSON.parse(text);
+  if (!isPlainObject(parsed)) {
+    throw new RequestValidationError('El cuerpo debe ser un objeto JSON');
+  }
+  if (!('scenarioKey' in parsed) || parsed.scenarioKey === undefined) {
+    return {};
+  }
+  if (typeof parsed.scenarioKey !== 'string') {
+    throw new RequestValidationError('scenarioKey debe ser una cadena');
+  }
+  return { scenarioKey: parsed.scenarioKey };
 }
 
 export async function handleCreateRun(request: Request, env: Env): Promise<Response> {
@@ -28,6 +50,9 @@ export async function handleCreateRun(request: Request, env: Env): Promise<Respo
   } catch (error) {
     if (error instanceof RunServiceError) {
       return jsonError(error.status, { error: error.message, code: error.code }, env, request);
+    }
+    if (error instanceof RequestValidationError) {
+      return jsonError(400, { error: error.message, code: error.code }, env, request);
     }
     if (error instanceof SyntaxError) {
       return jsonError(400, { error: 'JSON inválido', code: 'invalid_json' }, env, request);
