@@ -106,9 +106,9 @@ function MissionRunPage() {
       if (state.status) {
         setLiveStatus(state.status);
       }
-      // El snapshot puede llegar vacío: sustituye el estado vivo de esta ejecución.
-      setLiveObservations(state.observations);
-      setLiveNotices(state.notices);
+      // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
+      setLiveObservations(state.observations.filter((item) => item.runId === runId));
+      setLiveNotices(state.notices.filter((item) => item.runId === runId));
       if (state.link) {
         setLiveLink(state.link);
       }
