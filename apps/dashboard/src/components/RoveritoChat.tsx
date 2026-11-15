@@ -182,6 +182,15 @@ export function RoveritoChat({ runId }: { runId: string }) {
   const messages = conversationQuery.data?.conversation.messages ?? [];
   const openaiConfigured = conversationQuery.data?.openaiConfigured ?? false;
   const model = conversationQuery.data?.model ?? 'gpt-6-luna';
+  const lastUserMessage = [...messages].reverse().find((message) => message.role === 'user');
+  const canRetry =
+    Boolean(draft.trim()) || Boolean(lastUserMessage?.content?.trim());
+  const showRetry =
+    Boolean(streamError) ||
+    sendMessage.isError ||
+    messages.some(
+      (message) => message.status === 'failed' || message.status === 'interrupted',
+    );
 
   return (
     <section className="panel" aria-labelledby="rovertito-heading">
@@ -301,14 +310,13 @@ export function RoveritoChat({ runId }: { runId: string }) {
           >
             {isStreaming ? 'Generando…' : 'Consultar'}
           </button>
-          {(streamError ||
-            messages.some((message) => message.status === 'failed' || message.status === 'interrupted')) && (
+          {showRetry && (
             <button
               type="button"
               className="button button-secondary"
-              disabled={isStreaming || !openaiConfigured || draft.trim().length === 0}
+              disabled={isStreaming || !openaiConfigured || !canRetry}
               onClick={() => {
-                const content = draft.trim() || messages.filter((m) => m.role === 'user').at(-1)?.content;
+                const content = draft.trim() || lastUserMessage?.content?.trim();
                 if (!content) {
                   return;
                 }

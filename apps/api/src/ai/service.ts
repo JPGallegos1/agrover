@@ -6,9 +6,8 @@ import type {
 } from '@agrover/contracts';
 import {
   createDb,
-  findConversationByRunAndChannel,
+  ensureConversationForRunChannel,
   findMissionRunById,
-  insertConversation,
   insertMessage,
   listMessagesByConversation,
   touchConversation,
@@ -41,11 +40,11 @@ export function isConversationChannel(value: string): value is ConversationChann
   return value === 'dashboard' || value === 'whatsapp_simulated';
 }
 
-export async function getOrCreateConversation(
+async function ensureConversation(
   env: Env,
   runId: string,
-  channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
-): Promise<GetMissionConversationResponse> {
+  channel: ConversationChannel,
+): Promise<{ conversationId: string; createdAt: Date; updatedAt: Date }> {
   const db = createDb(env.DB);
   const run = await findMissionRunById(db, runId);
   if (!run) {
@@ -53,18 +52,35 @@ export async function getOrCreateConversation(
   }
 
   const now = new Date();
-  let conversation = await findConversationByRunAndChannel(db, runId, channel);
-  if (!conversation) {
-    conversation = await insertConversation(db, {
-      id: crypto.randomUUID(),
-      runId,
-      channel,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
+  const conversation = await ensureConversationForRunChannel(db, {
+    id: crypto.randomUUID(),
+    runId,
+    channel,
+    createdAt: now,
+    updatedAt: now,
+  });
+  return {
+    conversationId: conversation.id,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+  };
+}
 
-  const messages = await listMessagesByConversation(db, conversation.id);
+export async function getOrCreateConversation(
+  env: Env,
+  runId: string,
+  channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
+): Promise<GetMissionConversationResponse> {
+  const db = createDb(env.DB);
+  const ensured = await ensureConversation(env, runId, channel);
+  const conversation = {
+    id: ensured.conversationId,
+    runId,
+    channel,
+    createdAt: ensured.createdAt,
+    updatedAt: ensured.updatedAt,
+  };
+  const messages = await listMessagesByConversation(db, ensured.conversationId);
   return {
     conversation: rowToMissionConversation(conversation, messages),
     openaiConfigured: isOpenAiConfigured(env),
@@ -83,6 +99,20 @@ export async function getOrCreateDashboardConversation(
 function encodeSseData(payload: unknown): Uint8Array {
   const encoder = new TextEncoder();
   return encoder.encode(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+function isClientDisconnectError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  const message = error.message.toLowerCase();
+  return (
+    message.includes('controller is already closed') ||
+    message.includes('invalid state') ||
+    message.includes('writablestream is closed') ||
+    message.includes('networkerror') ||
+    message.includes('aborted')
+  );
 }
 
 function readChunkType(chunk: unknown): string | null {
@@ -160,24 +190,11 @@ export async function streamConversationMessage(
   }
 
   const db = createDb(env.DB);
-  const run = await findMissionRunById(db, runId);
-  if (!run) {
-    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
-  }
+  const ensured = await ensureConversation(env, runId, channel);
+  const conversationId = ensured.conversationId;
 
   const now = new Date();
-  let conversation = await findConversationByRunAndChannel(db, runId, channel);
-  if (!conversation) {
-    conversation = await insertConversation(db, {
-      id: crypto.randomUUID(),
-      runId,
-      channel,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-
-  const priorRows = await listMessagesByConversation(db, conversation.id);
+  const priorRows = await listMessagesByConversation(db, conversationId);
   const history: ChatTurnMessage[] = priorRows
     .filter((row) => row.role === 'user' || row.role === 'assistant')
     .filter((row) => row.status === 'complete' && row.content.trim().length > 0)
@@ -188,7 +205,7 @@ export async function streamConversationMessage(
 
   const userMessage = await insertMessage(db, {
     id: crypto.randomUUID(),
-    conversationId: conversation.id,
+    conversationId,
     role: 'user',
     content: trimmed,
     status: 'complete',
@@ -203,7 +220,7 @@ export async function streamConversationMessage(
   const model = modelFromEnv(env);
   const assistantMessage = await insertMessage(db, {
     id: crypto.randomUUID(),
-    conversationId: conversation.id,
+    conversationId,
     role: 'assistant',
     content: '',
     status: 'streaming',
@@ -215,7 +232,7 @@ export async function streamConversationMessage(
     updatedAt: now,
   });
 
-  await touchConversation(db, conversation.id, now);
+  await touchConversation(db, conversationId, now);
 
   const dataAccess = createMissionDataAccess(env, runId);
   const config = resolveRoveritoConfig({ model });
@@ -224,16 +241,43 @@ export async function streamConversationMessage(
     dataAccess,
     history,
     userMessage: trimmed,
-    threadId: conversation.id,
+    threadId: conversationId,
     config,
   });
 
-  const conversationId = conversation.id;
   const userMessageId = userMessage.id;
   const assistantMessageId = assistantMessage.id;
 
   const readable = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let clientOpen = true;
+      const safeEnqueue = (payload: unknown): boolean => {
+        if (!clientOpen) {
+          return false;
+        }
+        try {
+          controller.enqueue(encodeSseData(payload));
+          return true;
+        } catch (error) {
+          clientOpen = false;
+          if (!isClientDisconnectError(error)) {
+            console.error('No se pudo escribir en el stream SSE', error);
+          }
+          return false;
+        }
+      };
+      const safeClose = (): void => {
+        if (!clientOpen) {
+          return;
+        }
+        try {
+          controller.close();
+        } catch {
+          // El cliente ya cerró.
+        }
+        clientOpen = false;
+      };
+
       const meta: RoveritoSseEvent = {
         type: 'rovertito.meta',
         conversationId,
@@ -241,7 +285,7 @@ export async function streamConversationMessage(
         assistantMessageId,
         model,
       };
-      controller.enqueue(encodeSseData(meta));
+      safeEnqueue(meta);
 
       let assembled = '';
       let lastUsage: AiTokenUsage | null = null;
@@ -264,64 +308,83 @@ export async function streamConversationMessage(
             terminalStatus = 'failed';
             terminalError = readChunkError(chunk);
           }
-          controller.enqueue(encodeSseData(chunk));
+          if (!safeEnqueue(chunk) && terminalStatus === 'complete') {
+            // Cliente canceló: seguimos acumulando hasta cerrar el generador, pero
+            // el estado final será interrupted (no reintentamos escribir al body).
+            terminalStatus = 'interrupted';
+            terminalError = {
+              code: 'client_disconnected',
+              message:
+                'La generación se interrumpió porque el cliente cerró el stream. El contenido parcial queda guardado; no se reanuda cada chunk.',
+            };
+          }
         }
       } catch (error) {
-        terminalStatus = 'failed';
-        terminalError = {
-          code: 'stream_error',
-          message:
-            error instanceof Error
-              ? error.message
-              : 'La generación se interrumpió por un error técnico',
-        };
-        controller.enqueue(
-          encodeSseData({
+        if (isClientDisconnectError(error) || !clientOpen) {
+          if (terminalStatus === 'complete') {
+            terminalStatus = 'interrupted';
+            terminalError = {
+              code: 'client_disconnected',
+              message:
+                'La generación se interrumpió porque el cliente cerró el stream. El contenido parcial queda guardado; no se reanuda cada chunk.',
+            };
+          }
+        } else {
+          terminalStatus = 'failed';
+          terminalError = {
+            code: 'stream_error',
+            message:
+              error instanceof Error
+                ? error.message
+                : 'La generación se interrumpió por un error técnico',
+          };
+          safeEnqueue({
             type: 'RUN_ERROR',
             message: terminalError.message,
             code: terminalError.code,
-          }),
-        );
-      }
-
-      const finishedAt = new Date();
-      try {
-        await updateMessage(db, assistantMessageId, {
-          content: assembled,
-          status: terminalStatus,
-          provenance: 'ai_interpretation',
-          model,
-          usageJson: lastUsage ? JSON.stringify(lastUsage) : null,
-          errorJson: terminalError ? JSON.stringify(terminalError) : null,
-          updatedAt: finishedAt,
-        });
-        await touchConversation(db, conversationId, finishedAt);
-
-        if (lastUsage) {
-          console.info(
-            JSON.stringify({
-              type: 'rovertito.usage',
-              runId,
-              conversationId,
-              channel,
-              model,
-              usage: lastUsage,
-              status: terminalStatus,
-            }),
-          );
+          });
         }
-      } catch (persistError) {
-        console.error('No se pudo persistir el mensaje asistente', persistError);
-      }
+      } finally {
+        // Persistencia independiente del éxito al escribir al cliente.
+        const finishedAt = new Date();
+        try {
+          await updateMessage(db, assistantMessageId, {
+            content: assembled,
+            status: terminalStatus,
+            provenance: 'ai_interpretation',
+            model,
+            usageJson: lastUsage ? JSON.stringify(lastUsage) : null,
+            errorJson: terminalError ? JSON.stringify(terminalError) : null,
+            updatedAt: finishedAt,
+          });
+          await touchConversation(db, conversationId, finishedAt);
 
-      const statusEvent: RoveritoSseEvent = {
-        type: 'rovertito.status',
-        status: terminalStatus,
-        usage: lastUsage,
-        error: terminalError,
-      };
-      controller.enqueue(encodeSseData(statusEvent));
-      controller.close();
+          if (lastUsage) {
+            console.info(
+              JSON.stringify({
+                type: 'rovertito.usage',
+                runId,
+                conversationId,
+                channel,
+                model,
+                usage: lastUsage,
+                status: terminalStatus,
+              }),
+            );
+          }
+        } catch (persistError) {
+          console.error('No se pudo persistir el mensaje asistente', persistError);
+        }
+
+        const statusEvent: RoveritoSseEvent = {
+          type: 'rovertito.status',
+          status: terminalStatus,
+          usage: lastUsage,
+          error: terminalError,
+        };
+        safeEnqueue(statusEvent);
+        safeClose();
+      }
     },
   });
 

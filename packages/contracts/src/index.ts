@@ -97,6 +97,11 @@ export interface RoverSamplePayload {
   simulatedAt: string;
   /** Paso de misión (0-based) del que proviene esta muestra. */
   stepIndex: number;
+  /**
+   * true si la plataforma la recibió tras un corte (buffer de la fuente).
+   * No se infiere de capturasimulada ≠ recepción de pared: son relojes distintos.
+   */
+  delayedDelivery?: boolean;
 }
 
 export interface MissionObservation {
@@ -106,6 +111,11 @@ export interface MissionObservation {
   roverId: string;
   capturedAt: string;
   receivedAt: string;
+  /**
+   * true si se entregó después de un corte de comunicación.
+   * Distinto de comparar `capturedAt` (reloj simulado) con `receivedAt` (pared).
+   */
+  delayedDelivery: boolean;
   payload: RoverSamplePayload;
 }
 

@@ -191,6 +191,34 @@ describe('RoVertito chat (comportamiento público)', () => {
     );
   });
 
+  it('crea una sola conversación por ejecución/canal ante solicitudes concurrentes', async () => {
+    const created = await createRun();
+    const [a, b] = await Promise.all([
+      exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      ),
+      exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      ),
+    ]);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    const bodyA = (await a.json()) as GetMissionConversationResponse;
+    const bodyB = (await b.json()) as GetMissionConversationResponse;
+    expect(bodyA.conversation.conversationId).toBe(bodyB.conversation.conversationId);
+
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) AS c FROM conversations WHERE run_id = ? AND channel = 'dashboard'`,
+    )
+      .bind(created.runId)
+      .first<{ c: number }>();
+    expect(count?.c).toBe(1);
+  });
+
   it('las herramientas respetan available-context (sin capturas pendientes)', async () => {
     const created = await createRun();
     await startRun(created.runId);

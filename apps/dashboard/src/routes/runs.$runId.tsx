@@ -55,7 +55,8 @@ function formatAge(ageMs: number | null | undefined): string {
 }
 
 function isDelayedDelivery(observation: MissionObservation): boolean {
-  return observation.capturedAt !== observation.receivedAt;
+  // Flag explícito del coordinador; no comparar reloj simulado vs pared.
+  return observation.delayedDelivery === true;
 }
 
 function MissionRunPage() {
@@ -134,11 +135,12 @@ function MissionRunPage() {
       if (state.status) {
         setLiveStatus(state.status);
       }
-      // El snapshot puede llegar vacío: sustituye el estado vivo de esta ejecución.
-      setLiveObservations(state.observations);
-      setLiveNotices(state.notices);
-      if (state.analyses.length > 0) {
-        setLiveAnalyses(state.analyses);
+      // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
+      setLiveObservations(state.observations.filter((item) => item.runId === runId));
+      setLiveNotices(state.notices.filter((item) => item.runId === runId));
+      const analysesForRun = state.analyses.filter((item) => item.runId === runId);
+      if (analysesForRun.length > 0) {
+        setLiveAnalyses(analysesForRun);
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'analyses'] });
       }
       if (state.link) {
