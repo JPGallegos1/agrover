@@ -119,18 +119,65 @@ describe('recorrido visitante → comprensión del servicio', () => {
 });
 
 describe('video demostrativo', () => {
-  it('muestra la grabación de la demo con controles, poster y marco liquid glass', () => {
-    const section = html.match(/<section[^>]*id="video"[\s\S]*?<\/section>/)[0];
-    const tag = section.match(/<video\b[^>]*>/)?.[0] ?? '';
-    for (const attr of ['controls', 'playsinline']) {
-      assert.match(tag, new RegExp(`\\b${attr}\\b`), `falta ${attr}`);
+  const section = html.match(/<section[^>]*id="video"[\s\S]*?<\/section>/)?.[0] ?? '';
+  const videos = [...section.matchAll(/<video\b[^>]*>/g)].map((m) => m[0]);
+
+  it('la grabación ocupa la sección de fondo, de borde a borde y sin controles', () => {
+    const [bg] = videos;
+    for (const attr of ['autoplay', 'muted', 'loop', 'playsinline', 'data-ambient-video']) {
+      assert.match(bg, new RegExp(`\\b${attr}\\b`), `falta ${attr}`);
     }
-    assert.match(tag, /preload="metadata"/);
-    assert.match(tag, /poster="\/assets\/video-rover-poster\.jpg"/);
+    assert.doesNotMatch(bg, /\bcontrols\b/);
+    assert.match(bg, /poster="\/assets\/video-rover-poster\.jpg"/);
     assert.match(section, /<source src="\/assets\/video-rover\.mp4" type="video\/mp4"/);
+    assert.match(section, /<section id="video" class="video-bleed"/);
+    assert.match(
+      css,
+      /\.video-bleed\s*{[^}]*position:\s*relative[^}]*min-height:\s*min\(100vh, 860px\)[^}]*overflow:\s*hidden/,
+    );
+    assert.match(
+      css,
+      /\.video-bleed-bg\s*{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*object-fit:\s*cover;[^}]*object-position:\s*center/,
+    );
     assert.doesNotMatch(section, /Video en preparación|data-video-pending/);
-    assert.match(css, /\.video-frame\s*{[^}]*border-radius:\s*24px[^}]*backdrop-filter/);
     assert.ok(statSync(join(publicDir, 'assets', 'video-rover.mp4')).size < 20 * 1024 * 1024);
+  });
+
+  it('el botón abre el video completo con controles en un modal cerrable', () => {
+    assert.match(
+      section,
+      /<button class="btn-glass" type="button" data-video-open[^>]*>\s*Ver el video completo/,
+    );
+    assert.match(section, /<dialog class="video-modal" data-video-modal/);
+    assert.match(
+      section,
+      /<button class="video-modal-close" type="button" data-video-close>\s*Cerrar/,
+    );
+    assert.match(videos[1] ?? '', /\bcontrols\b/);
+    assert.match(
+      css,
+      /\.btn-glass\s*{[^}]*border-radius:\s*999px[^}]*backdrop-filter:\s*blur\(16px\)/,
+    );
+  });
+
+  it('el texto sobre el video cumple AA aun con el dashboard blanco detrás', () => {
+    const lum = (rgb) => {
+      const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+    };
+    const ratio = (a, b) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const over = (alpha) => [15, 42, 31].map((c) => c * alpha + 255 * (1 - alpha));
+    // Opacidad mínima del overlay donde hay texto: 0,82 en escritorio (hasta el 55 %), 0,86 en móvil.
+    assert.match(css, /rgba\(15, 42, 31, 0\.82\) 55%/);
+    assert.match(css, /rgba\(15, 42, 31, 0\.86\) 72%/);
+    for (const alpha of [0.82, 0.86]) {
+      assert.ok(ratio([245, 241, 231], over(alpha)) >= 4.5, `crema con ${alpha}`);
+      assert.ok(ratio([200, 216, 170], over(alpha)) >= 4.5, `salvia con ${alpha}`);
+    }
+    assert.match(css, /\.video-bleed \.eyebrow\s*{[^}]*color:\s*var\(--salvia\)/);
   });
 
   it('describe honestamente lo que muestra', () => {
