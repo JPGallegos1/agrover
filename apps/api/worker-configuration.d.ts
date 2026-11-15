@@ -10,6 +10,8 @@ declare namespace Cloudflare {
     EVIDENCE?: R2Bucket;
     /** Secret del Worker; nunca exponer al cliente. */
     OPENAI_API_KEY?: string;
+    /** Modelo configurable de RoVertito (default gpt-6-luna). */
+    ROVERTITO_MODEL?: string;
   }
 
   interface GlobalProps {

@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
 import { PowerContextPanel } from '../components/PowerContextPanel';
+import { RoveritoChat } from '../components/RoveritoChat';
 import {
   ApiClientError,
   createMissionRun,
@@ -412,6 +413,8 @@ function MissionRunPage() {
             </section>
           )}
           {powerQuery.data && <PowerContextPanel power={powerQuery.data.power} />}
+
+          <RoveritoChat runId={runId} />
 
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>

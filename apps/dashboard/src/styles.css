@@ -186,6 +186,83 @@ h2 {
   color: var(--danger);
 }
 
+.chat-log {
+  margin-top: 0.75rem;
+  max-height: 22rem;
+  overflow: auto;
+  padding-right: 0.25rem;
+}
+
+.chat-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.chat-bubble {
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(20, 32, 24, 0.1);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.chat-bubble-user {
+  border-color: rgba(31, 107, 58, 0.22);
+}
+
+.chat-bubble-assistant {
+  border-color: rgba(20, 32, 24, 0.14);
+}
+
+.chat-bubble.is-pending {
+  opacity: 0.92;
+}
+
+.chat-meta {
+  margin-bottom: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.chat-content {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.chat-form {
+  margin-top: 0.9rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.chat-label {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.chat-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 4.5rem;
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid rgba(20, 32, 24, 0.18);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--fg);
+}
+
+.chat-input:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.badge-ai {
+  border-color: rgba(31, 107, 58, 0.4);
+  color: var(--accent-ink);
+}
+
 .crumb {
   margin: 0 0 0.75rem;
 }

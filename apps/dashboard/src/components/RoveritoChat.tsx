@@ -1,0 +1,322 @@
+import type {
+  ConversationMessage,
+  GetMissionConversationResponse,
+  RoveritoSseEvent,
+} from '@agrover/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+
+import {
+  ApiClientError,
+  fetchMissionConversation,
+  postConversationMessageStream,
+} from '../lib/api';
+
+function isRoveritoEvent(value: unknown): value is RoveritoSseEvent {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    (((value as { type: string }).type === 'rovertito.meta') ||
+      (value as { type: string }).type === 'rovertito.status')
+  );
+}
+
+function statusLabel(status: ConversationMessage['status']): string {
+  switch (status) {
+    case 'streaming':
+      return 'generando…';
+    case 'failed':
+      return 'falló';
+    case 'interrupted':
+      return 'interrumpida';
+    default:
+      return 'completa';
+  }
+}
+
+async function consumeSse(
+  response: Response,
+  onEvent: (payload: unknown) => void,
+): Promise<void> {
+  if (!response.body) {
+    throw new Error('La respuesta SSE no incluye cuerpo');
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split('\n\n');
+    buffer = parts.pop() ?? '';
+    for (const part of parts) {
+      const dataLines = part
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trimStart());
+      if (dataLines.length === 0) {
+        continue;
+      }
+      const raw = dataLines.join('\n');
+      if (!raw || raw === '[DONE]') {
+        continue;
+      }
+      try {
+        onEvent(JSON.parse(raw) as unknown);
+      } catch {
+        // Ignorar marcos no JSON.
+      }
+    }
+  }
+}
+
+export function RoveritoChat({ runId }: { runId: string }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const [streamingText, setStreamingText] = useState('');
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const conversationQuery = useQuery({
+    queryKey: ['runs', runId, 'conversation'],
+    queryFn: () => fetchMissionConversation(runId),
+    retry: false,
+  });
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [conversationQuery.data?.conversation.messages.length, streamingText, isStreaming]);
+
+  const sendMessage = useMutation({
+    mutationFn: async (content: string) => {
+      setStreamError(null);
+      setStreamingText('');
+      setIsStreaming(true);
+
+      const optimisticUser: ConversationMessage = {
+        messageId: `local-user-${Date.now()}`,
+        conversationId: conversationQuery.data?.conversation.conversationId ?? 'pending',
+        role: 'user',
+        content,
+        status: 'complete',
+        provenance: null,
+        model: null,
+        usage: null,
+        error: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      queryClient.setQueryData<GetMissionConversationResponse>(
+        ['runs', runId, 'conversation'],
+        (previous) => {
+          if (!previous) {
+            return previous;
+          }
+          return {
+            ...previous,
+            conversation: {
+              ...previous.conversation,
+              messages: [...previous.conversation.messages, optimisticUser],
+            },
+          };
+        },
+      );
+
+      const response = await postConversationMessageStream(runId, content);
+      await consumeSse(response, (payload) => {
+        if (isRoveritoEvent(payload)) {
+          if (payload.type === 'rovertito.status' && payload.status === 'failed') {
+            setStreamError(payload.error?.message ?? 'La generación falló');
+          }
+          return;
+        }
+        if (
+          typeof payload === 'object' &&
+          payload !== null &&
+          (payload as { type?: string }).type === 'TEXT_MESSAGE_CONTENT' &&
+          typeof (payload as { delta?: unknown }).delta === 'string'
+        ) {
+          setStreamingText((current) => current + (payload as { delta: string }).delta);
+        }
+        if (
+          typeof payload === 'object' &&
+          payload !== null &&
+          (payload as { type?: string }).type === 'RUN_ERROR'
+        ) {
+          const message =
+            typeof (payload as { message?: unknown }).message === 'string'
+              ? (payload as { message: string }).message
+              : 'Error del proveedor de IA';
+          setStreamError(message);
+        }
+      });
+    },
+    onSettled: async () => {
+      setIsStreaming(false);
+      setStreamingText('');
+      await queryClient.invalidateQueries({ queryKey: ['runs', runId, 'conversation'] });
+    },
+    onError: (error) => {
+      setIsStreaming(false);
+      setStreamingText('');
+      setStreamError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'No se pudo completar la consulta a RoVertito.',
+      );
+      void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'conversation'] });
+    },
+  });
+
+  const messages = conversationQuery.data?.conversation.messages ?? [];
+  const openaiConfigured = conversationQuery.data?.openaiConfigured ?? false;
+  const model = conversationQuery.data?.model ?? 'gpt-6-luna';
+
+  return (
+    <section className="panel" aria-labelledby="rovertito-heading">
+      <h2 id="rovertito-heading">RoVertito</h2>
+      <p className="meta" style={{ marginTop: 0 }}>
+        Consultas reales sobre los registros de esta ejecución (herramientas de servidor +{' '}
+        <code>{model}</code>). La respuesta es interpretación; no reemplaza mediciones ni POWER.
+      </p>
+
+      {!openaiConfigured && (
+        <div className="link-callout" role="status">
+          <p className="meta" style={{ margin: 0 }}>
+            <span className="badge badge-disconnected">IA no configurada</span> Falta{' '}
+            <code>OPENAI_API_KEY</code> en el Worker. Configurala en{' '}
+            <code>apps/api/.dev.vars</code> para desarrollo local. La misión y el dashboard siguen
+            disponibles.
+          </p>
+        </div>
+      )}
+
+      {conversationQuery.isPending && <p className="meta">Cargando conversación…</p>}
+      {conversationQuery.isError && (
+        <p className="error" role="alert">
+          {conversationQuery.error instanceof ApiClientError
+            ? conversationQuery.error.message
+            : 'No se pudo cargar la conversación.'}
+        </p>
+      )}
+
+      <div className="chat-log" aria-live="polite">
+        {messages.length === 0 && !isStreaming ? (
+          <p className="meta">Todavía no hay mensajes en esta ejecución.</p>
+        ) : (
+          <ul className="chat-messages">
+            {messages.map((message) => (
+              <li
+                key={message.messageId}
+                className={`chat-bubble chat-bubble-${message.role}${message.status !== 'complete' ? ' is-pending' : ''}`}
+              >
+                <div className="chat-meta">
+                  <strong>{message.role === 'user' ? 'Vos' : 'RoVertito'}</strong>
+                  {message.role === 'assistant' && (
+                    <>
+                      {' '}
+                      <span className="badge badge-ai">ai_interpretation</span>{' '}
+                      <span className="badge">{statusLabel(message.status)}</span>
+                    </>
+                  )}
+                </div>
+                <p className="chat-content">{message.content || '…'}</p>
+                {message.error && (
+                  <p className="error" style={{ marginBottom: 0 }}>
+                    {message.error.message}
+                  </p>
+                )}
+                {message.usage && (
+                  <p className="meta" style={{ marginBottom: 0 }}>
+                    Tokens: entrada {message.usage.inputTokens ?? '—'} · salida{' '}
+                    {message.usage.outputTokens ?? '—'} · total{' '}
+                    {message.usage.totalTokens ?? '—'}
+                  </p>
+                )}
+              </li>
+            ))}
+            {isStreaming && streamingText && (
+              <li className="chat-bubble chat-bubble-assistant is-pending">
+                <div className="chat-meta">
+                  <strong>RoVertito</strong> <span className="badge">generando…</span>
+                </div>
+                <p className="chat-content">{streamingText}</p>
+              </li>
+            )}
+          </ul>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {(streamError || sendMessage.isError) && (
+        <p className="error" role="alert">
+          {streamError ??
+            (sendMessage.error instanceof ApiClientError
+              ? sendMessage.error.message
+              : 'Error al consultar.')}{' '}
+          Podés reintentar la consulta; no se promete recuperar cada chunk interrumpido.
+        </p>
+      )}
+
+      <form
+        className="chat-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const content = draft.trim();
+          if (!content || isStreaming || !openaiConfigured) {
+            return;
+          }
+          setDraft('');
+          sendMessage.mutate(content);
+        }}
+      >
+        <label className="chat-label" htmlFor={`rovertito-input-${runId}`}>
+          Preguntá por un parámetro, un resumen de hallazgos o el estado de la ejecución
+        </label>
+        <textarea
+          id={`rovertito-input-${runId}`}
+          className="chat-input"
+          rows={3}
+          value={draft}
+          disabled={isStreaming || !openaiConfigured}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Ej.: ¿Qué avisos hay y qué observaciones los sustentan?"
+        />
+        <div className="button-row">
+          <button
+            type="submit"
+            className="button"
+            disabled={isStreaming || !openaiConfigured || draft.trim().length === 0}
+          >
+            {isStreaming ? 'Generando…' : 'Consultar'}
+          </button>
+          {(streamError ||
+            messages.some((message) => message.status === 'failed' || message.status === 'interrupted')) && (
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={isStreaming || !openaiConfigured || draft.trim().length === 0}
+              onClick={() => {
+                const content = draft.trim() || messages.filter((m) => m.role === 'user').at(-1)?.content;
+                if (!content) {
+                  return;
+                }
+                setDraft(content);
+                sendMessage.mutate(content);
+              }}
+            >
+              Reintentar
+            </button>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}

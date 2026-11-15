@@ -42,6 +42,8 @@
   // ]
   // Secrets (vía `wrangler secret put`, no en este archivo):
   //   OPENAI_API_KEY
+  // Vars opcionales de RoVertito:
+  //   ROVERTITO_MODEL=gpt-6-luna
   // Custom Domains (aprovisionar después):
   // "routes": [{ "pattern": "api.agrover.ar", "custom_domain": true }]
 }
