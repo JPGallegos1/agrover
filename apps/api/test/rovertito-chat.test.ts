@@ -511,3 +511,4 @@ describe('RoVertito integración OpenAI acotada', () => {
     expect(assistant?.usage).not.toBeNull();
   }, 60_000);
 });
+
