@@ -83,7 +83,11 @@ function MissionRunPage() {
       if (state.notices.length > 0) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'notices'] });
       }
-      if (state.confirmedSequence > 0 || state.status === 'completed') {
+      if (
+        state.status === 'running' ||
+        state.status === 'completed' ||
+        state.confirmedSequence > 0
+      ) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
       }
     });

@@ -46,6 +46,7 @@ function mergeNotices(current: MissionNotice[], incoming: MissionNotice[]): Miss
 /**
  * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades.
  * No inventa observaciones ni avisos: sólo refleja lo que el coordinador ya persistió.
+ * Tras `close()`, ignora open/message/close encolados para no mezclar ejecuciones.
  */
 export function connectMissionSocket(
   runId: string,
@@ -64,30 +65,44 @@ export function connectMissionSocket(
     connected: false,
   };
 
-  const emit = () =>
+  const emit = () => {
+    if (closed) {
+      return;
+    }
     onChange({
       ...state,
       observations: [...state.observations],
       notices: [...state.notices],
     });
+  };
 
   const applyMessage = (message: MissionWsServerMessage) => {
+    if (closed) {
+      return;
+    }
     if (message.type === 'snapshot') {
       state.status = message.status;
       state.confirmedSequence = message.confirmedSequence;
       state.totalSequences = message.totalSequences;
-      state.observations = mergeObservations(state.observations, message.observations);
-      state.notices = mergeNotices(state.notices, message.notices ?? []);
+      // Snapshot es la proyección canónica de esta sesión (puede ser vacío).
+      state.observations = message.observations.filter((item) => item.runId === runId);
+      state.notices = (message.notices ?? []).filter((item) => item.runId === runId);
       emit();
       return;
     }
     if (message.type === 'observation') {
+      if (message.observation.runId !== runId) {
+        return;
+      }
       state.observations = mergeObservations(state.observations, [message.observation]);
       state.confirmedSequence = Math.max(state.confirmedSequence, message.observation.sequence);
       emit();
       return;
     }
     if (message.type === 'notice') {
+      if (message.notice.runId !== runId) {
+        return;
+      }
       state.notices = mergeNotices(state.notices, [message.notice]);
       emit();
       return;
@@ -106,12 +121,15 @@ export function connectMissionSocket(
     }
     socket = new WebSocket(missionWebSocketUrl(runId));
     socket.addEventListener('open', () => {
+      if (closed) {
+        return;
+      }
       state.connected = true;
       emit();
       socket?.send(JSON.stringify({ type: 'hello', afterSequence: 0 }));
     });
     socket.addEventListener('message', (event) => {
-      if (typeof event.data !== 'string') {
+      if (closed || typeof event.data !== 'string') {
         return;
       }
       try {
@@ -121,13 +139,17 @@ export function connectMissionSocket(
       }
     });
     socket.addEventListener('close', () => {
+      if (closed) {
+        return;
+      }
       state.connected = false;
       emit();
-      if (!closed) {
-        reconnectTimer = setTimeout(connect, 1_200);
-      }
+      reconnectTimer = setTimeout(connect, 1_200);
     });
     socket.addEventListener('error', () => {
+      if (closed) {
+        return;
+      }
       socket?.close();
     });
   };
@@ -139,8 +161,15 @@ export function connectMissionSocket(
       closed = true;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
       }
-      socket?.close();
+      const active = socket;
+      socket = null;
+      try {
+        active?.close();
+      } catch {
+        // ya cerrado
+      }
     },
   };
 }
