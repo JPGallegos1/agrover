@@ -152,7 +152,7 @@ function MissionRunPage() {
   });
 
   const restartRun = useMutation({
-    mutationFn: () => createMissionRun({ scenarioKey: 'demo-default' }),
+    mutationFn: () => createMissionRun(),
     onSuccess: (run) => {
       void navigate({ to: '/runs/$runId', params: { runId: run.runId } });
     },

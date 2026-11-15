@@ -130,6 +130,10 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
     assertAssociatedMatchSource(damage, damageSource);
     assertAssociatedMatchSource(contingency, contingencySource);
 
+    // La recepción en plataforma no se presenta como el momento de captura de las lecturas.
+    expect(damage.createdAt).not.toBe(damage.associatedMeasurements[0]?.capturedAt);
+    expect(damage.occurredAt).toBe(damage.associatedMeasurements[0]?.capturedAt);
+
     // El guion elige pasos con lecturas missing/invalid para no asociar sólo valores válidos.
     const damageValidities = new Set(damage.associatedMeasurements.map((item) => item.validity));
     const contingencyValidities = new Set(

@@ -177,20 +177,8 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
         await this.ctx.storage.setAlarm(nowWall);
       }
-      // Link canónico desde D1 + observaciones recibidas (no vaciar recepción/ubicaciones).
-      const observationRows = await listObservationsByRun(db, body.runId);
-      const link =
-        run != null
-          ? buildMissionLinkStateFromRows(run, observationRows)
-          : this.fallbackLink(existing, existing.localConfirmedSequence);
-      this.broadcast({
-        type: 'status',
-        runId: body.runId,
-        status: 'running',
-        confirmedSequence: existing.localConfirmedSequence,
-        totalSequences: existing.totalSequences,
-        link,
-      });
+      // Start repetido: no rebroadcast status/link — el estado vivo del cliente ya es la
+      // fuente de verdad; un status con la misma secuencia no debe pisar recepción/ubicación.
       return Response.json({
         ok: true,
         runId: body.runId,
