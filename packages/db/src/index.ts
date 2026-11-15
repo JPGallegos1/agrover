@@ -5,6 +5,7 @@ import * as schema from './schema';
 export * from './findings';
 export * from './mission-runs';
 export * from './observations';
+export * from './power-contexts';
 export * from './schema';
 
 /** Crea el cliente Drizzle sobre el binding D1 del Worker. */

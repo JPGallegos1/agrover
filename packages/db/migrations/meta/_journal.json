@@ -29,6 +29,13 @@
       "when": 1795000000003,
       "tag": "0003_t4_run_link_state",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795000000003,
+      "tag": "0003_t5_power_contexts",
+      "breakpoints": true
     }
   ]
 }
