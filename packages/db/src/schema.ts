@@ -6,6 +6,7 @@ import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core
  *
  * T1 (#4): mission_runs conserva el snapshot de escenario y de rovers iniciales.
  * T2 (#5): cursor canónico (confirmed_sequence / total_sequences) y observaciones idempotentes.
+ * T3 (#6): findings almacena hallazgos agronómicos y contingencias técnicas (payload JSON).
  */
 
 export const missionRuns = sqliteTable('mission_runs', {

@@ -1,4 +1,9 @@
-import type { MissionObservation, MissionRunStatus, MissionWsServerMessage } from '@agrover/contracts';
+import type {
+  MissionNotice,
+  MissionObservation,
+  MissionRunStatus,
+  MissionWsServerMessage,
+} from '@agrover/contracts';
 
 import { missionWebSocketUrl } from './api';
 
@@ -7,6 +12,7 @@ export interface MissionLiveState {
   confirmedSequence: number;
   totalSequences: number | null;
   observations: MissionObservation[];
+  notices: MissionNotice[];
   connected: boolean;
 }
 
@@ -26,9 +32,20 @@ function mergeObservations(
   return [...bySequence.values()].sort((a, b) => a.sequence - b.sequence);
 }
 
+function mergeNotices(current: MissionNotice[], incoming: MissionNotice[]): MissionNotice[] {
+  const byId = new Map<string, MissionNotice>();
+  for (const notice of current) {
+    byId.set(notice.noticeId, notice);
+  }
+  for (const notice of incoming) {
+    byId.set(notice.noticeId, notice);
+  }
+  return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+}
+
 /**
- * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades por secuencia.
- * No inventa observaciones: sólo refleja lo que el coordinador ya persistió.
+ * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades.
+ * No inventa observaciones ni avisos: sólo refleja lo que el coordinador ya persistió.
  */
 export function connectMissionSocket(
   runId: string,
@@ -43,10 +60,16 @@ export function connectMissionSocket(
     confirmedSequence: 0,
     totalSequences: null,
     observations: [],
+    notices: [],
     connected: false,
   };
 
-  const emit = () => onChange({ ...state, observations: [...state.observations] });
+  const emit = () =>
+    onChange({
+      ...state,
+      observations: [...state.observations],
+      notices: [...state.notices],
+    });
 
   const applyMessage = (message: MissionWsServerMessage) => {
     if (message.type === 'snapshot') {
@@ -54,12 +77,18 @@ export function connectMissionSocket(
       state.confirmedSequence = message.confirmedSequence;
       state.totalSequences = message.totalSequences;
       state.observations = mergeObservations(state.observations, message.observations);
+      state.notices = mergeNotices(state.notices, message.notices ?? []);
       emit();
       return;
     }
     if (message.type === 'observation') {
       state.observations = mergeObservations(state.observations, [message.observation]);
       state.confirmedSequence = Math.max(state.confirmedSequence, message.observation.sequence);
+      emit();
+      return;
+    }
+    if (message.type === 'notice') {
+      state.notices = mergeNotices(state.notices, [message.notice]);
       emit();
       return;
     }

@@ -1,4 +1,5 @@
 import type {
+  MissionNotice,
   MissionObservation,
   MissionRunStatus,
   MissionWsClientMessage,
@@ -9,13 +10,16 @@ import type {
 import {
   createDb,
   findMissionRunById,
+  insertFindingIfAbsent,
   insertObservationIfAbsent,
+  listFindingsByRun,
   listObservationsByRun,
   updateMissionRunCursor,
 } from '@agrover/db';
 import { DurableObject } from 'cloudflare:workers';
 
-import { rowToMissionObservation } from '../runs/serialize';
+import { rowToMissionNotice, rowToMissionObservation } from '../runs/serialize';
+import { scriptedNoticeForSequence } from '../simulation/demo-notices';
 import {
   DEMO_MAX_CATCH_UP_STEPS,
   DEMO_STEP_COUNT,
@@ -220,6 +224,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     });
 
     const newlyPersisted: MissionObservation[] = [];
+    const newlyPersistedNotices: MissionNotice[] = [];
     let latestSequence = confirmedSequence;
 
     for (const sequence of sequences) {
@@ -250,6 +255,31 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         // Ya existía (alarma repetida): el cursor igual puede avanzar.
         latestSequence = Math.max(latestSequence, sequence);
       }
+
+      // Avisos del guion: se confirman en D1 con id estable (idempotente ante reintentos).
+      const scripted = scriptedNoticeForSequence({
+        runId: checkpoint.runId,
+        sequence,
+        observationId,
+        payload,
+        scenario,
+        rovers,
+        stepCount: checkpoint.stepCount || DEMO_STEP_COUNT,
+        createdAtIso: receivedAt.toISOString(),
+      });
+      if (scripted) {
+        const noticeRow = await insertFindingIfAbsent(db, {
+          id: scripted.noticeId,
+          runId: checkpoint.runId,
+          observationId,
+          kind: scripted.kind,
+          createdAt: receivedAt,
+          payloadJson: JSON.stringify(scripted),
+        });
+        if (noticeRow) {
+          newlyPersistedNotices.push(rowToMissionNotice(noticeRow));
+        }
+      }
     }
 
     const completed = latestSequence >= checkpoint.totalSequences;
@@ -264,6 +294,9 @@ export class MissionRunCoordinator extends DurableObject<Env> {
 
     for (const observation of newlyPersisted) {
       this.broadcast({ type: 'observation', observation });
+    }
+    for (const notice of newlyPersistedNotices) {
+      this.broadcast({ type: 'notice', notice });
     }
 
     if (completed) {
@@ -306,6 +339,8 @@ export class MissionRunCoordinator extends DurableObject<Env> {
 
     const rows = await listObservationsByRun(db, runId, afterSequence);
     const observations = rows.map(rowToMissionObservation);
+    const noticeRows = await listFindingsByRun(db, runId);
+    const notices = noticeRows.map(rowToMissionNotice);
     const status = (run.status as MissionRunStatus) || 'pending';
 
     this.send(ws, {
@@ -315,6 +350,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       confirmedSequence: run.confirmedSequence ?? 0,
       totalSequences: run.totalSequences ?? null,
       observations,
+      notices,
     });
   }
 

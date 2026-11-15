@@ -1,12 +1,15 @@
 import type {
+  MissionNotice,
+  MissionNoticeKind,
   MissionObservation,
   MissionRunDetail,
   MissionRunStatus,
+  NoticeRecipient,
   RepresentedRover,
   RoverSamplePayload,
   ScenarioContext,
 } from '@agrover/contracts';
-import type { MissionRunRow, ObservationRow } from '@agrover/db';
+import type { FindingRow, MissionRunRow, ObservationRow } from '@agrover/db';
 
 function isMissionRunStatus(value: string): value is MissionRunStatus {
   return (
@@ -16,6 +19,14 @@ function isMissionRunStatus(value: string): value is MissionRunStatus {
     value === 'completed' ||
     value === 'failed'
   );
+}
+
+function isMissionNoticeKind(value: string): value is MissionNoticeKind {
+  return value === 'visible_damage_indication' || value === 'technical_contingency';
+}
+
+function isNoticeRecipient(value: string): value is NoticeRecipient {
+  return value === 'agronomist' || value === 'operations';
 }
 
 export function rowToMissionRunDetail(row: MissionRunRow): MissionRunDetail {
@@ -45,5 +56,29 @@ export function rowToMissionObservation(row: ObservationRow): MissionObservation
     capturedAt: row.capturedAt.toISOString(),
     receivedAt: (row.receivedAt ?? row.capturedAt).toISOString(),
     payload,
+  };
+}
+
+export function rowToMissionNotice(row: FindingRow): MissionNotice {
+  const payload = JSON.parse(row.payloadJson) as MissionNotice;
+  const kind = isMissionNoticeKind(row.kind)
+    ? row.kind
+    : isMissionNoticeKind(payload.kind)
+      ? payload.kind
+      : 'visible_damage_indication';
+  const recipient = isNoticeRecipient(payload.recipient)
+    ? payload.recipient
+    : kind === 'technical_contingency'
+      ? 'operations'
+      : 'agronomist';
+
+  return {
+    ...payload,
+    noticeId: row.id,
+    runId: row.runId,
+    kind,
+    recipient,
+    observationId: row.observationId ?? payload.observationId ?? null,
+    createdAt: row.createdAt.toISOString(),
   };
 }

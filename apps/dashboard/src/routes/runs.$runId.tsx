@@ -1,12 +1,14 @@
-import type { MissionObservation, MissionRunStatus } from '@agrover/contracts';
+import type { MissionNotice, MissionObservation, MissionRunStatus } from '@agrover/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 
 import { MissionMap } from '../components/MissionMap';
+import { NoticeReview } from '../components/NoticeReview';
 import {
   ApiClientError,
   createMissionRun,
+  fetchMissionNotices,
   fetchMissionObservations,
   fetchMissionRun,
   startMissionRun,
@@ -45,8 +47,17 @@ function MissionRunPage() {
     enabled: Boolean(runQuery.data),
   });
 
+  const noticesQuery = useQuery({
+    queryKey: ['runs', runId, 'notices'],
+    queryFn: () => fetchMissionNotices(runId),
+    retry: false,
+    enabled: Boolean(runQuery.data),
+  });
+
   const [liveStatus, setLiveStatus] = useState<MissionRunStatus | null>(null);
   const [liveObservations, setLiveObservations] = useState<MissionObservation[]>([]);
+  const [liveNotices, setLiveNotices] = useState<MissionNotice[]>([]);
+  const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
 
   useEffect(() => {
@@ -57,6 +68,10 @@ function MissionRunPage() {
       }
       if (state.observations.length > 0) {
         setLiveObservations(state.observations);
+      }
+      if (state.notices.length > 0) {
+        setLiveNotices(state.notices);
+        void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'notices'] });
       }
       if (state.confirmedSequence > 0 || state.status === 'completed') {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
@@ -87,6 +102,20 @@ function MissionRunPage() {
     }
     return observationsQuery.data?.observations ?? [];
   }, [liveObservations, observationsQuery.data]);
+
+  const notices = useMemo(() => {
+    if (liveNotices.length > 0) {
+      return liveNotices;
+    }
+    return noticesQuery.data?.notices ?? [];
+  }, [liveNotices, noticesQuery.data]);
+
+  const selectedNotice = useMemo(() => {
+    if (selectedNoticeId) {
+      return notices.find((notice) => notice.noticeId === selectedNoticeId) ?? null;
+    }
+    return notices[0] ?? null;
+  }, [notices, selectedNoticeId]);
 
   const status = liveStatus ?? runQuery.data?.status ?? null;
 
@@ -243,6 +272,52 @@ function MissionRunPage() {
                 longitude: runQuery.data.scenario.zone.longitude,
               }}
             />
+          </section>
+
+          <section className="panel" aria-labelledby="notices-heading">
+            <h2 id="notices-heading">Hallazgos y contingencias</h2>
+            <p className="meta" style={{ marginTop: 0 }}>
+              Supervisión por excepciones: los avisos agronómicos se dirigen al agrónomo y los
+              técnicos al responsable operativo. La misma persona puede revisar ambos sin un
+              sistema comercial de usuarios.
+            </p>
+            {notices.length === 0 ? (
+              <p className="meta">
+                Todavía no hay avisos confirmados. Al avanzar la simulación aparecerán un indicio
+                de daño visible y una contingencia técnica.
+              </p>
+            ) : (
+              <>
+                <ul className="notice-list">
+                  {notices.map((notice) => {
+                    const active =
+                      (selectedNoticeId ?? notices[0]?.noticeId) === notice.noticeId;
+                    return (
+                      <li key={notice.noticeId}>
+                        <button
+                          type="button"
+                          className={`notice-list-item${active ? ' is-active' : ''}`}
+                          onClick={() => setSelectedNoticeId(notice.noticeId)}
+                        >
+                          <span className={`badge badge-recipient-${notice.recipient}`}>
+                            {notice.recipient === 'agronomist'
+                              ? 'Agrónomo'
+                              : 'Responsable operativo'}
+                          </span>{' '}
+                          <strong>{notice.title}</strong>
+                          <span className="meta">
+                            {' '}
+                            · {new Date(notice.occurredAt).toLocaleTimeString()} ·{' '}
+                            {notice.roverLabel}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {selectedNotice && <NoticeReview notice={selectedNotice} />}
+              </>
+            )}
           </section>
 
           <section className="panel" aria-labelledby="telemetry-heading">

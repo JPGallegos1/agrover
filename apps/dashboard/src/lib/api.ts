@@ -2,7 +2,9 @@ import type {
   ApiErrorBody,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
+  ListNoticesResponse,
   ListObservationsResponse,
+  MissionNotice,
   MissionRunDetail,
 } from '@agrover/contracts';
 
@@ -73,6 +75,34 @@ export async function fetchMissionObservations(
     throw await readError(response);
   }
   return (await response.json()) as ListObservationsResponse;
+}
+
+export async function fetchMissionNotices(runId: string): Promise<ListNoticesResponse> {
+  const response = await fetch(`${apiBase}/runs/${encodeURIComponent(runId)}/notices`);
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as ListNoticesResponse;
+}
+
+export async function fetchMissionNotice(
+  runId: string,
+  noticeId: string,
+): Promise<MissionNotice> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/notices/${encodeURIComponent(noticeId)}`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as MissionNotice;
+}
+
+export function evidenceContentUrl(contentPath: string): string {
+  if (contentPath.startsWith('http://') || contentPath.startsWith('https://')) {
+    return contentPath;
+  }
+  return `${apiBase}${contentPath.startsWith('/') ? '' : '/'}${contentPath}`;
 }
 
 export function missionWebSocketUrl(runId: string): string {
