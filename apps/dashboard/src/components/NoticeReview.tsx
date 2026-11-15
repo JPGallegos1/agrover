@@ -1,6 +1,13 @@
 import type { EventAnalysis, MissionNotice, NoticeRecipient } from '@agrover/contracts';
 
 import { evidenceContentUrl } from '../lib/api';
+import {
+  analysisDisplayCode,
+  evidenceDisplayCode,
+  noticeDisplayCode,
+} from '../lib/display-codes';
+import { FIELD_COPY } from '../lib/field-copy';
+import { TechnicalIds } from './TechnicalIds';
 
 function recipientLabel(recipient: NoticeRecipient): string {
   return recipient === 'agronomist' ? 'Agrónomo' : 'Responsable operativo';
@@ -25,13 +32,13 @@ function validityLabel(validity: MissionNotice['associatedMeasurements'][number]
 function analysisStatusLabel(status: EventAnalysis['status']): string {
   switch (status) {
     case 'pending':
-      return 'pendiente';
+      return 'Pendiente';
     case 'running':
-      return 'en curso';
+      return 'En curso';
     case 'complete':
-      return 'completo';
+      return 'Completo';
     case 'failed':
-      return 'fallido';
+      return 'No disponible';
     default:
       return status;
   }
@@ -50,6 +57,8 @@ export function NoticeReview({
   onRetryAnalysis?: () => void;
   retryPending?: boolean;
 }) {
+  const code = noticeDisplayCode(notice.noticeId, notice.recipient);
+
   return (
     <article className="notice-detail" aria-labelledby={`notice-${notice.noticeId}-title`}>
       <header className="notice-detail-header">
@@ -57,7 +66,8 @@ export function NoticeReview({
           <span className={`badge badge-recipient-${notice.recipient}`}>
             Destinatario: {recipientLabel(notice.recipient)}
           </span>{' '}
-          <span className="badge">{kindLabel(notice.kind)}</span>
+          <span className="badge">{kindLabel(notice.kind)}</span>{' '}
+          <span className="badge">{code}</span>
         </p>
         <h3 id={`notice-${notice.noticeId}-title`} className="subheading">
           {notice.title}
@@ -72,22 +82,20 @@ export function NoticeReview({
       <dl className="facts">
         <div>
           <dt>Origen</dt>
-          <dd>
-            {notice.roverLabel} (<code>{notice.roverId}</code>)
-          </dd>
+          <dd>{notice.roverLabel}</dd>
         </div>
         <div>
           <dt>Ubicación</dt>
-          <dd>
+          <dd className="tabular-nums">
             {notice.position.latitude.toFixed(5)}, {notice.position.longitude.toFixed(5)}
           </dd>
         </div>
         <div>
-          <dt>Captura (momento simulado)</dt>
+          <dt>Captura</dt>
           <dd>{new Date(notice.occurredAt).toLocaleString()}</dd>
         </div>
         <div>
-          <dt>Recepción en plataforma</dt>
+          <dt>Recepción</dt>
           <dd>
             {new Date(notice.createdAt).toLocaleString()}
             {notice.delayedDelivery ? (
@@ -98,13 +106,21 @@ export function NoticeReview({
             ) : null}
           </dd>
         </div>
-        <div>
-          <dt>Registro</dt>
-          <dd>
-            <code>{notice.noticeId}</code>
-          </dd>
-        </div>
       </dl>
+
+      <TechnicalIds
+        entries={[
+          { label: 'noticeId', value: notice.noticeId },
+          { label: 'roverId', value: notice.roverId },
+          ...(notice.observationId
+            ? [{ label: 'observationId', value: notice.observationId }]
+            : []),
+          ...(analysis ? [{ label: 'analysisId', value: analysis.analysisId }] : []),
+          ...(notice.evidence
+            ? [{ label: 'evidenceId', value: notice.evidence.evidenceId }]
+            : []),
+        ]}
+      />
 
       {notice.evidence && (
         <section aria-labelledby={`notice-${notice.noticeId}-evidence`}>
@@ -112,18 +128,16 @@ export function NoticeReview({
             Evidencia visual
           </h4>
           <p className="meta" style={{ marginTop: 0 }}>
-            <span className="badge badge-synthetic">procedencia sintética</span> {notice.evidence.caption}
+            {FIELD_COPY.evidenceCaption}
           </p>
-          <p className="meta">{notice.evidence.sourceNote}</p>
           <figure className="evidence-figure">
             <img
               src={evidenceContentUrl(notice.evidence.contentPath)}
-              alt={notice.evidence.caption}
+              alt={FIELD_COPY.evidenceCaption}
               className="evidence-image"
             />
             <figcaption className="meta">
-              Referencia canónica <code>{notice.evidence.evidenceId}</code> · objeto{' '}
-              <code>{notice.evidence.objectKey}</code>
+              {evidenceDisplayCode(notice.evidence.evidenceId)}
             </figcaption>
           </figure>
         </section>
@@ -144,14 +158,15 @@ export function NoticeReview({
               <li key={`${reading.observationId}:${reading.measurementKey}`}>
                 <strong>{reading.label}</strong>
                 {reading.unit ? ` (${reading.unit})` : ''}:{' '}
-                {reading.validity === 'valid' ? reading.value : '—'}{' '}
+                <span className="tabular-nums">
+                  {reading.validity === 'valid' ? reading.value : '—'}
+                </span>{' '}
                 <span className={`badge badge-${reading.validity}`}>
                   {validityLabel(reading.validity)}
                 </span>
                 <span className="meta">
                   {' '}
-                  · captura {new Date(reading.capturedAt).toLocaleString()} · punto{' '}
-                  {reading.position.latitude.toFixed(5)}, {reading.position.longitude.toFixed(5)}
+                  · captura {new Date(reading.capturedAt).toLocaleString()}
                 </span>
               </li>
             ))}
@@ -167,8 +182,7 @@ export function NoticeReview({
           <p style={{ marginTop: 0 }}>{notice.serviceEffect.summary}</p>
           {notice.serviceEffect.pendingSectorLabel && (
             <p className="meta">
-              Sector pendiente:{' '}
-              <strong>{notice.serviceEffect.pendingSectorLabel}</strong>
+              Sector pendiente: <strong>{notice.serviceEffect.pendingSectorLabel}</strong>
             </p>
           )}
         </section>
@@ -186,7 +200,7 @@ export function NoticeReview({
             <p className="meta">Todavía no hay análisis registrado para este aviso.</p>
             {onRetryAnalysis && (
               <p>
-                <button type="button" onClick={onRetryAnalysis} disabled={retryPending}>
+                <button type="button" className="button" onClick={onRetryAnalysis} disabled={retryPending}>
                   {retryPending ? 'Solicitando…' : 'Solicitar análisis'}
                 </button>
               </p>
@@ -196,10 +210,7 @@ export function NoticeReview({
           <>
             <p className="meta">
               <span className="badge">estado: {analysisStatusLabel(analysis.status)}</span>{' '}
-              {analysis.provenance === 'ai_interpretation' && (
-                <span className="badge">procedencia ai_interpretation</span>
-              )}{' '}
-              <code>{analysis.analysisId}</code>
+              <span className="badge">{analysisDisplayCode(analysis.analysisId)}</span>
             </p>
             {analysis.status === 'complete' && analysis.content && (
               <p style={{ whiteSpace: 'pre-wrap' }}>{analysis.content}</p>
@@ -209,21 +220,22 @@ export function NoticeReview({
             )}
             {analysis.status === 'failed' && (
               <p className="error" role="alert">
-                {analysis.error?.message ?? 'El análisis falló.'}
-                {analysis.error?.code ? ` (${analysis.error.code})` : ''}
+                {FIELD_COPY.analysisUnavailable}
               </p>
             )}
             {openaiConfigured === false && analysis.status !== 'complete' && (
-              <p className="meta">
-                OPENAI_API_KEY no está configurada en el Worker; podés reintentar cuando esté
-                disponible.
-              </p>
+              <p className="meta">{FIELD_COPY.rovertitoUnavailable}</p>
             )}
             {onRetryAnalysis &&
               (analysis.status === 'failed' || analysis.status === 'pending') && (
                 <p>
-                  <button type="button" onClick={onRetryAnalysis} disabled={retryPending}>
-                    {retryPending ? 'Reintentando…' : 'Reintentar análisis'}
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={onRetryAnalysis}
+                    disabled={retryPending}
+                  >
+                    {retryPending ? 'Reintentando…' : FIELD_COPY.retryAnalysis}
                   </button>
                 </p>
               )}

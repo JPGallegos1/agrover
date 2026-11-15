@@ -9,10 +9,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 
+import { AboutData } from '../components/AboutData';
+import { EventTimeline } from '../components/EventTimeline';
+import { KpiStrip } from '../components/KpiStrip';
 import { MissionMap } from '../components/MissionMap';
+import { MissionTopbar } from '../components/MissionTopbar';
 import { NoticeReview } from '../components/NoticeReview';
 import { PowerContextPanel } from '../components/PowerContextPanel';
 import { RoveritoChat } from '../components/RoveritoChat';
+import { TechnicalIds } from '../components/TechnicalIds';
 import { WhatsAppSimulated } from '../components/WhatsAppSimulated';
 import {
   ApiClientError,
@@ -25,7 +30,11 @@ import {
   retryEventAnalysis,
   startMissionRun,
 } from '../lib/api';
+import { missionDisplayCode, noticeDisplayCode } from '../lib/display-codes';
+import { FIELD_COPY } from '../lib/field-copy';
 import { connectMissionSocket } from '../lib/mission-socket';
+import { LOTE_DISPLAY_NAME } from '../lib/plot';
+import { mergeMissionStatus, roverStatusLabel, runStatusLabel } from '../lib/status-labels';
 
 export const Route = createFileRoute('/runs/$runId')({
   component: MissionRunPage,
@@ -55,7 +64,6 @@ function formatAge(ageMs: number | null | undefined): string {
 }
 
 function isDelayedDelivery(observation: MissionObservation): boolean {
-  // Flag explícito del coordinador; no comparar reloj simulado vs pared.
   return observation.delayedDelivery === true;
 }
 
@@ -119,7 +127,6 @@ function MissionRunPage() {
   }, []);
 
   useEffect(() => {
-    // Sesión activa: ignora callbacks de un socket ya cerrado al cambiar de runId.
     let active = true;
     setLiveStatus(null);
     setLiveObservations([]);
@@ -134,13 +141,12 @@ function MissionRunPage() {
         return;
       }
       setSocketConnected(state.connected);
+      // Merge monotónico: un emit con pending no debe pisar running del start HTTP.
       if (state.status) {
-        setLiveStatus(state.status);
+        setLiveStatus((previous) => mergeMissionStatus(previous, state.status));
       }
-      // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
       setLiveObservations(state.observations.filter((item) => item.runId === runId));
       setLiveNotices(state.notices.filter((item) => item.runId === runId));
-      // Incluye snapshot (también vacío) para no conservar analyses de otra ejecución/reconexión.
       setLiveAnalyses(state.analyses.filter((item) => item.runId === runId));
       if (state.analyses.some((item) => item.runId === runId)) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'analyses'] });
@@ -170,7 +176,7 @@ function MissionRunPage() {
   const startRun = useMutation({
     mutationFn: () => startMissionRun(runId),
     onSuccess: (detail) => {
-      setLiveStatus(detail.status);
+      setLiveStatus((previous) => mergeMissionStatus(previous, detail.status));
       void queryClient.setQueryData(['runs', runId], detail);
       void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'observations'] });
     },
@@ -230,8 +236,6 @@ function MissionRunPage() {
   }, [liveNotices, noticesQuery.data]);
 
   const analyses = useMemo(() => {
-    // Fusionar REST + WS por noticeId y updatedAt: un pending vivo no debe ocultar
-    // un complete recuperado por polling tras reconexión.
     const byNotice = new Map<string, EventAnalysis>();
     for (const item of [...(analysesQuery.data?.analyses ?? []), ...liveAnalyses]) {
       const previous = byNotice.get(item.noticeId);
@@ -259,7 +263,7 @@ function MissionRunPage() {
     return analyses.find((item) => item.noticeId === selectedNotice.noticeId) ?? null;
   }, [analyses, selectedNotice]);
 
-  const status = liveStatus ?? runQuery.data?.status ?? null;
+  const status = mergeMissionStatus(liveStatus, runQuery.data?.status ?? null);
   const link = liveLink ?? runQuery.data?.link ?? observationsQuery.data?.link ?? null;
   const linkDisconnected = link?.status === 'disconnected';
   const lastReceivedAgeMs =
@@ -278,226 +282,229 @@ function MissionRunPage() {
     return [...map.values()];
   }, [observations]);
 
+  const isLive = status === 'running' && !linkDisconnected;
+
   return (
-    <>
+    <div className="mission-layout">
       <p className="crumb">
-        <Link to="/">← Inicio</Link>
-      </p>
-      <h1>Ejecución de misión</h1>
-      <p className="lede">
-        Identidad <code>{runId}</code>. Recorrido y mediciones llegan desde la API/D1; el WebSocket
-        sólo anuncia novedades ya recibidas por la plataforma.
+        <Link to="/">← Operaciones</Link>
       </p>
 
-      {runQuery.isPending && <p className="meta">Cargando ejecución…</p>}
+      {runQuery.isPending && <p className="meta">Cargando misión…</p>}
 
       {runQuery.isError && (
         <div className="panel" role="alert">
           <p className="error" style={{ margin: 0 }}>
             {runQuery.error instanceof ApiClientError
               ? runQuery.error.message
-              : 'No se pudo recuperar la ejecución.'}
+              : 'No se pudo recuperar la misión.'}
           </p>
         </div>
       )}
 
       {runQuery.data && (
         <>
-          <nav className="run-jump-nav" aria-label="Secciones de la ejecución">
+          <MissionTopbar
+            runId={runId}
+            status={status}
+            link={link}
+            socketConnected={socketConnected}
+            live={isLive}
+          />
+
+          <nav className="run-jump-nav" aria-label="Secciones de la misión">
+            <a href="#map-heading">Mapa</a>
             <a href="#hallazgos-contingencias">Hallazgos</a>
-            <a href="#whatsapp-simulado">WhatsApp simulado</a>
+            <a href="#alertas-equipo">Alertas del equipo</a>
             <a href="#rovertito-heading">RoVertito</a>
-            <a href="#map-heading">Recorrido</a>
           </nav>
 
-          <section className="panel" aria-labelledby="run-controls-heading">
-            <h2 id="run-controls-heading">Controles</h2>
-            <p className="meta" style={{ marginTop: 0 }}>
-              Canal en vivo:{' '}
-              <span className="badge">{socketConnected ? 'conectado' : 'reconectando…'}</span>
-            </p>
-            <div className="button-row">
-              {(status === 'pending' || status === 'paused') && (
+          <section className="panel mission-controls" aria-labelledby="run-controls-heading">
+            <div className="mission-controls-row">
+              <div>
+                <h2 id="run-controls-heading">{missionDisplayCode(runId)}</h2>
+                <p className="meta" style={{ margin: 0 }}>
+                  {LOTE_DISPLAY_NAME} · {runStatusLabel(status)}
+                </p>
+              </div>
+              <div className="button-row">
+                {(status === 'pending' || status === 'paused') && (
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={startRun.isPending}
+                    onClick={() => startRun.mutate()}
+                  >
+                    {startRun.isPending ? FIELD_COPY.startingTraverse : FIELD_COPY.startTraverse}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="button"
-                  disabled={startRun.isPending}
-                  onClick={() => startRun.mutate()}
+                  className="button button-secondary"
+                  disabled={restartRun.isPending}
+                  onClick={() => restartRun.mutate()}
                 >
-                  {startRun.isPending ? 'Iniciando…' : 'Iniciar simulación'}
+                  {restartRun.isPending ? FIELD_COPY.creatingMission : FIELD_COPY.newMissionAgain}
                 </button>
-              )}
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={restartRun.isPending}
-                onClick={() => restartRun.mutate()}
-              >
-                {restartRun.isPending ? 'Reiniciando…' : 'Reiniciar (nueva ejecución)'}
-              </button>
+              </div>
             </div>
             {startRun.isError && (
               <p className="error" role="alert">
                 {startRun.error instanceof ApiClientError
                   ? startRun.error.message
-                  : 'No se pudo iniciar la simulación.'}
+                  : 'No se pudo iniciar el recorrido.'}
               </p>
             )}
             {restartRun.isError && (
               <p className="error" role="alert">
                 {restartRun.error instanceof ApiClientError
                   ? restartRun.error.message
-                  : 'No se pudo crear la nueva ejecución.'}
+                  : 'No se pudo crear la nueva misión.'}
               </p>
             )}
-            <p className="meta">
-              Reiniciar crea un <code>runId</code> distinto y conserva el historial de esta ejecución.
-            </p>
+            <TechnicalIds
+              entries={[
+                { label: 'runId', value: runQuery.data.runId },
+                { label: 'scenarioKey', value: runQuery.data.scenario.key },
+                {
+                  label: 'confirmedSequence',
+                  value: String(runQuery.data.confirmedSequence),
+                },
+              ]}
+            />
           </section>
 
-          <section className="panel" aria-labelledby="run-identity-heading">
-            <h2 id="run-identity-heading">Identidad y estado</h2>
-            <dl className="facts">
-              <div>
-                <dt>runId</dt>
-                <dd>
-                  <code>{runQuery.data.runId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Estado</dt>
-                <dd>
-                  <span className="badge">{status}</span>
-                </dd>
-              </div>
-              <div>
-                <dt>Enlace rover</dt>
-                <dd>
-                  <span
-                    className={`badge${linkDisconnected ? ' badge-disconnected' : ' badge-connected'}`}
-                  >
-                    {linkDisconnected ? 'desconectado' : 'conectado'}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt>Secuencia confirmada</dt>
-                <dd>
-                  {runQuery.data.confirmedSequence}
-                  {runQuery.data.totalSequences != null
-                    ? ` / ${runQuery.data.totalSequences}`
-                    : ''}
-                </dd>
-              </div>
-              <div>
-                <dt>Actualizada</dt>
-                <dd>{new Date(runQuery.data.updatedAt).toLocaleString()}</dd>
-              </div>
-            </dl>
+          <KpiStrip observations={observations} link={link} noticeCount={notices.length} />
+
+          <section className="panel map-panel" aria-labelledby="map-heading">
+            <h2 id="map-heading">Mapa satelital del lote</h2>
+            <MissionMap
+              observations={observations}
+              notices={notices}
+              link={link}
+              zoneCenter={{
+                latitude: runQuery.data.scenario.zone.latitude,
+                longitude: runQuery.data.scenario.zone.longitude,
+              }}
+            />
           </section>
 
-          <section className="panel" aria-labelledby="link-heading">
-            <h2 id="link-heading">Comunicación con la fuente</h2>
-            <p className="meta" style={{ marginTop: 0 }}>
-              El corte simulado es del T.A.T.U., no de la plataforma. La misión predefinida puede
-              seguir capturando; el dashboard sólo muestra lo ya recibido.
-            </p>
-            <dl className="facts">
-              <div>
-                <dt>Estado del enlace</dt>
-                <dd>
-                  <span
-                    className={`badge${linkDisconnected ? ' badge-disconnected' : ' badge-connected'}`}
-                  >
-                    {linkDisconnected ? 'desconectado' : 'conectado'}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt>Antigüedad de la última recepción</dt>
-                <dd>{formatAge(lastReceivedAgeMs)}</dd>
-              </div>
-              <div>
-                <dt>Capturas pendientes del rover</dt>
-                <dd>{link?.pendingCaptureCount ?? 0}</dd>
-              </div>
-              <div>
-                <dt>Secuencia en fuente</dt>
-                <dd>{link?.sourceSequence ?? 0}</dd>
-              </div>
-            </dl>
-            {linkDisconnected && (
+          {linkDisconnected && (
+            <section className="panel link-callout-panel" aria-labelledby="link-heading">
+              <h2 id="link-heading">Corte de enlace</h2>
               <div className="link-callout" role="status">
                 <p className="meta" style={{ margin: 0 }}>
                   Sin datos recientes del rover. Lo que sigue es la{' '}
-                  <strong>última ubicación conocida</strong>, no la posición actual.
+                  <strong>última ubicación conocida</strong>, no la posición actual. Antigüedad:{' '}
+                  <span className="tabular-nums">{formatAge(lastReceivedAgeMs)}</span>.
                 </p>
                 {(link?.lastKnownByRover.length ?? 0) === 0 ? (
                   <p className="meta">Todavía no hubo ninguna recepción confirmada.</p>
                 ) : (
                   <ul className="list">
-                    {link?.lastKnownByRover.map((fix) => (
-                      <li key={fix.roverId}>
-                        <strong>{fix.roverLabel}</strong>: {fix.position.latitude.toFixed(5)},{' '}
-                        {fix.position.longitude.toFixed(5)} · captura{' '}
-                        {new Date(fix.capturedAt).toLocaleTimeString()} · recibida{' '}
-                        {new Date(fix.receivedAt).toLocaleTimeString()} · antigüedad{' '}
-                        {formatAge(Math.max(0, nowMs - new Date(fix.receivedAt).getTime()))}
+                    {link?.lastKnownByRover.map((known) => (
+                      <li key={known.roverId}>
+                        <strong>{known.roverLabel}</strong>:{' '}
+                        <span className="tabular-nums">
+                          {known.position.latitude.toFixed(5)},{' '}
+                          {known.position.longitude.toFixed(5)}
+                        </span>{' '}
+                        · captura {new Date(known.capturedAt).toLocaleTimeString()} · recibida{' '}
+                        {new Date(known.receivedAt).toLocaleTimeString()}
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          <section className="panel" aria-labelledby="scenario-heading">
-            <h2 id="scenario-heading">Escenario</h2>
-            <p className="meta" style={{ marginTop: 0 }}>
-              <span className="badge badge-synthetic">procedencia sintética</span>{' '}
-              {runQuery.data.scenario.name} (<code>{runQuery.data.scenario.key}</code>). Las
-              mediciones locales del recorrido son sintéticas; los antecedentes POWER de abajo son
-              regionales reales y no se presentan como lecturas del rover.
-            </p>
-            <dl className="facts">
-              <div>
-                <dt>Cultivo</dt>
-                <dd>{runQuery.data.scenario.crop}</dd>
-              </div>
-              <div>
-                <dt>Estadio</dt>
-                <dd>{runQuery.data.scenario.growthStage}</dd>
-              </div>
-              <div>
-                <dt>Zona</dt>
-                <dd>
-                  {runQuery.data.scenario.zone.label} (
-                  {runQuery.data.scenario.zone.latitude.toFixed(4)},{' '}
-                  {runQuery.data.scenario.zone.longitude.toFixed(4)})
-                </dd>
-              </div>
-              <div>
-                <dt>Período</dt>
-                <dd>
-                  {runQuery.data.scenario.period.startDate} → {runQuery.data.scenario.period.endDate}
-                </dd>
-              </div>
-            </dl>
-          </section>
+          <div className="mission-grid">
+            <EventTimeline observations={observations} notices={notices} />
+
+            <section className="panel" aria-labelledby="rovers-heading">
+              <h2 id="rovers-heading">
+                {linkDisconnected ? 'Última información conocida' : 'Ficha de cada rover'}
+              </h2>
+              {latestByRover.length === 0 ? (
+                <p className="meta" style={{ marginTop: 0 }}>
+                  Todavía no hay muestras confirmadas. Iniciá el recorrido para ver el avance.
+                </p>
+              ) : (
+                <ul className="rover-cards">
+                  {latestByRover.map((observation) => (
+                    <li key={observation.roverId}>
+                      <h3 className="subheading">{observation.payload.roverLabel}</h3>
+                      <dl className="facts">
+                        <div>
+                          <dt>Batería</dt>
+                          <dd className="tabular-nums">
+                            {observation.payload.batteryPercent}%
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Estado</dt>
+                          <dd>
+                            <span className="badge">
+                              {roverStatusLabel(observation.payload.roverStatus)}
+                            </span>
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>
+                            {linkDisconnected ? FIELD_COPY.lastKnown : 'Posición'}
+                          </dt>
+                          <dd className="tabular-nums">
+                            {observation.payload.position.latitude.toFixed(5)},{' '}
+                            {observation.payload.position.longitude.toFixed(5)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Captura</dt>
+                          <dd>{new Date(observation.capturedAt).toLocaleString()}</dd>
+                        </div>
+                      </dl>
+                      <h4 className="subheading">Lecturas</h4>
+                      <ul className="list">
+                        {observation.payload.measurements.map((reading) => (
+                          <li key={reading.key}>
+                            <strong>{reading.label}</strong>
+                            {reading.unit ? ` (${reading.unit})` : ''}:{' '}
+                            <span className="tabular-nums">
+                              {reading.validity === 'valid' ? reading.value : '—'}
+                            </span>{' '}
+                            <span className={`badge badge-${reading.validity}`}>
+                              {validityLabel(reading.validity)}
+                            </span>
+                            {isDelayedDelivery(observation) ? (
+                              <>
+                                {' '}
+                                <span className="badge badge-delayed">entrega tardía</span>
+                              </>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
 
           {powerQuery.isPending && (
-            <p className="meta">Consultando antecedentes regionales NASA POWER…</p>
+            <p className="meta">Consultando contexto climático regional…</p>
           )}
           {powerQuery.isError && (
             <section className="panel" aria-labelledby="power-error-heading">
-              <h2 id="power-error-heading">Antecedentes regionales (NASA POWER)</h2>
+              <h2 id="power-error-heading">{FIELD_COPY.climateTitle}</h2>
               <div className="link-callout" role="status">
                 <p className="meta" style={{ margin: 0 }}>
                   No se pudo obtener el contexto externo
                   {powerQuery.error instanceof ApiClientError
                     ? `: ${powerQuery.error.message}`
                     : '.'}{' '}
-                  La misión sintética sigue disponible; no se inventan valores meteorológicos.
+                  La misión sigue disponible; no se inventan valores meteorológicos.
                 </p>
               </div>
             </section>
@@ -514,17 +521,6 @@ function MissionRunPage() {
             link={link}
           />
 
-          <section className="panel" aria-labelledby="map-heading">
-            <h2 id="map-heading">Recorrido</h2>
-            <MissionMap
-              observations={observations}
-              zoneCenter={{
-                latitude: runQuery.data.scenario.zone.latitude,
-                longitude: runQuery.data.scenario.zone.longitude,
-              }}
-            />
-          </section>
-
           <section
             id="hallazgos-contingencias"
             className="panel"
@@ -532,14 +528,13 @@ function MissionRunPage() {
           >
             <h2 id="notices-heading">Hallazgos y contingencias</h2>
             <p className="meta" style={{ marginTop: 0 }}>
-              Supervisión por excepciones: los avisos agronómicos se dirigen al agrónomo y los
-              técnicos al responsable operativo. La misma persona puede revisar ambos sin un
-              sistema comercial de usuarios.
+              Supervisión por excepciones: avisos agronómicos al agrónomo y técnicos al
+              responsable operativo.
             </p>
             {notices.length === 0 ? (
               <p className="meta">
-                Todavía no hay avisos confirmados. Al avanzar la simulación aparecerán un indicio
-                de daño visible y una contingencia técnica.
+                Todavía no hay avisos confirmados. Al avanzar el recorrido aparecerán un
+                indicio de daño visible y una contingencia técnica.
               </p>
             ) : (
               <>
@@ -559,14 +554,14 @@ function MissionRunPage() {
                               ? 'Agrónomo'
                               : 'Responsable operativo'}
                           </span>{' '}
+                          <span className="badge">
+                            {noticeDisplayCode(notice.noticeId, notice.recipient)}
+                          </span>{' '}
                           <strong>{notice.title}</strong>
                           <span className="meta">
                             {' '}
-                            · captura {new Date(notice.occurredAt).toLocaleTimeString()}
-                            {notice.delayedDelivery
-                              ? ` · recepción ${new Date(notice.createdAt).toLocaleTimeString()}`
-                              : ''}{' '}
-                            · {notice.roverLabel}
+                            · {new Date(notice.occurredAt).toLocaleTimeString()} ·{' '}
+                            {notice.roverLabel}
                           </span>
                           {notice.delayedDelivery ? (
                             <>
@@ -592,106 +587,9 @@ function MissionRunPage() {
             )}
           </section>
 
-          <section className="panel" aria-labelledby="telemetry-heading">
-            <h2 id="telemetry-heading">
-              {linkDisconnected
-                ? 'Última información conocida por rover'
-                : 'Estado y mediciones por rover'}
-            </h2>
-            {linkDisconnected && (
-              <p className="meta" style={{ marginTop: 0 }}>
-                Posiciones y lecturas con antigüedad {formatAge(lastReceivedAgeMs)}; no se
-                presentan como telemetría actual.
-              </p>
-            )}
-            {latestByRover.length === 0 ? (
-              <p className="meta">
-                Todavía no hay muestras confirmadas. Iniciá la simulación para ver el avance.
-              </p>
-            ) : (
-              <ul className="rover-cards">
-                {latestByRover.map((observation) => (
-                  <li key={observation.roverId}>
-                    <h3 className="subheading">
-                      {observation.payload.roverLabel}{' '}
-                      <code>{observation.payload.roverId}</code>
-                    </h3>
-                    <dl className="facts">
-                      <div>
-                        <dt>Batería</dt>
-                        <dd>{observation.payload.batteryPercent}%</dd>
-                      </div>
-                      <div>
-                        <dt>Estado</dt>
-                        <dd>
-                          <span className="badge">{observation.payload.roverStatus}</span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{linkDisconnected ? 'Última ubicación conocida' : 'Posición'}</dt>
-                        <dd>
-                          {observation.payload.position.latitude.toFixed(5)},{' '}
-                          {observation.payload.position.longitude.toFixed(5)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Momento simulado</dt>
-                        <dd>{new Date(observation.payload.simulatedAt).toLocaleString()}</dd>
-                      </div>
-                    </dl>
-                    <h4 className="subheading">Lecturas</h4>
-                    <ul className="list">
-                      {observation.payload.measurements.map((reading) => (
-                        <li key={reading.key}>
-                          <strong>{reading.label}</strong>
-                          {reading.unit ? ` (${reading.unit})` : ''}:{' '}
-                          {reading.validity === 'valid' ? reading.value : '—'}{' '}
-                          <span className={`badge badge-${reading.validity}`}>
-                            {validityLabel(reading.validity)}
-                          </span>
-                          <span className="meta">
-                            {' '}
-                            · captura {new Date(observation.capturedAt).toLocaleTimeString()}
-                            {isDelayedDelivery(observation)
-                              ? ` · recepción ${new Date(observation.receivedAt).toLocaleTimeString()}`
-                              : ''}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="panel" aria-labelledby="history-heading">
-            <h2 id="history-heading">Historial confirmado</h2>
-            <p className="meta" style={{ marginTop: 0 }}>
-              {observations.length} observación(es) · secuencia hasta{' '}
-              {observationsQuery.data?.confirmedSequence ??
-                runQuery.data.confirmedSequence}
-              . Sólo incluye lo recibido por la plataforma.
-            </p>
-            <ol className="history-list">
-              {observations.map((observation) => (
-                <li key={observation.observationId}>
-                  <code>#{observation.sequence}</code> {observation.payload.roverLabel} · batería{' '}
-                  {observation.payload.batteryPercent}% · captura{' '}
-                  {new Date(observation.capturedAt).toLocaleTimeString()}
-                  {isDelayedDelivery(observation) ? (
-                    <>
-                      {' '}
-                      · recepción {new Date(observation.receivedAt).toLocaleTimeString()}{' '}
-                      <span className="badge badge-delayed">entrega tardía</span>
-                    </>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          </section>
+          <AboutData />
         </>
       )}
-    </>
+    </div>
   );
 }

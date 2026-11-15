@@ -1,5 +1,7 @@
 import type { PowerRegionalContext } from '@agrover/contracts';
 
+import { FIELD_COPY } from '../lib/field-copy';
+
 function statusLabel(status: PowerRegionalContext['status']): string {
   switch (status) {
     case 'ready':
@@ -7,7 +9,7 @@ function statusLabel(status: PowerRegionalContext['status']): string {
     case 'absent':
       return 'sin contexto';
     case 'rate_limited':
-      return 'límite de solicitudes (429)';
+      return 'límite de solicitudes';
     case 'unavailable':
       return 'proveedor no disponible';
     case 'provider_error':
@@ -30,13 +32,28 @@ function readingDisplay(
   return String(value);
 }
 
+/** Etiquetas en español para parámetros POWER conocidos. */
+function parameterLabelEs(key: string, fallback: string): string {
+  const map: Record<string, string> = {
+    T2M: 'Temperatura a 2 m',
+    T2M_MAX: 'Temperatura máxima a 2 m',
+    T2M_MIN: 'Temperatura mínima a 2 m',
+    RH2M: 'Humedad relativa a 2 m',
+    PRECTOTCORR: 'Precipitación corregida',
+    WS2M: 'Velocidad del viento a 2 m',
+    ALLSKY_SFC_SW_DWN: 'Radiación solar de onda corta',
+    GWETROOT: 'Humedad radicular (modelo)',
+    GWETPROF: 'Perfil de humedad del suelo (modelo)',
+  };
+  return map[key] ?? fallback;
+}
+
 export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
   return (
     <section className="panel" aria-labelledby="power-heading">
-      <h2 id="power-heading">Antecedentes regionales (NASA POWER)</h2>
+      <h2 id="power-heading">{FIELD_COPY.climateTitle}</h2>
       <p className="meta" style={{ marginTop: 0 }}>
-        <span className="badge badge-power">procedencia externa · POWER</span>{' '}
-        {power.presentationNote}
+        <span className="badge badge-power">{FIELD_COPY.climateNote}</span>
       </p>
 
       <dl className="facts">
@@ -68,8 +85,9 @@ export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
         </div>
         <div>
           <dt>Zona consultada</dt>
-          <dd>
-            {power.zone.label} ({power.zone.latitude.toFixed(4)}, {power.zone.longitude.toFixed(4)})
+          <dd className="tabular-nums">
+            {power.zone.label} ({power.zone.latitude.toFixed(4)},{' '}
+            {power.zone.longitude.toFixed(4)})
           </dd>
         </div>
         <div>
@@ -78,17 +96,17 @@ export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
             {power.period.startDate} → {power.period.endDate}
           </dd>
         </div>
-        <div>
-          <dt>Consultado</dt>
-          <dd>{new Date(power.queriedAt).toLocaleString()}</dd>
-        </div>
       </dl>
 
       <h3 className="subheading">Parámetros</h3>
       <ul className="list">
         {power.parameters.map((parameter) => (
           <li key={parameter.key}>
-            <code>{parameter.key}</code> — {parameter.label} ({parameter.unit})
+            <strong>{parameterLabelEs(parameter.key, parameter.label)}</strong>
+            <span className="meta">
+              {' '}
+              ({parameter.unit}) · <code>{parameter.key}</code>
+            </span>
           </li>
         ))}
       </ul>
@@ -96,8 +114,8 @@ export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
       {power.error && (
         <div className="link-callout" role="status">
           <p className="meta" style={{ margin: 0 }}>
-            <strong>Contexto no disponible:</strong> {power.error.message} No se sustituye por ceros
-            ni por valores sintéticos presentados como reales.
+            <strong>Contexto no disponible:</strong> {power.error.message} No se sustituye por
+            valores inventados.
           </p>
         </div>
       )}
@@ -109,10 +127,10 @@ export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th scope="col">Fecha ({power.timeStandard})</th>
+                  <th scope="col">Fecha</th>
                   {power.parameters.map((parameter) => (
                     <th key={parameter.key} scope="col">
-                      {parameter.key}
+                      {parameterLabelEs(parameter.key, parameter.label)}
                       <span className="meta"> ({parameter.unit})</span>
                     </th>
                   ))}
@@ -121,11 +139,11 @@ export function PowerContextPanel({ power }: { power: PowerRegionalContext }) {
               <tbody>
                 {power.series.map((day) => (
                   <tr key={day.dateKey}>
-                    <td>{day.date}</td>
+                    <td className="tabular-nums">{day.date}</td>
                     {power.parameters.map((parameter) => {
                       const reading = day.readings.find((item) => item.key === parameter.key);
                       return (
-                        <td key={parameter.key}>
+                        <td key={parameter.key} className="tabular-nums">
                           {reading
                             ? readingDisplay(reading.value, reading.validity)
                             : 'faltante'}

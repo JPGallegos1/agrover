@@ -2,6 +2,7 @@ import type { ConversationMessage } from '@agrover/contracts';
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiClientError } from '../lib/api';
+import { FIELD_COPY } from '../lib/field-copy';
 import { useRoveritoConversation } from '../lib/use-rovertito-conversation';
 
 function statusLabel(status: ConversationMessage['status']): string {
@@ -24,7 +25,6 @@ export function RoveritoChat({ runId }: { runId: string }) {
     conversationQuery,
     messages,
     openaiConfigured,
-    model,
     streamingText,
     streamError,
     isStreaming,
@@ -54,17 +54,14 @@ export function RoveritoChat({ runId }: { runId: string }) {
     <section className="panel" aria-labelledby="rovertito-heading">
       <h2 id="rovertito-heading">RoVertito</h2>
       <p className="meta" style={{ marginTop: 0 }}>
-        Consultas reales sobre los registros de esta ejecución (herramientas de servidor +{' '}
-        <code>{model}</code>). La respuesta es interpretación; no reemplaza mediciones ni POWER.
+        Asistente de la misión: consultas sobre registros ya recibidos. La respuesta es
+        interpretación; no reemplaza mediciones ni el contexto climático regional.
       </p>
 
       {!openaiConfigured && (
         <div className="link-callout" role="status">
           <p className="meta" style={{ margin: 0 }}>
-            <span className="badge badge-disconnected">IA no configurada</span> Falta{' '}
-            <code>OPENAI_API_KEY</code> en el Worker. Configurala en{' '}
-            <code>apps/api/.dev.vars</code> para desarrollo local. La misión y el dashboard siguen
-            disponibles.
+            {FIELD_COPY.rovertitoUnavailable}
           </p>
         </div>
       )}
@@ -80,7 +77,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
 
       <div className="chat-log" aria-live="polite">
         {messages.length === 0 && !showGenerating ? (
-          <p className="meta">Todavía no hay mensajes en esta ejecución.</p>
+          <p className="meta">Todavía no hay mensajes en esta misión.</p>
         ) : (
           <ul className="chat-messages">
             {messages.map((message) => (
@@ -93,7 +90,6 @@ export function RoveritoChat({ runId }: { runId: string }) {
                   {message.role === 'assistant' && (
                     <>
                       {' '}
-                      <span className="badge badge-ai">ai_interpretation</span>{' '}
                       <span className="badge">{statusLabel(message.status)}</span>
                     </>
                   )}
@@ -102,13 +98,6 @@ export function RoveritoChat({ runId }: { runId: string }) {
                 {message.error && (
                   <p className="error" style={{ marginBottom: 0 }}>
                     {message.error.message}
-                  </p>
-                )}
-                {message.usage && (
-                  <p className="meta" style={{ marginBottom: 0 }}>
-                    Tokens: entrada {message.usage.inputTokens ?? '—'} · salida{' '}
-                    {message.usage.outputTokens ?? '—'} · total{' '}
-                    {message.usage.totalTokens ?? '—'}
                   </p>
                 )}
               </li>
@@ -125,11 +114,10 @@ export function RoveritoChat({ runId }: { runId: string }) {
               <li className="chat-bubble chat-bubble-assistant is-pending">
                 <div className="chat-meta">
                   <strong>RoVertito</strong>{' '}
-                  <span className="badge">recuperando estado…</span>
+                  <span className="badge">recuperando…</span>
                 </div>
                 <p className="chat-content meta" style={{ margin: 0 }}>
-                  Hay una generación en curso o pendiente de cierre. Actualizando desde el
-                  servidor…
+                  Actualizando desde el servidor…
                 </p>
               </li>
             )}
@@ -144,7 +132,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
             (sendMessage.error instanceof ApiClientError
               ? sendMessage.error.message
               : 'Error al consultar.')}{' '}
-          Podés reintentar la consulta; no se promete recuperar cada chunk interrumpido.
+          Podés reintentar la consulta.
         </p>
       )}
 
@@ -161,7 +149,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
         }}
       >
         <label className="chat-label" htmlFor={`rovertito-input-${runId}`}>
-          Preguntá por un parámetro, un resumen de hallazgos o el estado de la ejecución
+          Preguntá por un parámetro, un resumen de hallazgos o el estado de la misión
         </label>
         <textarea
           id={`rovertito-input-${runId}`}

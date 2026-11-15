@@ -7,13 +7,16 @@ import type {
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiClientError } from '../lib/api';
+import { conversationDisplayCode, noticeDisplayCode } from '../lib/display-codes';
+import { FIELD_COPY } from '../lib/field-copy';
 import {
   indexObservationsById,
   resolveNoticeDelivery,
 } from '../lib/notice-delivery';
 import { useRoveritoConversation } from '../lib/use-rovertito-conversation';
+import { TechnicalIds } from './TechnicalIds';
 
-const WHATSAPP_CHANNEL = 'whatsapp_simulated' as const;
+const TEAM_ALERTS_CHANNEL = 'whatsapp_simulated' as const;
 
 function recipientLabel(recipient: MissionNotice['recipient']): string {
   return recipient === 'agronomist' ? 'Agrónomo' : 'Responsable operativo';
@@ -49,14 +52,13 @@ export function WhatsAppSimulated({
     conversationId,
     messages,
     openaiConfigured,
-    model,
     streamingText,
     streamError,
     isStreaming,
     awaitingPersistedRecovery,
     showGenerating,
     sendMessage,
-  } = useRoveritoConversation(runId, WHATSAPP_CHANNEL);
+  } = useRoveritoConversation(runId, TEAM_ALERTS_CHANNEL);
 
   useEffect(() => {
     setDraft('');
@@ -107,32 +109,21 @@ export function WhatsAppSimulated({
 
   return (
     <section
-      id="whatsapp-simulado"
+      id="alertas-equipo"
       className="panel wa-panel"
       aria-labelledby="wa-sim-heading"
     >
-      <h2 id="wa-sim-heading">WhatsApp simulado</h2>
+      <h2 id="wa-sim-heading">{FIELD_COPY.teamAlertsTitle}</h2>
       <p className="meta" style={{ marginTop: 0 }}>
-        Experiencia demostrativa dentro del dashboard. Comparte avisos y consultas sobre la
-        misma ejecución; no es un canal de mensajería real.
+        {FIELD_COPY.teamAlertsSubtitle}. Avisos de hallazgos y consultas al asistente de la
+        misión.
       </p>
-
-      <div className="wa-disclaimer" role="note">
-        <p className="meta" style={{ margin: 0 }}>
-          <span className="badge badge-wa-sim">Canal simulado</span> Sin número de WhatsApp,
-          sin webhook, sin Kapso ni entrega real de plataforma. Los avisos salen de los
-          hallazgos/contingencias recibidos; las consultas usan RoVertito real (
-          <code>{model}</code>) con hilo <code>{WHATSAPP_CHANNEL}</code>, distinto del chat
-          del dashboard.
-        </p>
-      </div>
 
       {linkDisconnected && (
         <div className="link-callout" role="status">
           <p className="meta" style={{ margin: 0 }}>
-            Enlace del rover desconectado: este canal sólo muestra avisos ya recibidos por la
-            plataforma (igual que el dashboard). Las capturas pendientes no aparecen hasta
-            recuperar.
+            Enlace del rover cortado: este panel sólo muestra avisos ya recibidos. Las capturas
+            pendientes no aparecen hasta recuperar.
           </p>
         </div>
       )}
@@ -143,8 +134,7 @@ export function WhatsAppSimulated({
             {delayedNoticeCount === 1
               ? 'Hay 1 aviso con entrega tardía'
               : `Hay ${delayedNoticeCount} avisos con entrega tardía`}{' '}
-            (capturado durante el corte y recibido al recuperar). La etiqueta permanece en cada
-            burbuja aunque el enlace ya esté conectado.
+            (capturado durante el corte y recibido al recuperar).
           </p>
         </div>
       )}
@@ -152,58 +142,55 @@ export function WhatsAppSimulated({
       {!openaiConfigured && (
         <div className="link-callout" role="status">
           <p className="meta" style={{ margin: 0 }}>
-            <span className="badge badge-disconnected">IA no configurada</span> Falta{' '}
-            <code>OPENAI_API_KEY</code>. Podés ver avisos simulados; las consultas quedan
-            deshabilitadas hasta configurar la clave.
+            {FIELD_COPY.rovertitoUnavailable}
           </p>
         </div>
       )}
 
-      {conversationQuery.isPending && <p className="meta">Cargando hilo simulado…</p>}
+      {conversationQuery.isPending && <p className="meta">Cargando alertas…</p>}
       {conversationQuery.isError && (
         <p className="error" role="alert">
           {conversationQuery.error instanceof ApiClientError
             ? conversationQuery.error.message
-            : 'No se pudo cargar la conversación del canal simulado.'}
+            : 'No se pudo cargar el canal de alertas.'}
         </p>
       )}
 
       {conversationId && (
-        <p className="meta">
-          Hilo <code>{conversationId}</code> · canal <code>{WHATSAPP_CHANNEL}</code> ·
-          ejecución <code>{runId}</code>
-        </p>
+        <TechnicalIds
+          entries={[
+            { label: 'conversationId', value: conversationId },
+            { label: 'channel', value: TEAM_ALERTS_CHANNEL },
+            { label: 'runId', value: runId },
+          ]}
+        />
       )}
 
       <div className="wa-frame" aria-live="polite">
         <header className="wa-header">
           <div>
-            <strong>Agrover · RoVertito</strong>
+            <strong>Agrover · Alertas del equipo</strong>
             <p className="meta" style={{ margin: 0 }}>
-              Demo · no es WhatsApp Business
+              {conversationId
+                ? conversationDisplayCode(conversationId)
+                : FIELD_COPY.teamAlertsSubtitle}
             </p>
           </div>
-          <span className="badge badge-wa-sim">Simulado</span>
         </header>
 
         <div className="wa-log">
           {timeline.length === 0 && !showGenerating ? (
-            <p className="meta wa-empty">
-              Todavía no hay avisos recibidos ni consultas en este canal. Al avanzar la
-              misión aparecerán el indicio de daño (agrónomo) y la contingencia técnica
-              (responsable operativo).
-            </p>
+            <p className="meta wa-empty">{FIELD_COPY.teamAlertsEmpty}</p>
           ) : (
             <ul className="wa-messages">
               {awaitingPersistedRecovery && !streamingText && (
                 <li className="wa-bubble wa-bubble-assistant is-pending">
                   <div className="wa-meta">
                     <strong>RoVertito</strong>{' '}
-                    <span className="badge">recuperando estado…</span>
+                    <span className="badge">recuperando…</span>
                   </div>
                   <p className="wa-content meta" style={{ margin: 0 }}>
-                    Hay una generación en curso o pendiente de cierre. Actualizando desde el
-                    servidor…
+                    Actualizando desde el servidor…
                   </p>
                 </li>
               )}
@@ -217,7 +204,10 @@ export function WhatsAppSimulated({
                         <span className={`badge badge-recipient-${notice.recipient}`}>
                           Para: {recipientLabel(notice.recipient)}
                         </span>{' '}
-                        <span className="badge">{kindLabel(notice.kind)}</span>
+                        <span className="badge">{kindLabel(notice.kind)}</span>{' '}
+                        <span className="badge">
+                          {noticeDisplayCode(notice.noticeId, notice.recipient)}
+                        </span>
                         {notice.kind === 'technical_contingency' && (
                           <>
                             {' '}
@@ -243,25 +233,12 @@ export function WhatsAppSimulated({
                           : ''}
                       </p>
                       <p className="meta" style={{ marginBottom: 0 }}>
-                        {notice.roverLabel} · momento simulado{' '}
+                        {notice.roverLabel} ·{' '}
                         {new Date(delivery.simulatedAt).toLocaleTimeString()}
-                        {delivery.capturedAt != null ? (
-                          <>
-                            {' '}
-                            · captura {new Date(delivery.capturedAt).toLocaleTimeString()}
-                          </>
-                        ) : null}
                         {delivery.receivedAt != null ? (
                           <>
                             {' '}
                             · recepción {new Date(delivery.receivedAt).toLocaleTimeString()}
-                          </>
-                        ) : null}{' '}
-                        · aviso <code>{notice.noticeId}</code>
-                        {notice.evidence ? (
-                          <>
-                            {' '}
-                            · evidencia <code>{notice.evidence.provenance}</code>
                           </>
                         ) : null}
                       </p>
@@ -291,12 +268,6 @@ export function WhatsAppSimulated({
                   >
                     <div className="wa-meta">
                       <strong>{isUser ? 'Vos' : 'RoVertito'}</strong>
-                      {!isUser && (
-                        <>
-                          {' '}
-                          <span className="badge badge-ai">ai_interpretation</span>
-                        </>
-                      )}
                     </div>
                     <p className="wa-content">{message.content || '…'}</p>
                     {message.error && (
@@ -318,7 +289,7 @@ export function WhatsAppSimulated({
               (sendMessage.error instanceof ApiClientError
                 ? sendMessage.error.message
                 : 'Error al consultar.')}{' '}
-            Podés reintentar; no se promete recuperar cada chunk interrumpido.
+            Podés reintentar.
           </p>
         )}
 
@@ -335,7 +306,7 @@ export function WhatsAppSimulated({
           }}
         >
           <label className="chat-label" htmlFor={`wa-input-${runId}`}>
-            Consultá un parámetro o lo ocurrido en la misión (misma fuente que el dashboard)
+            Consultá un parámetro o lo ocurrido en la misión
           </label>
           <textarea
             id={`wa-input-${runId}`}

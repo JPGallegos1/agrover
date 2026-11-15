@@ -160,9 +160,10 @@ describe('WhatsAppSimulated UI journey', () => {
       observations: [sampleObservation()],
     });
 
-    expect(await screen.findByRole('heading', { name: 'WhatsApp simulado' })).toBeInTheDocument();
-    expect(screen.getByText(/Sin número de WhatsApp/i)).toBeInTheDocument();
-    expect(screen.getByText(/sin Kapso/i)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Alertas del equipo · Agrover/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Canal operativo del equipo/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Para: Agrónomo/i)).toBeInTheDocument();
     expect(screen.getByText(/Para: Responsable operativo/i)).toBeInTheDocument();
     expect(screen.getByText('Atención humana')).toBeInTheDocument();
@@ -178,7 +179,7 @@ describe('WhatsAppSimulated UI journey', () => {
     });
 
     expect(
-      await screen.findByText(/Enlace del rover desconectado/i),
+      await screen.findByText(/Enlace del rover cortado/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/sólo muestra avisos ya recibidos/i),
