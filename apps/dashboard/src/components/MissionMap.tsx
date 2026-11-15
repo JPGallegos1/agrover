@@ -8,7 +8,7 @@ import type { Feature, FeatureCollection } from 'geojson';
 import * as maplibregl from 'maplibre-gl';
 import { setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Map, {
   Layer,
   Marker,
@@ -76,6 +76,11 @@ interface MissionMapProps {
   notices?: MissionNotice[];
   link?: MissionLinkState | null;
   zoneCenter: GeoPosition;
+  /** Compacto para la grilla bento del resumen. */
+  embedded?: boolean;
+  /** Contenido flotante sobre el canvas (ficha del lote). */
+  overlay?: ReactNode;
+  hideCaption?: boolean;
 }
 
 /**
@@ -87,6 +92,9 @@ export function MissionMap({
   notices = [],
   link = null,
   zoneCenter,
+  embedded = false,
+  overlay = null,
+  hideCaption = false,
 }: MissionMapProps) {
   const mapRef = useRef<MapRef>(null);
   const [showTrack, setShowTrack] = useState(true);
@@ -224,7 +232,10 @@ export function MissionMap({
   );
 
   return (
-    <div className="mission-map" aria-label="Mapa satelital del lote">
+    <div
+      className={`mission-map${embedded ? ' is-embedded' : ''}`}
+      aria-label="Mapa satelital del lote"
+    >
       <div className="map-layer-toggles" role="group" aria-label="Capas del mapa">
         <label className="map-layer-toggle">
           <input
@@ -263,28 +274,29 @@ export function MissionMap({
         </span>
       </div>
 
-      <div className="map-canvas">
-        <Map
-          ref={mapRef}
-          initialViewState={{
-            longitude: zoneCenter.longitude,
-            latitude: zoneCenter.latitude,
-            zoom: 16.6,
-          }}
-          mapLib={maplibregl}
-          workerUrl={maplibreWorkerUrl}
-          mapStyle={ESRI_IMAGERY_STYLE}
-          style={{ width: '100%', height: '100%' }}
-          attributionControl={{ compact: true }}
-          cooperativeGestures
-          onLoad={() => {
-            mapRef.current?.getMap().fitBounds(bounds, {
-              padding: 28,
-              duration: 0,
-              maxZoom: 17.8,
-            });
-          }}
-        >
+      <div className="map-canvas-wrap">
+        <div className="map-canvas">
+          <Map
+            ref={mapRef}
+            initialViewState={{
+              longitude: zoneCenter.longitude,
+              latitude: zoneCenter.latitude,
+              zoom: 16.6,
+            }}
+            mapLib={maplibregl}
+            workerUrl={maplibreWorkerUrl}
+            mapStyle={ESRI_IMAGERY_STYLE}
+            style={{ width: '100%', height: '100%' }}
+            attributionControl={{ compact: true }}
+            cooperativeGestures
+            onLoad={() => {
+              mapRef.current?.getMap().fitBounds(bounds, {
+                padding: embedded ? 36 : 28,
+                duration: 0,
+                maxZoom: 17.8,
+              });
+            }}
+          >
           <NavigationControl position="top-right" showCompass={false} />
 
           <Source id="plot-boundary" type="geojson" data={plot}>
@@ -408,13 +420,17 @@ export function MissionMap({
               </div>
             </Marker>
           ))}
-        </Map>
+          </Map>
+        </div>
+        {overlay ? <div className="map-overlay">{overlay}</div> : null}
       </div>
 
-      <p className="map-caption meta">
-        {FIELD_COPY.confirmedOnly}. Atribución: {FIELD_COPY.mapAttribution}.
-        {linkDisconnected ? ` ${FIELD_COPY.lastKnown} marcada con halo.` : null}
-      </p>
+      {!hideCaption ? (
+        <p className="map-caption meta">
+          {FIELD_COPY.confirmedOnly}. Atribución: {FIELD_COPY.mapAttribution}.
+          {linkDisconnected ? ` ${FIELD_COPY.lastKnown} marcada con halo.` : null}
+        </p>
+      ) : null}
     </div>
   );
 }

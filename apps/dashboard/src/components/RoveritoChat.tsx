@@ -18,7 +18,13 @@ function statusLabel(status: ConversationMessage['status']): string {
   }
 }
 
-export function RoveritoChat({ runId }: { runId: string }) {
+export function RoveritoChat({
+  runId,
+  compact = false,
+}: {
+  runId: string;
+  compact?: boolean;
+}) {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const {
@@ -50,13 +56,20 @@ export function RoveritoChat({ runId }: { runId: string }) {
       (message) => message.status === 'failed' || message.status === 'interrupted',
     );
 
+  const inputId = compact ? `rovertito-compact-${runId}` : `rovertito-input-${runId}`;
+
   return (
-    <section className="panel" aria-labelledby="rovertito-heading">
-      <h2 id="rovertito-heading">RoVertito</h2>
-      <p className="meta" style={{ marginTop: 0 }}>
-        Asistente de la misión: consultas sobre registros ya recibidos. La respuesta es
-        interpretación; no reemplaza mediciones ni el contexto climático regional.
-      </p>
+    <section
+      className={`panel rovertito-panel${compact ? ' is-compact' : ''}`}
+      aria-labelledby="rovertito-heading"
+    >
+      <h2 id="rovertito-heading">{compact ? 'Asistente IA' : 'RoVertito'}</h2>
+      {!compact && (
+        <p className="meta" style={{ marginTop: 0 }}>
+          Asistente de la misión: consultas sobre registros ya recibidos. La respuesta es
+          interpretación; no reemplaza mediciones ni el contexto climático regional.
+        </p>
+      )}
 
       {!openaiConfigured && (
         <div className="link-callout" role="status">
@@ -77,7 +90,11 @@ export function RoveritoChat({ runId }: { runId: string }) {
 
       <div className="chat-log" aria-live="polite">
         {messages.length === 0 && !showGenerating ? (
-          <p className="meta">Todavía no hay mensajes en esta misión.</p>
+          <p className="meta">
+            {compact
+              ? 'Preguntá lo que quieras sobre la misión.'
+              : 'Todavía no hay mensajes en esta misión.'}
+          </p>
         ) : (
           <ul className="chat-messages">
             {messages.map((message) => (
@@ -148,25 +165,39 @@ export function RoveritoChat({ runId }: { runId: string }) {
           sendMessage.mutate(content);
         }}
       >
-        <label className="chat-label" htmlFor={`rovertito-input-${runId}`}>
-          Preguntá por un parámetro, un resumen de hallazgos o el estado de la misión
-        </label>
-        <textarea
-          id={`rovertito-input-${runId}`}
-          className="chat-input"
-          rows={3}
-          value={draft}
-          disabled={showGenerating || !openaiConfigured}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Ej.: ¿Qué avisos hay y qué observaciones los sustentan?"
-        />
+        {!compact && (
+          <label className="chat-label" htmlFor={inputId}>
+            Preguntá por un parámetro, un resumen de hallazgos o el estado de la misión
+          </label>
+        )}
+        {compact ? (
+          <input
+            id={inputId}
+            className="chat-input chat-input-single"
+            value={draft}
+            disabled={showGenerating || !openaiConfigured}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Preguntá lo que quieras"
+            aria-label="Preguntá lo que quieras"
+          />
+        ) : (
+          <textarea
+            id={inputId}
+            className="chat-input"
+            rows={3}
+            value={draft}
+            disabled={showGenerating || !openaiConfigured}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Ej.: ¿Qué avisos hay y qué observaciones los sustentan?"
+          />
+        )}
         <div className="button-row">
           <button
             type="submit"
             className="button"
             disabled={showGenerating || !openaiConfigured || draft.trim().length === 0}
           >
-            {showGenerating ? 'Generando…' : 'Consultar'}
+            {showGenerating ? 'Generando…' : compact ? 'Enviar' : 'Consultar'}
           </button>
           {showRetry && (
             <button
@@ -187,6 +218,11 @@ export function RoveritoChat({ runId }: { runId: string }) {
           )}
         </div>
       </form>
+      {compact && (
+        <p className="chat-disclaimer meta">
+          Interpretación asistida; no reemplaza mediciones ni el clima regional.
+        </p>
+      )}
     </section>
   );
 }

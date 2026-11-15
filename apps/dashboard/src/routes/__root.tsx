@@ -11,7 +11,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   return (
-    <div className="app-shell">
+    <div className="app-root">
       <Outlet />
     </div>
   );
