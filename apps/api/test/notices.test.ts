@@ -40,9 +40,13 @@ function assertAssociatedMatchSource(
   expect(notice.roverId).toBe(source.roverId);
   expect(notice.occurredAt).toBe(source.payload.simulatedAt);
   expect(notice.position).toEqual(source.payload.position);
-  expect(notice.associatedMeasurements.length).toBe(source.payload.measurements.length);
 
-  for (const reading of notice.associatedMeasurements) {
+  const sameObservation = notice.associatedMeasurements.filter(
+    (item) => item.observationId === source.observationId,
+  );
+  expect(sameObservation.length).toBe(source.payload.measurements.length);
+
+  for (const reading of sameObservation) {
     const sourceReading = source.payload.measurements.find(
       (item) => item.key === reading.measurementKey,
     );
@@ -50,7 +54,6 @@ function assertAssociatedMatchSource(
     if (!sourceReading) {
       continue;
     }
-    expect(reading.observationId).toBe(source.observationId);
     expect(reading.label).toBe(sourceReading.label);
     expect(reading.unit).toBe(sourceReading.unit);
     expect(reading.value).toBe(sourceReading.value);
@@ -58,6 +61,42 @@ function assertAssociatedMatchSource(
     expect(reading.capturedAt).toBe(source.payload.simulatedAt);
     expect(reading.position).toEqual(source.payload.position);
   }
+}
+
+function assertCrossPointAssociation(
+  notice: MissionNotice,
+  history: MissionObservation[],
+): void {
+  const crossPoint = notice.associatedMeasurements.find(
+    (item) => item.observationId !== notice.observationId,
+  );
+  expect(crossPoint).toBeTruthy();
+  if (!crossPoint) {
+    return;
+  }
+
+  const prior = history.find((item) => item.observationId === crossPoint.observationId);
+  expect(prior).toBeTruthy();
+  if (!prior) {
+    return;
+  }
+
+  expect(crossPoint.capturedAt).toBe(prior.payload.simulatedAt);
+  expect(crossPoint.capturedAt).not.toBe(notice.occurredAt);
+  expect(crossPoint.position).toEqual(prior.payload.position);
+  expect(crossPoint.position).not.toEqual(notice.position);
+
+  const sourceReading = prior.payload.measurements.find(
+    (item) => item.key === crossPoint.measurementKey,
+  );
+  expect(sourceReading).toBeTruthy();
+  if (!sourceReading) {
+    return;
+  }
+  expect(crossPoint.label).toBe(sourceReading.label);
+  expect(crossPoint.unit).toBe(sourceReading.unit);
+  expect(crossPoint.value).toBe(sourceReading.value);
+  expect(crossPoint.validity).toBe(sourceReading.validity);
 }
 
 describe('Hallazgos y contingencias (comportamiento público T3)', () => {
@@ -130,23 +169,43 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
     assertAssociatedMatchSource(damage, damageSource);
     assertAssociatedMatchSource(contingency, contingencySource);
 
+    // P3: asociación obtenida en otro momento/punto del recorrido (sin simultaneidad).
+    assertCrossPointAssociation(damage, history.observations);
+    assertCrossPointAssociation(contingency, history.observations);
+
     // La recepción en plataforma no se presenta como el momento de captura de las lecturas.
-    expect(damage.createdAt).not.toBe(damage.associatedMeasurements[0]?.capturedAt);
-    expect(damage.occurredAt).toBe(damage.associatedMeasurements[0]?.capturedAt);
+    const primaryDamageReading = damage.associatedMeasurements.find(
+      (item) => item.observationId === damage.observationId,
+    );
+    expect(primaryDamageReading).toBeTruthy();
+    expect(damage.createdAt).not.toBe(primaryDamageReading?.capturedAt);
+    expect(damage.occurredAt).toBe(primaryDamageReading?.capturedAt);
 
     // El guion elige pasos con lecturas missing/invalid para no asociar sólo valores válidos.
-    const damageValidities = new Set(damage.associatedMeasurements.map((item) => item.validity));
+    const damageValidities = new Set(
+      damage.associatedMeasurements
+        .filter((item) => item.observationId === damage.observationId)
+        .map((item) => item.validity),
+    );
     const contingencyValidities = new Set(
-      contingency.associatedMeasurements.map((item) => item.validity),
+      contingency.associatedMeasurements
+        .filter((item) => item.observationId === contingency.observationId)
+        .map((item) => item.validity),
     );
     expect(damageValidities.has('missing')).toBe(true);
     expect(contingencyValidities.has('invalid')).toBe(true);
 
-    const missing = damage.associatedMeasurements.find((item) => item.validity === 'missing');
+    const missing = damage.associatedMeasurements.find(
+      (item) =>
+        item.observationId === damage.observationId && item.validity === 'missing',
+    );
     expect(missing?.value).toBeNull();
     expect(missing?.unit).toBe('% vol');
 
-    const invalid = contingency.associatedMeasurements.find((item) => item.validity === 'invalid');
+    const invalid = contingency.associatedMeasurements.find(
+      (item) =>
+        item.observationId === contingency.observationId && item.validity === 'invalid',
+    );
     expect(invalid?.value).toBeNull();
     expect(invalid?.unit).toBe('dS/m');
 

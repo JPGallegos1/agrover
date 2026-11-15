@@ -53,6 +53,31 @@ function associatedFromSample(
   }));
 }
 
+/**
+ * Una lectura de un paso anterior del mismo rover: mismo aviso, otro momento/punto.
+ * Demuestra que la asociación no implica simultaneidad con la evidencia actual.
+ */
+function associatedReadingFromPrior(
+  observationId: string,
+  payload: RoverSamplePayload,
+): AssociatedMeasurement | null {
+  const reading =
+    payload.measurements.find((item) => item.validity === 'valid') ?? payload.measurements[0];
+  if (!reading) {
+    return null;
+  }
+  return {
+    observationId,
+    measurementKey: reading.key,
+    label: reading.label,
+    unit: reading.unit,
+    value: reading.value,
+    validity: reading.validity,
+    capturedAt: payload.simulatedAt,
+    position: { ...payload.position },
+  };
+}
+
 function pendingSectorEffect(scenario: ScenarioContext): ServiceEffect {
   return {
     kind: 'pending_sector',
@@ -67,6 +92,10 @@ function baseNoticeFields(args: {
   observationId: string;
   payload: RoverSamplePayload;
   createdAtIso: string;
+  priorAssociation?: {
+    observationId: string;
+    payload: RoverSamplePayload;
+  } | null;
 }): Pick<
   MissionNotice,
   | 'runId'
@@ -80,6 +109,21 @@ function baseNoticeFields(args: {
   | 'associatedMeasurements'
   | 'measurementsAssociationNote'
 > {
+  const associatedMeasurements = associatedFromSample(
+    args.observationId,
+    args.payload,
+    args.payload.simulatedAt,
+  );
+  if (args.priorAssociation) {
+    const priorReading = associatedReadingFromPrior(
+      args.priorAssociation.observationId,
+      args.priorAssociation.payload,
+    );
+    if (priorReading) {
+      associatedMeasurements.push(priorReading);
+    }
+  }
+
   return {
     runId: args.runId,
     roverId: args.payload.roverId,
@@ -89,11 +133,7 @@ function baseNoticeFields(args: {
     createdAt: args.createdAtIso,
     delayedDelivery: args.payload.delayedDelivery === true,
     observationId: args.observationId,
-    associatedMeasurements: associatedFromSample(
-      args.observationId,
-      args.payload,
-      args.payload.simulatedAt,
-    ),
+    associatedMeasurements,
     measurementsAssociationNote: MEASUREMENTS_ASSOCIATION_NOTE,
   };
 }
@@ -110,6 +150,11 @@ export function scriptedNoticeForSequence(args: {
   scenario: ScenarioContext;
   rovers: RepresentedRover[];
   createdAtIso: string;
+  /** Observación previa del mismo rover (otro paso): asociación sin simultaneidad. */
+  priorAssociation?: {
+    observationId: string;
+    payload: RoverSamplePayload;
+  } | null;
 }): MissionNotice | null {
   const { stepIndex, roverIndex } = sequenceToStepRover(args.sequence, args.rovers.length);
   const rover = args.rovers[roverIndex];
