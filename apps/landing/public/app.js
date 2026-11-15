@@ -1,6 +1,6 @@
 /**
- * Mejoras progresivas de la landing. Sin JavaScript, los enlaces apuntan al dashboard
- * publicado y el video muestra su estado "en preparación".
+ * Progressive landing enhancements. Without JavaScript, links target the published
+ * dashboard and the pitch video keeps its preparation placeholder.
  */
 
 export const DEFAULT_DASHBOARD_URL = 'https://dash.agrover.ar';
@@ -9,10 +9,9 @@ export const LOCAL_DASHBOARD_URL = 'http://127.0.0.1:5173';
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
 /**
- * Resuelve la URL del dashboard para el entorno donde se sirve la landing.
- * - En localhost se usa el dashboard de `vite dev`.
- * - En cualquier otro host, el valor configurado en la página (meta `agrover:dashboard-url`).
- * No se aceptan destinos desde la URL, para que un enlace manipulado no redirija la demo.
+ * Resolve the dashboard URL for the landing environment.
+ * Localhost uses dashboard `vite dev`; other hosts use `agrover:dashboard-url`.
+ * Destination hosts come from page configuration rather than incoming URL parameters.
  */
 export function resolveDashboardUrl({ hostname, configured }) {
   if (LOCAL_HOSTNAMES.has(hostname)) {
@@ -35,7 +34,7 @@ function wireDashboardLinks() {
   }
 }
 
-/** Muestra el video sólo si el activo existe; si no, conserva el estado "en preparación". */
+/** Show the pitch video only when its asset exists; otherwise keep the placeholder. */
 async function mountVideoIfAvailable() {
   const slot = document.querySelector('[data-video-slot]');
   const src = readMeta('agrover:video-src');
@@ -56,14 +55,15 @@ async function mountVideoIfAvailable() {
   video.controls = true;
   video.preload = 'metadata';
   video.playsInline = true;
-  video.setAttribute('aria-label', 'Animación 3D de la actuación propuesta de un T.A.T.U.');
+  video.setAttribute('aria-label', '3D animation of the proposed T.A.T.U. operation');
+  video.dataset.i18nLabel = 'site.videoLabel';
   slot.querySelector('[data-video-pending]')?.remove();
   slot.append(video);
+  document.dispatchEvent(new Event('agrover:content-ready'));
 }
 
 /**
- * Decide si el video de fondo debe reproducirse. Con `prefers-reduced-motion: reduce`
- * queda en pausa y se ve el poster (primer cuadro).
+ * Pause the background video and show the poster for reduced-motion preferences.
  */
 export function shouldPlayHeroVideo(prefersReducedMotion) {
   return !prefersReducedMotion;
@@ -78,7 +78,7 @@ function wireHeroVideo() {
   const apply = () => {
     if (shouldPlayHeroVideo(query.matches)) {
       video.autoplay = true;
-      // El navegador puede rechazar la reproducción (ahorro de datos, etc.): queda el poster.
+      // Playback may be rejected (data-saving policies, etc.); retain the poster.
       video.play?.()?.catch?.(() => {});
     } else {
       video.autoplay = false;
