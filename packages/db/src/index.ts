@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/d1';
 
 import * as schema from './schema';
 
+export * from './conversations';
 export * from './findings';
 export * from './mission-runs';
 export * from './observations';

@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
+  GetMissionConversationResponse,
   GetPowerContextResponse,
   ListNoticesResponse,
   ListObservationsResponse,
@@ -122,6 +123,42 @@ export async function fetchMissionPowerContext(
     throw await readError(response);
   }
   return (await response.json()) as GetPowerContextResponse;
+}
+
+export async function fetchMissionConversation(
+  runId: string,
+): Promise<GetMissionConversationResponse> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/conversation`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as GetMissionConversationResponse;
+}
+
+/**
+ * Envía un mensaje y devuelve la Response SSE (el caller consume el stream).
+ * Credenciales y herramientas permanecen en el servidor.
+ */
+export async function postConversationMessageStream(
+  runId: string,
+  content: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/conversation/messages`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+      signal,
+    },
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return response;
 }
 
 export function evidenceContentUrl(contentPath: string): string {

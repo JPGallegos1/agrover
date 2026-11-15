@@ -15,11 +15,17 @@ export default defineConfig({
       miniflare: {
         bindings: {
           TEST_MIGRATIONS: migrations,
+          // Clave ficticia para pruebas repetibles; el fetch de OpenAI está sustituido.
+          OPENAI_API_KEY: 'sk-test-controlled',
         },
       },
     }),
   ],
   test: {
-    setupFiles: ['./test/apply-migrations.ts', './test/power-fetch-setup.ts'],
+    setupFiles: [
+      './test/apply-migrations.ts',
+      './test/power-fetch-setup.ts',
+      './test/openai-fetch-setup.ts',
+    ],
   },
 });

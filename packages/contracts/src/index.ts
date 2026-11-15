@@ -273,6 +273,8 @@ export interface GetPowerContextResponse {
 export interface MissionAvailableContext {
   runId: RunId;
   availability: 'platform_received_only';
+  /** Estado canónico de la ejecución (mismo que GET /runs/:runId). */
+  runStatus: MissionRunStatus;
   link: MissionLinkState;
   confirmedSequence: number;
   totalSequences: number | null;
@@ -473,6 +475,81 @@ export interface ApiErrorBody {
   error: string;
   code?: string;
 }
+
+/** Canal de conversación; el dashboard usa `dashboard` (WhatsApp simulado queda fuera de T6). */
+export type ConversationChannel = 'dashboard' | 'whatsapp_simulated';
+
+/** Estado de un mensaje asistente (persistido; no promete reanudar cada chunk). */
+export type ConversationMessageStatus =
+  | 'complete'
+  | 'streaming'
+  | 'failed'
+  | 'interrupted';
+
+export type ConversationMessageRole = 'user' | 'assistant' | 'system';
+
+/** Consumo de tokens registrado para evaluar costo/calidad (ADR-0007). */
+export interface AiTokenUsage {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+}
+
+export interface ConversationMessage {
+  messageId: string;
+  conversationId: string;
+  role: ConversationMessageRole;
+  content: string;
+  status: ConversationMessageStatus;
+  /** Las respuestas del asistente son interpretación, no mediciones nuevas. */
+  provenance: Extract<DataProvenance, 'ai_interpretation'> | null;
+  model: string | null;
+  usage: AiTokenUsage | null;
+  error: { code: string; message: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MissionConversation {
+  conversationId: string;
+  runId: RunId;
+  channel: ConversationChannel;
+  createdAt: string;
+  updatedAt: string;
+  messages: ConversationMessage[];
+}
+
+export interface GetMissionConversationResponse {
+  conversation: MissionConversation;
+  /** Indica si el Worker tiene `OPENAI_API_KEY`; sin ella el chat degrada con claridad. */
+  openaiConfigured: boolean;
+  /** Modelo configurado actualmente (p. ej. gpt-6-luna). */
+  model: string;
+}
+
+export interface PostConversationMessageRequest {
+  /** Texto de la consulta del usuario. */
+  content: string;
+}
+
+/**
+ * Evento SSE propio de Agrover (además de los chunks de TanStack AI).
+ * Permite a la UI asociar el stream a la conversación persistida.
+ */
+export type RoveritoSseEvent =
+  | {
+      type: 'rovertito.meta';
+      conversationId: string;
+      userMessageId: string;
+      assistantMessageId: string;
+      model: string;
+    }
+  | {
+      type: 'rovertito.status';
+      status: ConversationMessageStatus;
+      usage?: AiTokenUsage | null;
+      error?: { code: string; message: string } | null;
+    };
 
 /** Cursor de enlace para ordenar por secuencia (fuente, luego confirmados). */
 export function linkCursor(link: MissionLinkState): { source: number; confirmed: number } {

@@ -1,5 +1,7 @@
 # Copiar a apps/api/.dev.vars para desarrollo local del Worker de API.
 # Nunca commitear valores reales.
 OPENAI_API_KEY=
+# Opcional: modelo de RoVertito (default gpt-6-luna).
+# ROVERTITO_MODEL=gpt-6-luna
 # Opcional: sobrescribe CORS / origen WebSocket (coma-separado).
 # DASHBOARD_ORIGIN=http://127.0.0.1:5173,http://localhost:5173
