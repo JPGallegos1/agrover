@@ -118,8 +118,9 @@ function MissionRunPage() {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'notices'] });
       }
       if (
-        state.confirmedSequence > 0 ||
+        state.status === 'running' ||
         state.status === 'completed' ||
+        state.confirmedSequence > 0 ||
         state.link?.status === 'disconnected' ||
         (state.link?.pendingCaptureCount ?? 0) > 0
       ) {
