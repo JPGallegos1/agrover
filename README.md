@@ -16,9 +16,9 @@ Organización según [ADR-0010](docs/adr/0010-cloudflare-monorepo-capa-agentica-
 
 ```text
 apps/
-  landing/      agrover.ar — estático (Workers Static Assets)
-  dashboard/    dash.agrover.ar — SPA Vite + React + TanStack Router/Query
-  api/          api.agrover.ar — Worker + Durable Object + D1
+  landing/      agrover.lat — estático (Workers Static Assets)
+  dashboard/    dash.agrover.lat — SPA Vite + React + TanStack Router/Query
+  api/          api.agrover.lat — Worker + Durable Object + D1
 packages/
   contracts/    tipos/contratos públicos
   db/           esquema Drizzle (SQLite/D1), sólo servidor
@@ -62,8 +62,8 @@ El scaffold declara bindings y placeholders; **no** crea recursos en la cuenta n
 
 | Recurso | Notas |
 |---|---|
-| Zona `agrover.ar` en Cloudflare | DNS y certificados |
-| Custom Domains | `agrover.ar`, `dash.agrover.ar`, `api.agrover.ar` (comentados en cada `wrangler.jsonc`) |
+| Zona `agrover.lat` en Cloudflare | DNS y certificados |
+| Custom Domains | `agrover.lat` / `www.agrover.lat` (landing), `dash.agrover.lat`, `api.agrover.lat` |
 | Base D1 `agrover` | Sustituir el `database_id` placeholder en `apps/api/wrangler.jsonc` |
 | Secret `OPENAI_API_KEY` | Sólo en el Worker de API (`wrangler secret put`) |
 | (Opcional más adelante) R2 | Evidencia/archivos; fuera del scaffold mínimo |

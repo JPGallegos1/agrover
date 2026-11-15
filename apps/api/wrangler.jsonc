@@ -45,5 +45,6 @@
   // Vars opcionales de RoVertito:
   //   ROVERTITO_MODEL=gpt-6-luna
   // Custom Domains (aprovisionar después):
-  // "routes": [{ "pattern": "api.agrover.ar", "custom_domain": true }]
+  // "routes": [{ "pattern": "api.agrover.lat", "custom_domain": true }]
+  // En producción, DASHBOARD_ORIGIN debe incluir https://dash.agrover.lat (CORS / WS).
 }

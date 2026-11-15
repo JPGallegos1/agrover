@@ -414,7 +414,7 @@ describe('contacto', () => {
     const inputs = [...form.matchAll(/<input\b[^>]*>/g)].map((m) => attributesOf(m[0]));
     assert.deepEqual(
       inputs.map((i) => i.name),
-      ['nombre', 'empresa', 'email', 'telefono', 'localidad', 'hectareas'],
+      ['nombre', 'empresa', 'email', 'telefono', 'localidad', 'hectareas', 'website'],
     );
     for (const input of inputs) {
       assert.match(form, new RegExp(`<label[^>]*for="${input.id}"`), `sin label: ${input.name}`);
@@ -422,9 +422,12 @@ describe('contacto', () => {
     }
     assert.equal(inputs.find((i) => i.name === 'email').type, 'email');
     assert.equal(inputs.find((i) => i.name === 'telefono').type, 'tel');
+    assert.match(form, /contact-honeypot/);
+    assert.match(form, /data-contact-turnstile/);
+    assert.match(form, /data-contact-error/);
   });
 
-  it('valida sin enviar a un servidor', () => {
+  it('valida en el cliente antes de POST /api/contact', () => {
     assert.doesNotMatch(form, /action=/);
     assert.deepEqual(
       validateContact({ nombre: 'Ana', empresa: 'La Esperanza', email: 'ana@campo.ar' }),
@@ -437,9 +440,10 @@ describe('contacto', () => {
     );
   });
 
-  it('no inventa datos de contacto', () => {
-    assert.equal(CONTACT_EMAIL, '');
-    assert.doesNotMatch(section, /mailto:|tel:|@[\w-]+\.[a-z]{2,}/i);
+  it('usa el email público de contacto', () => {
+    assert.equal(CONTACT_EMAIL, 'contacto@agrover.lat');
+    // El HTML de la sección no hardcodea mailto; app.js lo arma desde CONTACT_EMAIL.
+    assert.doesNotMatch(section, /mailto:|tel:/i);
   });
 });
 
@@ -453,7 +457,7 @@ describe('acceso a la demo', () => {
       assert.equal(link.href, DEFAULT_DASHBOARD_URL);
     }
     assert.ok(links.some((link) => link.id === 'cta-demo'));
-    assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.ar"/);
+    assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.lat"/);
   });
 
   it('en local apunta al dashboard de vite dev', () => {
@@ -467,8 +471,8 @@ describe('acceso a la demo', () => {
 
   it('en cualquier otro host usa la URL configurada', () => {
     assert.equal(
-      resolveDashboardUrl({ hostname: 'agrover.ar', configured: 'https://dash.agrover.ar' }),
-      'https://dash.agrover.ar',
+      resolveDashboardUrl({ hostname: 'agrover.lat', configured: 'https://dash.agrover.lat' }),
+      'https://dash.agrover.lat',
     );
     assert.equal(
       resolveDashboardUrl({
