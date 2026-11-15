@@ -102,7 +102,7 @@ export function MissionMap({
     if (!map) {
       return;
     }
-    map.fitBounds(bounds, { padding: 56, duration: 0, maxZoom: 17.2 });
+    map.fitBounds(bounds, { padding: 28, duration: 0, maxZoom: 17.8 });
   }, [bounds]);
 
   const byRover = useMemo(() => {
@@ -279,9 +279,9 @@ export function MissionMap({
           cooperativeGestures
           onLoad={() => {
             mapRef.current?.getMap().fitBounds(bounds, {
-              padding: 56,
+              padding: 28,
               duration: 0,
-              maxZoom: 17.2,
+              maxZoom: 17.8,
             });
           }}
         >
@@ -318,8 +318,8 @@ export function MissionMap({
                 }}
                 paint={{
                   'line-color': '#0B1220',
-                  'line-width': 8,
-                  'line-opacity': 0.55,
+                  'line-width': 10,
+                  'line-opacity': 0.6,
                 }}
               />
               <Layer
@@ -331,7 +331,7 @@ export function MissionMap({
                 }}
                 paint={{
                   'line-color': ['get', 'color'],
-                  'line-width': 5,
+                  'line-width': 6,
                   'line-opacity': 0.98,
                 }}
               />
