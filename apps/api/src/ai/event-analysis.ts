@@ -33,7 +33,7 @@ import {
   readChunkType,
   readChunkUsage,
 } from './stream-chunks';
-import { normalizeTokenUsage } from './usage';
+import { accumulateTokenUsage, normalizeTokenUsage } from './usage';
 
 export function analysisIdForNotice(noticeId: string): string {
   return `analysis:${noticeId}`;
@@ -329,7 +329,7 @@ export async function processEventAnalysis(
   const prompt = buildAnalysisPrompt(notice);
 
   let assembled = '';
-  let lastUsage: AiTokenUsage | null = null;
+  let accumulatedUsage: AiTokenUsage | null = null;
   let terminalStatus: 'complete' | 'failed' = 'complete';
   let terminalError: { code: string; message: string } | null = null;
 
@@ -349,10 +349,8 @@ export async function processEventAnalysis(
         assembled += readChunkDelta(chunk);
       }
       if (type === 'RUN_FINISHED') {
-        const usage = readChunkUsage(chunk);
-        if (usage) {
-          lastUsage = usage;
-        }
+        // Sumar cada vuelta del tool loop (no quedarse sólo con el último RUN_FINISHED).
+        accumulatedUsage = accumulateTokenUsage(accumulatedUsage, readChunkUsage(chunk));
       }
       if (type === 'RUN_ERROR') {
         terminalStatus = 'failed';
@@ -370,7 +368,7 @@ export async function processEventAnalysis(
     };
   }
 
-  return finish(terminalStatus, assembled, lastUsage, terminalError, model);
+  return finish(terminalStatus, assembled, accumulatedUsage, terminalError, model);
 }
 
 export async function listEventAnalysesForRun(

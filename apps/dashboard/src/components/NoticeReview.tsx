@@ -83,8 +83,20 @@ export function NoticeReview({
           </dd>
         </div>
         <div>
-          <dt>Momento simulado</dt>
+          <dt>Captura (momento simulado)</dt>
           <dd>{new Date(notice.occurredAt).toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Recepción en plataforma</dt>
+          <dd>
+            {new Date(notice.createdAt).toLocaleString()}
+            {notice.delayedDelivery ? (
+              <>
+                {' '}
+                <span className="badge badge-delayed">entrega tardía</span>
+              </>
+            ) : null}
+          </dd>
         </div>
         <div>
           <dt>Registro</dt>

@@ -45,6 +45,14 @@ export function useRoveritoConversation(runId: string, channel: ConversationChan
     queryKey,
     queryFn: () => fetchMissionConversation(runId, channel),
     retry: false,
+    // Tras recargar, un asistente puede seguir `streaming` en D1 hasta que
+    // waitUntil cierre o la reconciliación (>90s) lo marque interrupted.
+    // Refetch periódico recupera complete/failed/interrupted y habilita Reintentar.
+    refetchInterval: (query) => {
+      const rows = query.state.data?.conversation.messages ?? [];
+      return rows.some((message) => message.status === 'streaming') ? 2_000 : false;
+    },
+    refetchIntervalInBackground: true,
   });
 
   const conversationId = conversationQuery.data?.conversation.conversationId;

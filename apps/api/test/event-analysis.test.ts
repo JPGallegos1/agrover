@@ -262,7 +262,12 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
       expect(match.status).toBe('complete');
       expect(match.provenance).toBe('ai_interpretation');
       expect(match.content.length).toBeGreaterThan(0);
-      expect(match.usage?.totalTokens).toBeTypeOf('number');
+      // Tool loop controlado: 20 + 70 = 90 (no sólo el último RUN_FINISHED).
+      expect(match.usage).toEqual({
+        inputTokens: 52,
+        outputTokens: 38,
+        totalTokens: 90,
+      });
       expect(match.analysisId).toBe(`analysis:${notice.noticeId}`);
       // Distinto de la evidencia original.
       expect(match.content).not.toBe(notice.alertReason);
@@ -409,6 +414,87 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
 
     const listed = await listAnalyses(created.runId);
     expect(listed.analyses.filter((item) => item.noticeId === damage.noticeId)).toHaveLength(1);
+  });
+
+  it('acumula usage del tool loop en el análisis de eventos', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+    await drainAlarms(created.runId);
+    const damage = await waitForNoticeKind(created.runId, 'visible_damage_indication');
+    const settled = await settleAnalyses(created.runId);
+    const match = settled.analyses.find((item) => item.noticeId === damage.noticeId);
+    expect(match?.status).toBe('complete');
+    // Misma suma que el chat controlado (primera vuelta 20 + segunda 70).
+    expect(match?.usage).toEqual({
+      inputTokens: 52,
+      outputTokens: 38,
+      totalTokens: 90,
+    });
+  });
+
+  it('reclama un running con lease vencido con nuevo attemptId sin duplicar', async () => {
+    const {
+      claimEventAnalysis,
+      createDb,
+      EVENT_ANALYSIS_LEASE_MS,
+      findEventAnalysisById,
+    } = await import('@agrover/db');
+
+    const created = await createRun();
+    await startRun(created.runId);
+    await drainAlarms(created.runId);
+    const damage = await waitForNoticeKind(created.runId, 'visible_damage_indication');
+    const settled = await settleAnalyses(created.runId);
+    const original = settled.analyses.find((item) => item.noticeId === damage.noticeId);
+    expect(original?.status).toBe('complete');
+
+    const analysisId = original!.analysisId;
+    const staleAttempt = 'attempt-stale-expired';
+    const expiredAt = Date.now() - (EVENT_ANALYSIS_LEASE_MS + 1_000);
+    await env.DB.prepare(
+      `UPDATE event_analyses
+       SET status = 'running', attempt_id = ?, content = '', usage_json = NULL,
+           error_json = NULL, provenance = NULL, updated_at = ?
+       WHERE id = ?`,
+    )
+      .bind(staleAttempt, expiredAt, analysisId)
+      .run();
+
+    const db = createDb(env.DB);
+    const before = await findEventAnalysisById(db, analysisId);
+    expect(before?.status).toBe('running');
+    expect(before?.attemptId).toBe(staleAttempt);
+
+    // Claim directo: el lease vencido admite nuevo attemptId.
+    const freshAttempt = 'attempt-fresh-reclaim';
+    const claimed = await claimEventAnalysis(db, analysisId, freshAttempt, new Date());
+    expect(claimed).toBeTruthy();
+    expect(claimed?.attemptId).toBe(freshAttempt);
+    expect(claimed?.status).toBe('running');
+    expect(claimed?.attemptId).not.toBe(staleAttempt);
+
+    // Volver a expirar el claim fresco para ejercitar el retry HTTP.
+    const expiredAgain = Date.now() - (EVENT_ANALYSIS_LEASE_MS + 1_000);
+    await env.DB.prepare(
+      `UPDATE event_analyses SET attempt_id = ?, updated_at = ? WHERE id = ?`,
+    )
+      .bind(staleAttempt, expiredAgain, analysisId)
+      .run();
+
+    const recovered = await retryAnalysis(created.runId, damage.noticeId);
+    expect(recovered.analysis.analysisId).toBe(analysisId);
+    expect(recovered.analysis.status).toBe('complete');
+    expect(recovered.analysis.usage).toEqual({
+      inputTokens: 52,
+      outputTokens: 38,
+      totalTokens: 90,
+    });
+    const after = await listAnalyses(created.runId);
+    expect(after.analyses.filter((item) => item.noticeId === damage.noticeId)).toHaveLength(1);
+
+    const row = await findEventAnalysisById(db, analysisId);
+    expect(row?.attemptId).not.toBe(staleAttempt);
+    expect(row?.status).toBe('complete');
   });
 
   it('la espera del proveedor no bloquea el avance de la simulación', async () => {
