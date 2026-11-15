@@ -5,8 +5,13 @@
   "compatibility_date": "2026-08-22",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "404-page"
-  }
-  // Custom Domains (aprovisionar después; no cablear zonas reales en el scaffold):
-  // "routes": [{ "pattern": "agrover.ar", "custom_domain": true }]
+    "not_found_handling": "404-page",
+  },
+  // Publicación: `pnpm --filter @agrover/landing run deploy:production`. Ver docs/deploy/cloudflare.md.
+  "env": {
+    "production": {
+      "name": "agrover-landing",
+      "routes": [{ "pattern": "agrover.ar", "custom_domain": true }],
+    },
+  },
 }

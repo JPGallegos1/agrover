@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "node -e \"process.exit(0)\""
+    "test": "node -e \"process.exit(0)\"",
+    "build:production": "vite build --mode deploy",
+    "deploy:production": "vite build --mode deploy && wrangler deploy"
   },
   "dependencies": {
     "@agrover/contracts": "workspace:*",
