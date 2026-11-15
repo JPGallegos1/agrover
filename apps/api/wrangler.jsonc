@@ -30,9 +30,43 @@
       "tag": "v1",
       "new_sqlite_classes": ["MissionRunCoordinator"]
     }
-  ]
-  // Secrets (vía `wrangler secret put`, no en este archivo):
+  ],
+  // Secrets (vía `wrangler secret put --env production`, no en este archivo):
   //   OPENAI_API_KEY
-  // Custom Domains (aprovisionar después):
-  // "routes": [{ "pattern": "api.agrover.ar", "custom_domain": true }]
+  // Publicación: ver docs/deploy/cloudflare.md. Wrangler no hereda bindings entre entornos,
+  // por eso D1 y DO se repiten en `env.production`.
+  "env": {
+    "production": {
+      "name": "agrover-api",
+      "routes": [{ "pattern": "api.agrover.ar", "custom_domain": true }],
+      "vars": {
+        "DASHBOARD_ORIGIN": "https://dash.agrover.ar"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "agrover",
+          // Reemplazar por el id que devuelve `wrangler d1 create agrover` antes del primer deploy.
+          "database_id": "00000000-0000-0000-0000-000000000000",
+          "migrations_dir": "../../packages/db/migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "MISSION_RUN",
+            "class_name": "MissionRunCoordinator"
+          }
+        ]
+      },
+      // Evidencia (imágenes curadas). Crear antes con `wrangler r2 bucket create agrover-evidence`.
+      // La API cae al recurso curado embebido si el objeto no existe.
+      "r2_buckets": [
+        {
+          "binding": "EVIDENCE",
+          "bucket_name": "agrover-evidence"
+        }
+      ]
+    }
+  }
 }

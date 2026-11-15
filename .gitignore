@@ -17,6 +17,8 @@ build/
 .env
 .env.*
 !.env.example
+# Configuración pública de build del dashboard (sin secretos)
+!apps/dashboard/.env.deploy
 
 # Logs and coverage
 logs/

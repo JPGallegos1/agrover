@@ -56,17 +56,12 @@ Secretos locales de la API: copiar `apps/api/.dev.vars.example` a `apps/api/.dev
 
 La variable `DASHBOARD_ORIGIN` (por defecto `http://127.0.0.1:5173`) controla CORS y la comprobación de origen WebSocket. En el dashboard, `VITE_API_BASE_URL` apunta a la API (por defecto `http://127.0.0.1:8787`).
 
-## Cloudflare por aprovisionar
+## Publicación en Cloudflare
 
-El scaffold declara bindings y placeholders; **no** crea recursos en la cuenta ni cablea DNS. Pendiente de infra:
+Cada `wrangler.jsonc` define `env.production` con su Custom Domain (`agrover.ar`, `dash.agrover.ar`, `api.agrover.ar`) y los bindings de la API (D1, DO y R2). La configuración está preparada pero **no aprovisiona recursos ni despliega nada por sí sola**. Pendientes en la cuenta: zona `agrover.ar`, `database_id` real de D1, bucket R2 `agrover-evidence` y secret `OPENAI_API_KEY`.
 
-| Recurso | Notas |
-|---|---|
-| Zona `agrover.ar` en Cloudflare | DNS y certificados |
-| Custom Domains | `agrover.ar`, `dash.agrover.ar`, `api.agrover.ar` (comentados en cada `wrangler.jsonc`) |
-| Base D1 `agrover` | Sustituir el `database_id` placeholder en `apps/api/wrangler.jsonc` |
-| Secret `OPENAI_API_KEY` | Sólo en el Worker de API (`wrangler secret put`) |
-| (Opcional más adelante) R2 | Evidencia/archivos; fuera del scaffold mínimo |
+- [Guía de publicación](docs/deploy/cloudflare.md): credenciales, aprovisionamiento, verificación con `--dry-run`, despliegue y rollback.
+- [Runbook del ensayo](docs/deploy/ensayo-demo.md): recorrido completo, evaluación de RoVertito y registro de pendientes.
 
 No hace falta Queues, KV, Workers AI, Agents SDK ni Stream para el MVP acordado.
 
