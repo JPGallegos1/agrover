@@ -10,7 +10,7 @@ export const Route = createFileRoute('/')({
 function DashboardHome() {
   const navigate = useNavigate();
   const createRun = useMutation({
-    mutationFn: () => createMissionRun({ scenarioKey: 'demo-default' }),
+    mutationFn: () => createMissionRun(),
     onSuccess: (run) => {
       void navigate({ to: '/runs/$runId', params: { runId: run.runId } });
     },
