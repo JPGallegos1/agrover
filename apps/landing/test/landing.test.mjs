@@ -133,12 +133,17 @@ describe('video demostrativo', () => {
     assert.match(section, /<section id="video" class="video-bleed"/);
     assert.match(
       css,
-      /\.video-bleed\s*{[^}]*position:\s*relative[^}]*min-height:\s*min\(100vh, 860px\)[^}]*overflow:\s*hidden/,
+      /\.video-bleed\s*{[^}]*position:\s*relative[^}]*aspect-ratio:\s*16 \/ 9[^}]*overflow:\s*hidden/,
     );
     assert.match(
       css,
-      /\.video-bleed-bg\s*{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*object-fit:\s*cover;[^}]*object-position:\s*center/,
+      /\.video-bleed-bg\s*{[^}]*position:\s*absolute;[^}]*inset:\s*0;[^}]*object-fit:\s*contain;/,
     );
+    // Sin zoom ni recorte: ni cover ni altura fija.
+    const bleedRules = [...css.matchAll(/\.video-bleed[\w-]*\s*{[^}]*}/g)]
+      .map((m) => m[0])
+      .join('');
+    assert.doesNotMatch(bleedRules, /object-fit:\s*cover|min-height:\s*min\(/);
     assert.doesNotMatch(section, /Video en preparación|data-video-pending/);
     assert.ok(statSync(join(publicDir, 'assets', 'video-rover.mp4')).size < 20 * 1024 * 1024);
   });
@@ -170,14 +175,18 @@ describe('video demostrativo', () => {
       return (hi + 0.05) / (lo + 0.05);
     };
     const over = (alpha) => [15, 42, 31].map((c) => c * alpha + 255 * (1 - alpha));
-    // Opacidad mínima del overlay donde hay texto: 0,82 en escritorio (hasta el 55 %), 0,86 en móvil.
+    // Opacidad mínima del overlay donde hay texto en escritorio: 0,82 hasta el 55 % del ancho.
     assert.match(css, /rgba\(15, 42, 31, 0\.82\) 55%/);
-    assert.match(css, /rgba\(15, 42, 31, 0\.86\) 72%/);
-    for (const alpha of [0.82, 0.86]) {
-      assert.ok(ratio([245, 241, 231], over(alpha)) >= 4.5, `crema con ${alpha}`);
-      assert.ok(ratio([200, 216, 170], over(alpha)) >= 4.5, `salvia con ${alpha}`);
-    }
+    assert.ok(ratio([245, 241, 231], over(0.82)) >= 4.5, 'crema con 0,82');
+    assert.ok(ratio([200, 216, 170], over(0.82)) >= 4.5, 'salvia con 0,82');
     assert.match(css, /\.video-bleed \.eyebrow\s*{[^}]*color:\s*var\(--salvia\)/);
+  });
+
+  it('en móvil el texto va arriba del video, no superpuesto', () => {
+    const mobile = css.slice(css.indexOf('@media (max-width: 820px)'));
+    assert.match(mobile, /\.video-bleed\s*{[^}]*flex-direction:\s*column/);
+    assert.match(mobile, /\.video-bleed-bg\s*{[^}]*position:\s*static;[^}]*order:\s*1/);
+    assert.match(mobile, /\.video-bleed-shade\s*{[^}]*display:\s*none/);
   });
 
   it('describe honestamente lo que muestra', () => {
