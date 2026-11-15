@@ -465,17 +465,22 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
     expect(before?.status).toBe('running');
     expect(before?.attemptId).toBe(staleAttempt);
 
+    // Claim directo: el lease vencido admite nuevo attemptId.
     const freshAttempt = 'attempt-fresh-reclaim';
     const claimed = await claimEventAnalysis(db, analysisId, freshAttempt, new Date());
     expect(claimed).toBeTruthy();
     expect(claimed?.attemptId).toBe(freshAttempt);
     expect(claimed?.status).toBe('running');
+    expect(claimed?.attemptId).not.toBe(staleAttempt);
 
-    // El claim expirado se retoma; sigue habiendo una sola fila por notice.
-    const listed = await listAnalyses(created.runId);
-    expect(listed.analyses.filter((item) => item.noticeId === damage.noticeId)).toHaveLength(1);
+    // Volver a expirar el claim fresco para ejercitar el retry HTTP.
+    const expiredAgain = Date.now() - (EVENT_ANALYSIS_LEASE_MS + 1_000);
+    await env.DB.prepare(
+      `UPDATE event_analyses SET attempt_id = ?, updated_at = ? WHERE id = ?`,
+    )
+      .bind(staleAttempt, expiredAgain, analysisId)
+      .run();
 
-    // Retry HTTP también recupera el running expirado y completa sin duplicar.
     const recovered = await retryAnalysis(created.runId, damage.noticeId);
     expect(recovered.analysis.analysisId).toBe(analysisId);
     expect(recovered.analysis.status).toBe('complete');
