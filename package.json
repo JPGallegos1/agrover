@@ -8,10 +8,11 @@
   },
   "scripts": {
     "dev": "turbo run dev",
-    "build": "turbo run build",
+    "build": "turbo run build && pnpm test:built-ui",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "test:built-ui": "pnpm --filter @agrover/landing exec node scripts/check-built.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -26,7 +27,9 @@
     "typescript-eslint": "^8.72.2"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "workerd"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
   }
 }
-

@@ -1,22 +1,31 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>No encontrado · Agrover</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap"
+    <title>Page not found · Agrover</title>
+    <meta
+      name="description"
+      content="This Agrover page could not be found. Return to the home page."
     />
+    <meta name="theme-color" content="#F5F1E7" />
     <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/locale.js"></script>
   </head>
-  <body class="page-404">
-    <main class="not-found">
-      <p class="hero-brand">Agrover</p>
-      <h1>Página no encontrada</h1>
-      <p><a class="btn" href="/">Volver al inicio</a></p>
+  <body data-page="notFound">
+    <main class="shell">
+      <header class="flex flex-wrap items-start justify-between gap-4">
+        <p class="brand">Agrover</p>
+        <div class="language-switcher" data-language-switcher hidden>
+          <label for="language" data-i18n="common.language">Language</label>
+          <select id="language" class="language-select">
+            <option value="en" lang="en">English</option>
+            <option value="es" lang="es">Español</option>
+          </select>
+        </div>
+      </header>
+      <h1 data-i18n="common.notFound">Page not found</h1>
+      <p class="lede"><a href="/" data-home data-i18n="common.returnHome">Return home</a></p>
     </main>
   </body>
 </html>

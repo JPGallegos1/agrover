@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Agrover · Monitoreo de cultivos con rovers terrestres</title>
+    <title>Agrover · Crop monitoring with ground rovers</title>
     <meta
       name="description"
-      content="Agrover amplía la capacidad de monitoreo del ingeniero agrónomo con rovers terrestres T.A.T.U., evidencia visual georreferenciada y la asistencia de RoVertito."
+      content="Agrover expands agronomists’ monitoring capacity with T.A.T.U. ground rovers, georeferenced visual evidence and assistance from RoVertito."
     />
+    <meta name="theme-color" content="#19382B" />
     <meta name="agrover:dashboard-url" content="https://dash.agrover.ar" />
     <meta name="agrover:video-src" content="/media/tatu-demo.mp4" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -18,27 +19,37 @@
     />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
+    <script type="module" src="/locale.js"></script>
   </head>
-  <body>
-    <a class="skip" href="#contenido">Saltar al contenido</a>
-
+  <body data-page="landing">
+    <a class="skip" href="#contenido" data-i18n="site.skip">Skip to content</a>
     <header class="topbar">
       <div class="wrap topbar-inner">
-        <a class="logo" href="/" aria-label="Agrover, inicio">Agrover</a>
-        <nav aria-label="Secciones">
+        <a class="logo" href="/" aria-label="Agrover, home" data-i18n-label="site.home">Agrover</a>
+        <nav aria-label="Sections" data-i18n-label="site.sections">
           <ul class="nav">
-            <li><a href="#problema">Problema</a></li>
-            <li><a href="#como-funciona">Cómo funciona</a></li>
-            <li><a href="#demo">La demo</a></li>
-            <li><a href="#video">Video</a></li>
+            <li><a href="#problema" data-i18n="site.problemNav">Problem</a></li>
+            <li><a href="#como-funciona" data-i18n="site.howNav">How it works</a></li>
+            <li><a href="#demo" data-i18n="site.demoNav">The demo</a></li>
+            <li><a href="#video" data-i18n="site.videoNav">Video</a></li>
           </ul>
         </nav>
-        <a class="btn btn-small" data-dashboard-link href="https://dash.agrover.ar"
-          >Abrir la demo</a
+        <div class="language-switcher" data-language-switcher hidden>
+          <label for="language" data-i18n="common.language">Language</label>
+          <select id="language" class="language-select">
+            <option value="en" lang="en">English</option>
+            <option value="es" lang="es">Español</option>
+          </select>
+        </div>
+        <a
+          class="btn btn-small"
+          data-dashboard-link
+          href="https://dash.agrover.ar"
+          data-i18n="site.openDemo"
+          >Open the demo</a
         >
       </div>
     </header>
-
     <main id="contenido">
       <section class="hero" aria-labelledby="hero-title">
         <video
@@ -57,247 +68,290 @@
         <div class="hero-shade" aria-hidden="true"></div>
         <div class="wrap hero-content">
           <p class="hero-brand">Agrover</p>
-          <p class="eyebrow eyebrow-hero">Servicio de monitoreo multicultivo</p>
-          <h1 id="hero-title">Más lotes observados, con la decisión en manos del agrónomo.</h1>
+          <p class="eyebrow eyebrow-hero" data-i18n="site.service">Multi-crop monitoring service</p>
+          <h1 id="hero-title" data-i18n="site.heading">
+            More fields observed, with the decision in the agronomist’s hands.
+          </h1>
           <p class="lede">
-            Agrover combina una flota de rovers terrestres <strong>T.A.T.U.</strong>, evidencia
-            visual georreferenciada y la asistencia de <strong>RoVertito</strong> para que el
-            ingeniero agrónomo reconozca a tiempo indicios de plagas o daños y decida qué merece su
-            atención.
+            <span data-i18n="site.introBefore">Agrover combines a fleet of ground rovers</span>
+            <strong>T.A.T.U.</strong
+            ><span data-i18n="site.introBetween"
+              >, georeferenced visual evidence and assistance from</span
+            >
+            <strong>RoVertito</strong>
+            <span data-i18n="site.introAfter"
+              >so agronomists can recognize signs of pests or damage in time and decide what needs
+              their attention.</span
+            >
           </p>
           <div class="actions">
-            <a class="btn" id="cta-demo" data-dashboard-link href="https://dash.agrover.ar"
-              >Abrir la demo interactiva</a
+            <a
+              class="btn"
+              id="cta-demo"
+              data-dashboard-link
+              href="https://dash.agrover.ar"
+              data-i18n="site.openInteractive"
+              >Open the interactive demo</a
             >
-            <a class="btn btn-ghost" href="#como-funciona">Ver cómo funciona</a>
+            <a class="btn btn-ghost" href="#como-funciona" data-i18n="site.howAction"
+              >See how it works</a
+            >
           </div>
           <p class="note">
-            La demo es una <strong>simulación</strong>: no usa un rover físico ni datos de campo.
-            <a href="#demo">Qué es simulado y qué es real</a>.
+            <span data-i18n="site.simulationBefore">The demo is a</span>
+            <strong data-i18n="site.simulationWord">simulation</strong
+            ><span data-i18n="site.simulationAfter"
+              >: it uses neither a physical rover nor field data.</span
+            >
+            <a href="#demo" data-i18n="site.realityLink">What is simulated and what is real</a>.
           </p>
         </div>
-        <p class="hero-caption">
-          Animación 3D ilustrativa de un T.A.T.U. en un lote de soja. No es una grabación de campo.
+        <p class="hero-caption" data-i18n="site.caption">
+          Illustrative 3D animation of a T.A.T.U. in a soybean field. This is not field footage.
         </p>
       </section>
-
       <section id="problema" class="band" aria-labelledby="problema-title">
         <div class="wrap two-col">
           <div>
-            <p class="eyebrow">El problema</p>
-            <h2 id="problema-title">Recorrer cada lote a tiempo no escala</h2>
+            <p class="eyebrow" data-i18n="site.problemTag">The problem</p>
+            <h2 id="problema-title" data-i18n="site.problemHeading">
+              Reaching every field in time does not scale
+            </h2>
           </div>
           <div class="prose">
-            <p>
-              Las recorridas manuales consumen tiempo y limitan cuántos lotes se pueden observar y
-              con qué frecuencia. Un indicio de plaga o daño detectado tarde puede llegar cuando la
-              decisión agronómica ya no resulta útil.
+            <p data-i18n="site.problemOne">
+              Manual inspections take time and limit how many fields can be observed and how often.
+              A sign of pests or damage detected late may arrive when an agronomic decision is no
+              longer useful.
             </p>
-            <p>
-              Recibir más datos no resuelve el problema por sí solo: el agrónomo necesita
-              relacionarlos con una observación concreta, interpretarlos y decidir qué requiere su
-              revisión.
+            <p data-i18n="site.problemTwo">
+              More data alone does not solve the problem: agronomists need to connect it to a
+              specific observation, interpret it and decide what needs their review.
             </p>
           </div>
         </div>
       </section>
-
       <section id="como-funciona" class="band band-alt" aria-labelledby="roles-title">
         <div class="wrap">
-          <p class="eyebrow">La propuesta</p>
-          <h2 id="roles-title">Quién observa, quién asiste y quién decide</h2>
+          <p class="eyebrow" data-i18n="site.proposal">The proposal</p>
+          <h2 id="roles-title" data-i18n="site.rolesHeading">
+            Who observes, who assists and who decides
+          </h2>
           <ul class="cards" role="list">
             <li class="card">
-              <p class="card-tag">Observa</p>
+              <p class="card-tag" data-i18n="site.observes">Observes</p>
               <h3>T.A.T.U.</h3>
-              <p>
-                Cada rover terrestre de la flota recorre sectores transitables del cultivo y recoge
-                imágenes georreferenciadas con las mediciones disponibles, indicando cuándo y dónde
-                se obtuvieron.
+              <p data-i18n="site.roverRole">
+                Each ground rover in the fleet travels through accessible crop areas and collects
+                georeferenced images with available measurements, identifying when and where they
+                were obtained.
               </p>
             </li>
             <li class="card">
-              <p class="card-tag">Asiste</p>
+              <p class="card-tag" data-i18n="site.assists">Assists</p>
               <h3>RoVertito</h3>
-              <p>
-                La IA de Agrover ayuda a analizar las observaciones, priorizar avisos y responder
-                consultas sobre la misión. Su respuesta es una interpretación, no un diagnóstico.
+              <p data-i18n="site.aiRole">
+                Agrover’s AI helps analyze observations, prioritize notifications and answer mission
+                queries. Its response is an interpretation, not a diagnosis.
               </p>
             </li>
             <li class="card">
-              <p class="card-tag">Decide</p>
-              <h3>Ingeniero agrónomo</h3>
-              <p>
-                Define qué observar, recibe los hallazgos que requieren revisión, valida la
-                evidencia y decide si corresponde hacer un seguimiento o intervenir en el campo.
+              <p class="card-tag" data-i18n="site.decides">Decides</p>
+              <h3 data-i18n="site.agronomist">Agronomist</h3>
+              <p data-i18n="site.agronomistRole">
+                Defines what to observe, receives findings requiring review, validates evidence and
+                decides whether follow-up or field intervention is warranted.
               </p>
             </li>
           </ul>
           <div class="callout">
-            <h3>Supervisión por excepciones</h3>
-            <p>
-              El agrónomo no necesita mirar todo el recorrido. Recibe <strong>hallazgos</strong> con
-              imagen, ubicación, momento, rover de origen y motivo de alerta, y puede consultar el
-              estado de la misión cuando lo necesite. Agrover se ocupa de la
-              <strong>operación técnica de la flota</strong>: despliegue, mantenimiento,
-              recuperación y contingencias de los rovers, que se avisan al responsable operativo.
+            <h3 data-i18n="site.supervision">Supervision by exception</h3>
+            <p data-i18n="site.supervisionText">
+              Agronomists do not need to watch the entire route. They receive findings with an
+              image, location, time, source rover and alert reason, and can check mission status
+              when needed. Agrover handles technical fleet operations: deployment, maintenance,
+              recovery and rover incidents, which are reported to the operations lead.
             </p>
           </div>
         </div>
       </section>
-
       <section id="multicultivo" class="band" aria-labelledby="multicultivo-title">
         <div class="wrap two-col">
           <div>
-            <p class="eyebrow">Alcance</p>
-            <h2 id="multicultivo-title">Pensado para distintos cultivos</h2>
+            <p class="eyebrow" data-i18n="site.scope">Scope</p>
+            <h2 id="multicultivo-title" data-i18n="site.cropsHeading">
+              Designed for different crops
+            </h2>
           </div>
           <div class="prose">
-            <p>
-              La visión de Agrover es multicultivo: contempla cultivos relevantes en Argentina, como
-              maíz, soja y trigo, en etapas compatibles con la circulación del rover y el objetivo
-              de cada inspección.
+            <p data-i18n="site.cropsOne">
+              Agrover has a multi-crop vision: it considers crops relevant to Argentina, such as
+              maize, soybean and wheat, at stages compatible with rover movement and each
+              inspection’s objective.
             </p>
-            <p>
-              La demo usa un escenario ilustrativo. Ese escenario no limita el producto a un cultivo
-              ni acredita su desempeño en los demás: cada nuevo escenario requiere su propia
-              evaluación.
+            <p data-i18n="site.cropsTwo">
+              The demo uses an illustrative scenario. That scenario neither limits the product to
+              one crop nor demonstrates its performance in others: each new scenario requires its
+              own evaluation.
             </p>
-            <p>
-              El primer resultado que se busca es señalar
-              <strong>indicios de daño visible</strong> para que el agrónomo los revise, sin
-              atribuirles por sí solos una especie causante.
+            <p data-i18n="site.cropsThree">
+              The first intended result is to flag signs of visible damage for agronomic review,
+              without identifying a causative species from those signs alone.
             </p>
           </div>
         </div>
       </section>
-
       <section id="demo" class="band band-alt" aria-labelledby="demo-title">
         <div class="wrap">
-          <p class="eyebrow">La demo</p>
-          <h2 id="demo-title">Qué vas a ver en el dashboard</h2>
-          <p class="lede lede-narrow">
-            Una misión simulada que avanza en el tiempo: recorrido de los T.A.T.U., batería y
-            lecturas, un indicio de daño visible, una contingencia técnica y un corte de
-            comunicación con la posterior recepción de las observaciones pendientes.
+          <p class="eyebrow" data-i18n="site.demoTag">The demo</p>
+          <h2 id="demo-title" data-i18n="site.demoHeading">What you will see in the dashboard</h2>
+          <p class="lede lede-narrow" data-i18n="site.demoIntro">
+            A simulated mission that advances over time: T.A.T.U. routes, battery and readings, a
+            sign of visible damage, a technical incident and a communication outage followed by
+            receipt of pending observations.
           </p>
           <div class="table-scroll">
             <table class="provenance">
-              <caption>
-                Procedencia de cada parte de la demo
+              <caption data-i18n="site.provenance">
+                Provenance of each part of the demo
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Parte</th>
-                  <th scope="col">Procedencia</th>
-                  <th scope="col">Qué significa</th>
+                  <th scope="col" data-i18n="site.part">Part</th>
+                  <th scope="col" data-i18n="site.origin">Provenance</th>
+                  <th scope="col" data-i18n="site.meaning">What it means</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <th scope="row">Misión, posiciones, batería, mediciones y hallazgos</th>
-                  <td><span class="badge badge-sim">Simulado</span></td>
-                  <td>
-                    Datos sintéticos coherentes y reiniciables; no provienen de sensores ni de
-                    campo.
+                  <th scope="row" data-i18n="site.missionPart">
+                    Mission, positions, battery, measurements and findings
+                  </th>
+                  <td><span class="badge badge-sim" data-i18n="site.simulated">Simulated</span></td>
+                  <td data-i18n="site.missionMeaning">
+                    Coherent, restartable synthetic data; not from sensors or field operations.
                   </td>
                 </tr>
                 <tr>
-                  <th scope="row">Consultas y análisis de RoVertito</th>
-                  <td><span class="badge badge-real">IA real</span></td>
-                  <td>
-                    Llamadas reales a un modelo de OpenAI sobre los registros simulados de la
-                    ejecución.
+                  <th scope="row" data-i18n="site.aiPart">RoVertito queries and analysis</th>
+                  <td><span class="badge badge-real" data-i18n="site.realAi">Real AI</span></td>
+                  <td data-i18n="site.aiMeaning">
+                    Real calls to an OpenAI model over the mission run’s simulated records.
                   </td>
                 </tr>
                 <tr>
-                  <th scope="row">Antecedentes meteorológicos regionales</th>
-                  <td><span class="badge badge-real">Dato real · NASA POWER</span></td>
+                  <th scope="row" data-i18n="site.weatherPart">Regional weather history</th>
                   <td>
-                    Temperatura, humedad, viento y precipitación de la zona y el período del
-                    escenario. Es contexto regional: no es una medición del rover ni un pronóstico.
+                    <span class="badge badge-real" data-i18n="site.realPower"
+                      >Real data · NASA POWER</span
+                    >
+                  </td>
+                  <td data-i18n="site.weatherMeaning">
+                    Temperature, humidity, wind and precipitation for the scenario’s area and
+                    period. Regional context: neither a rover measurement nor a forecast.
                   </td>
                 </tr>
                 <tr>
-                  <th scope="row">Avisos por WhatsApp</th>
-                  <td><span class="badge badge-sim">Canal simulado</span></td>
+                  <th scope="row" data-i18n="site.whatsappPart">WhatsApp notifications</th>
                   <td>
-                    Representación de la experiencia; no usa un número ni entrega mensajes reales.
+                    <span class="badge badge-sim" data-i18n="site.simulatedChannel"
+                      >Simulated channel</span
+                    >
+                  </td>
+                  <td data-i18n="site.whatsappMeaning">
+                    A representation of the experience; no phone number or real message delivery.
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
           <div class="actions">
-            <a class="btn" data-dashboard-link href="https://dash.agrover.ar"
-              >Abrir la demo interactiva</a
+            <a
+              class="btn"
+              data-dashboard-link
+              href="https://dash.agrover.ar"
+              data-i18n="site.openInteractive"
+              >Open the interactive demo</a
             >
           </div>
         </div>
       </section>
-
       <section id="video" class="band" aria-labelledby="video-title">
         <div class="wrap">
-          <p class="eyebrow">Video demostrativo</p>
-          <h2 id="video-title">Cómo actuaría un T.A.T.U. en el campo</h2>
-          <p class="lede lede-narrow">
-            Una animación 3D que ilustra la actuación propuesta del rover. Es una pieza
-            independiente del dashboard: no está sincronizada con la simulación ni es una grabación
-            de un rover operativo. El fondo de la portada es un fragmento ilustrativo hecho con el
-            modelo 3D del T.A.T.U.
+          <p class="eyebrow" data-i18n="site.videoTag">Demonstration video</p>
+          <h2 id="video-title" data-i18n="site.videoHeading">
+            How a T.A.T.U. would operate in the field
+          </h2>
+          <p class="lede lede-narrow" data-i18n="site.videoIntro">
+            A 3D animation illustrating the proposed rover operation. Independent of the dashboard:
+            neither synchronized with the simulation nor footage of an operational rover. The cover
+            background is an illustrative excerpt made with the T.A.T.U. 3D model.
           </p>
           <div class="video-frame" data-video-slot>
             <div class="video-pending" data-video-pending>
-              <p class="video-pending-title">Video en preparación</p>
-              <p>
-                El equipo está produciendo el video completo del pitch. Mientras tanto, la demo
-                interactiva muestra el flujo completo con datos simulados.
+              <p class="video-pending-title" data-i18n="site.videoPending">Video in preparation</p>
+              <p data-i18n="site.videoPendingText">
+                The team is producing the full pitch video. Meanwhile, the interactive demo shows
+                the complete workflow with simulated data.
               </p>
             </div>
           </div>
         </div>
       </section>
-
       <section id="limites" class="band band-alt" aria-labelledby="limites-title">
         <div class="wrap two-col">
           <div>
-            <p class="eyebrow">Con honestidad</p>
-            <h2 id="limites-title">Qué no demuestra esta demo</h2>
+            <p class="eyebrow" data-i18n="site.honesty">With transparency</p>
+            <h2 id="limites-title" data-i18n="site.limitsHeading">
+              What this demo does not demonstrate
+            </h2>
           </div>
           <ul class="prose limits">
-            <li>No hay un rover físico, una flota real ni pruebas de campo.</li>
-            <li>
-              No acredita navegación autónoma, calibración de sensores ni precisión de detección.
+            <li data-i18n="site.limitOne">
+              There is no physical rover, real fleet or field testing.
             </li>
-            <li>No identifica especies de plagas ni confirma infestaciones.</li>
-            <li>No mide ahorros de insumos ni resultados comerciales.</li>
-            <li>
-              Es una validación funcional del flujo propuesto, distinta de una validación agronómica
-              en el campo.
+            <li data-i18n="site.limitTwo">
+              It does not demonstrate autonomous navigation, sensor calibration or detection
+              accuracy.
+            </li>
+            <li data-i18n="site.limitThree">
+              It does not identify pest species or confirm infestations.
+            </li>
+            <li data-i18n="site.limitFour">
+              It does not measure input savings or commercial results.
+            </li>
+            <li data-i18n="site.limitFive">
+              It is functional validation of the proposed workflow, distinct from agronomic field
+              validation.
             </li>
           </ul>
         </div>
       </section>
-
       <section class="band closing" aria-labelledby="cierre-title">
         <div class="wrap">
-          <h2 id="cierre-title">Probá el flujo completo</h2>
-          <p class="lede lede-narrow">
-            Creá una ejecución, seguí la misión, revisá el hallazgo con su evidencia y consultale a
-            RoVertito qué pasó.
+          <h2 id="cierre-title" data-i18n="site.closing">Try the complete workflow</h2>
+          <p class="lede lede-narrow" data-i18n="site.closingText">
+            Create a run, follow the mission, review a finding and its evidence, and ask RoVertito
+            what happened.
           </p>
-          <a class="btn" data-dashboard-link href="https://dash.agrover.ar"
-            >Abrir la demo interactiva</a
+          <a
+            class="btn"
+            data-dashboard-link
+            href="https://dash.agrover.ar"
+            data-i18n="site.openInteractive"
+            >Open the interactive demo</a
           >
         </div>
       </section>
     </main>
-
     <footer class="footer">
       <div class="wrap footer-inner">
-        <p><strong>Agrover</strong> · Monitoreo de cultivos con rovers terrestres</p>
-        <p class="footer-meta">
-          Demo de hackathon. Datos de misión simulados; contexto meteorológico de NASA POWER.
+        <p>
+          <strong>Agrover</strong> ·
+          <span data-i18n="site.footer">Crop monitoring with ground rovers</span>
+        </p>
+        <p class="footer-meta" data-i18n="site.footerMeta">
+          Hackathon demo. Simulated mission data; NASA POWER weather context.
         </p>
       </div>
     </footer>

@@ -4,14 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "build": "wrangler deploy --dry-run --outdir=dist",
+    "dev": "pnpm build:assets && wrangler dev",
+    "build:assets": "node scripts/build.mjs && tailwindcss -i public/styles.css -o dist/assets/styles.css --minify",
+    "build": "pnpm build:assets && wrangler deploy --dry-run --outdir=dist/worker",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "node --test test/landing.test.mjs"
+    "test": "vitest run && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@agrover/ui-foundation": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261115.1",
+    "@types/node": "^24.10.0",
+    "@tailwindcss/cli": "^4.1.17",
+    "tailwindcss": "^4.1.17",
+    "esbuild": "^0.28.2",
+    "jsdom": "^26.1.0",
+    "vitest": "^4.1.0",
     "typescript": "^5.9.3",
     "wrangler": "^4.162.0"
   }

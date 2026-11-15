@@ -1,6 +1,6 @@
 /**
- * Recorrido público de la landing (#12): visitante → comprensión del servicio → acceso a la demo.
- * Comprueba el HTML publicado tal como lo sirve Static Assets, sin depender de un navegador.
+ * Public landing journey (#12): visitor → understand the service → open the demo.
+ * Check static HTML and progressive enhancements without a browser.
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -18,8 +18,12 @@ import {
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const html = readFileSync(join(publicDir, 'index.html'), 'utf8');
 const css = readFileSync(join(publicDir, 'styles.css'), 'utf8');
+const theme = readFileSync(
+  join(publicDir, '../../../packages/ui-foundation/src/theme.css'),
+  'utf8',
+);
 
-/** Texto visible aproximado: sin etiquetas, scripts ni espacios repetidos. */
+/** Approximate visible text without tags, scripts or repeated spaces. */
 const text = html
   .replace(/<script[\s\S]*?<\/script>/g, ' ')
   .replace(/<[^>]+>/g, ' ')
@@ -33,123 +37,124 @@ function attributesOf(tag) {
 
 function sectionText(id) {
   const match = html.match(new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`));
-  assert.ok(match, `falta la sección #${id}`);
+  assert.ok(match, `Missing section #${id}`);
   return match[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 }
 
-describe('landing estática', () => {
-  it('es un documento en español legible en móvil', () => {
-    assert.match(html, /<html lang="es">/);
+describe('static landing', () => {
+  it('ships an English document with a mobile viewport', () => {
+    assert.match(html, /<html lang="en">/);
     assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1.0"/);
     assert.match(html, /<title>[^<]*Agrover[^<]*<\/title>/);
   });
 
-  it('referencia sólo activos que existen en public/', () => {
+  it('references existing public assets or the generated locale bundle', () => {
     const refs = [...html.matchAll(/(?:href|src|poster)="(?!https?:|#|mailto:)([^"]+)"/g)].map(
       (m) => m[1].replace(/^\//, ''),
     );
     assert.ok(refs.length > 0);
     for (const ref of refs) {
-      assert.ok(existsSync(join(publicDir, ref)), `activo inexistente: ${ref}`);
+      if (ref === 'locale.js') continue; // Bundled during the build and verified by test:built-ui.
+      assert.ok(existsSync(join(publicDir, ref)), `Missing asset: ${ref}`);
     }
   });
 
-  it('los enlaces internos apuntan a secciones existentes', () => {
+  it('links to existing internal sections', () => {
     const anchors = [...html.matchAll(/href="#([\w-]+)"/g)].map((m) => m[1]);
     for (const anchor of anchors) {
-      assert.match(html, new RegExp(`id="${anchor}"`), `ancla rota: #${anchor}`);
+      assert.match(html, new RegExp(`id="${anchor}"`), `Broken anchor: #${anchor}`);
     }
   });
 
-  it('incluye una página 404 con regreso al inicio', () => {
+  it('includes a 404 page with home navigation', () => {
     const notFound = readFileSync(join(publicDir, '404.html'), 'utf8');
     assert.match(notFound, /href="\/"/);
   });
 });
 
-describe('recorrido visitante → comprensión del servicio', () => {
-  it('explica el problema y la propuesta', () => {
+describe('visitor → service understanding', () => {
+  it('explains the problem and proposal', () => {
     const problema = sectionText('problema');
-    assert.match(problema, /recorridas manuales/i);
-    assert.match(problema, /decisión agronómica/i);
-    assert.match(text, /evidencia visual georreferenciada/i);
+    assert.match(problema, /manual inspections/i);
+    assert.match(problema, /agronomic decision/i);
+    assert.match(text, /georeferenced visual evidence/i);
   });
 
-  it('presenta las funciones de T.A.T.U., RoVertito y el ingeniero agrónomo', () => {
+  it('explains the roles of T.A.T.U., RoVertito and the agronomist', () => {
     const roles = sectionText('como-funciona');
-    assert.match(roles, /T\.A\.T\.U\..*Observa|Observa.*T\.A\.T\.U\./s);
-    assert.match(roles, /Asiste\s+RoVertito/);
-    assert.match(roles, /Decide\s+Ingeniero agrónomo/);
-    assert.match(roles, /no un diagnóstico/);
-    assert.match(roles, /operación técnica de la flota/);
+    assert.match(roles, /T\.A\.T\.U\..*Observes|Observes.*T\.A\.T\.U\./s);
+    assert.match(roles, /Assists\s+RoVertito/);
+    assert.match(roles, /Decides\s+Agronomist/);
+    assert.match(roles, /not a diagnosis/);
+    assert.match(roles, /technical fleet operations/);
   });
 
-  it('mantiene la visión multicultivo sin fijar el producto a un cultivo', () => {
+  it('retains the multi-crop vision', () => {
     const alcance = sectionText('multicultivo');
-    for (const crop of ['maíz', 'soja', 'trigo']) {
+    for (const crop of ['maize', 'soybean', 'wheat']) {
       assert.match(alcance, new RegExp(crop));
     }
-    assert.match(alcance, /escenario ilustrativo/);
-    assert.match(alcance, /indicios de daño visible/);
+    assert.match(alcance, /illustrative scenario/);
+    assert.match(alcance, /signs of visible damage/);
   });
 
-  it('distingue lo simulado de lo real', () => {
+  it('distinguishes simulated from real data', () => {
     const demo = sectionText('demo');
-    assert.match(demo, /Simulado/);
-    assert.match(demo, /IA real/);
+    assert.match(demo, /Simulated/);
+    assert.match(demo, /Real AI/);
     assert.match(demo, /NASA POWER/);
-    assert.match(demo, /no es una medición del rover ni un pronóstico/);
-    assert.match(demo, /Canal simulado/);
-    assert.match(sectionText('limites'), /No hay un rover físico/);
+    assert.match(demo, /neither a rover measurement nor a forecast/);
+    assert.match(demo, /Simulated channel/);
+    assert.match(sectionText('limites'), /no physical rover/);
   });
 
-  it('no afirma resultados de campo, porcentajes ni ahorros medidos', () => {
+  it('avoids unsupported field results or savings claims', () => {
     assert.doesNotMatch(text, /\d+\s?%/);
-    assert.doesNotMatch(text, /garantiza|comprobad[oa] en campo|validad[oa] en campo/i);
-    const ahorro = text.match(/[^.]*ahorr[^.]*\./gi) ?? [];
+    assert.doesNotMatch(text, /guarantees|proven in the field/i);
+    const ahorro = text.match(/[^.]*savings[^.]*\./gi) ?? [];
     for (const sentence of ahorro) {
-      assert.match(sentence, /\bNo\b/, `mención de ahorro sin negar: "${sentence.trim()}"`);
+      assert.match(sentence, /does not/, `Unsupported savings claim: "${sentence.trim()}"`);
     }
   });
 });
 
-describe('video demostrativo', () => {
-  it('muestra su estado honestamente mientras falta el video del pitch', () => {
+describe('demonstration video', () => {
+  it('shows its pending state until the pitch video is available', () => {
     const section = html.match(/<section[^>]*id="video"[\s\S]*?<\/section>/)[0];
     const video = sectionText('video');
-    assert.match(video, /Video en preparación/);
-    assert.match(video, /independiente del dashboard/);
-    assert.match(video, /no está sincronizada con la simulación/);
+    assert.match(video, /Video in preparation/);
+    assert.match(video, /Independent of the dashboard/);
+    assert.match(video, /neither synchronized with the simulation/);
     assert.doesNotMatch(section, /<video/);
     assert.match(html, /<meta name="agrover:video-src" content="\/media\/[\w-]+\.mp4"/);
   });
 });
 
-describe('hero con video de fondo', () => {
+describe('hero background video', () => {
   const hero = html.match(/<section class="hero"[\s\S]*?<\/section>/)?.[0] ?? '';
 
-  it('reproduce la animación en loop, silenciada y con poster', () => {
+  it('loops the muted animation with a poster', () => {
     const tag = hero.match(/<video\b[^>]*>/)?.[0] ?? '';
     for (const attr of ['autoplay', 'muted', 'loop', 'playsinline']) {
-      assert.match(tag, new RegExp(`\\b${attr}\\b`), `falta ${attr}`);
+      assert.match(tag, new RegExp(`\\b${attr}\\b`), `Missing ${attr}`);
     }
     assert.match(tag, /poster="assets\/hero-rover-campo-poster\.jpg"/);
     assert.match(hero, /<source src="assets\/hero-rover-campo\.mp4" type="video\/mp4"/);
     assert.match(css, /\.hero-video\s*{[^}]*object-fit:\s*cover/);
   });
 
-  it('el video pesa menos de 4 MB y tiene poster', () => {
+  it('keeps the video under 4 MB with a poster', () => {
     const mp4 = join(publicDir, 'assets', 'hero-rover-campo.mp4');
-    assert.ok(statSync(mp4).size < 4 * 1024 * 1024, 'el video supera 4 MB');
+    assert.ok(statSync(mp4).size < 4 * 1024 * 1024, 'Video exceeds 4 MB');
     assert.ok(statSync(join(publicDir, 'assets', 'hero-rover-campo-poster.jpg')).size > 0);
   });
 
-  it('aclara que es una animación 3D y no una grabación de campo', () => {
-    assert.match(hero, /Animación 3D ilustrativa/);
-    assert.match(hero, /No es una grabación de campo/);
+  it('identifies the 3D animation as illustrative', () => {
+    assert.match(hero, /Illustrative 3D animation/);
+    assert.match(hero, /not field footage/);
   });
 
-  it('muestra el nombre Agrover en crema sobre el degradé verde profundo', () => {
+  it('keeps the cream Agrover wordmark on the forest gradient', () => {
     assert.match(hero, /<p class="hero-brand">Agrover<\/p>/);
     assert.match(css, /\.hero-brand\s*{[^}]*color:\s*var\(--crema\)/);
     assert.match(
@@ -158,19 +163,19 @@ describe('hero con video de fondo', () => {
     );
   });
 
-  it('se pausa con prefers-reduced-motion', () => {
+  it('pauses for reduced motion', () => {
     assert.equal(shouldPlayHeroVideo(true), false);
     assert.equal(shouldPlayHeroVideo(false), true);
   });
 });
 
-describe('paleta y tipografía', () => {
+describe('palette and typography', () => {
   const palette = {
-    'verde-profundo': '#19382b',
-    salvia: '#c8d8aa',
-    crema: '#f5f1e7',
-    terracota: '#a84b30',
-    'casi-negro': '#232b26',
+    primary: '#19382b',
+    secondary: '#c8d8aa',
+    background: '#f5f1e7',
+    destructive: '#a84b30',
+    foreground: '#232b26',
   };
   const luminance = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -182,13 +187,13 @@ describe('paleta y tipografía', () => {
     return (hi + 0.05) / (lo + 0.05);
   };
 
-  it('define la paleta como variables CSS', () => {
+  it('defines the shared palette as CSS variables', () => {
     for (const [name, hex] of Object.entries(palette)) {
-      assert.match(css, new RegExp(`--${name}:\\s*${hex};`, 'i'));
+      assert.match(theme, new RegExp(`--${name}:\\s*${hex};`, 'i'));
     }
   });
 
-  it('no usa azul en ningún color', () => {
+  it('keeps the approved palette hue range', () => {
     const source = css + html;
     const hexes = [...source.matchAll(/#([0-9a-f]{6})\b/gi)].map((m) =>
       [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)),
@@ -199,26 +204,26 @@ describe('paleta y tipografía', () => {
     const colors = [...hexes, ...rgbs];
     assert.ok(colors.length > 5);
     for (const [r, g, b] of colors) {
-      assert.ok(!(b > r && b > g), `color azulado: rgb(${r}, ${g}, ${b})`);
+      assert.ok(!(b > r && b > g), `Unexpected blue hue: rgb(${r}, ${g}, ${b})`);
     }
     assert.doesNotMatch(source, /\bblue\b/i);
   });
 
-  it('cumple contraste WCAG AA en las combinaciones de texto', () => {
+  it('passes WCAG AA for text color combinations', () => {
     const pairs = [
-      ['crema', 'verde-profundo'],
-      ['crema', 'terracota'],
-      ['casi-negro', 'crema'],
-      ['casi-negro', 'salvia'],
-      ['terracota', 'crema'],
+      ['background', 'primary'],
+      ['background', 'destructive'],
+      ['foreground', 'background'],
+      ['foreground', 'secondary'],
+      ['destructive', 'background'],
     ];
     for (const [fg, bg] of pairs) {
       const ratio = contrast(palette[fg], palette[bg]);
-      assert.ok(ratio >= 4.5, `${fg} sobre ${bg}: ${ratio.toFixed(2)}`);
+      assert.ok(ratio >= 4.5, `${fg} on ${bg}: ${ratio.toFixed(2)}`);
     }
   });
 
-  it('usa Plus Jakarta Sans 400/600/800 con fallback system-ui', () => {
+  it('uses Plus Jakarta Sans 400/600/800 with system-ui fallback', () => {
     assert.match(html, /fonts\.googleapis\.com\/css2\?family=Plus\+Jakarta\+Sans:wght@400;600;800/);
     assert.match(css, /--font:\s*'Plus Jakarta Sans',\s*system-ui/);
     assert.match(
@@ -228,8 +233,8 @@ describe('paleta y tipografía', () => {
   });
 });
 
-describe('acceso a la demo', () => {
-  it('el llamado principal y los demás enlaces llevan al dashboard publicado', () => {
+describe('demo access', () => {
+  it('targets the published dashboard by default', () => {
     const links = [...html.matchAll(/<a\b[^>]*data-dashboard-link[^>]*>/g)].map((m) =>
       attributesOf(m[0]),
     );
@@ -241,7 +246,7 @@ describe('acceso a la demo', () => {
     assert.match(html, /<meta name="agrover:dashboard-url" content="https:\/\/dash\.agrover\.ar"/);
   });
 
-  it('en local apunta al dashboard de vite dev', () => {
+  it('targets Vite dev locally', () => {
     for (const hostname of ['localhost', '127.0.0.1']) {
       assert.equal(
         resolveDashboardUrl({ hostname, configured: DEFAULT_DASHBOARD_URL }),
@@ -250,7 +255,7 @@ describe('acceso a la demo', () => {
     }
   });
 
-  it('en cualquier otro host usa la URL configurada', () => {
+  it('uses the configured URL on other hosts', () => {
     assert.equal(
       resolveDashboardUrl({ hostname: 'agrover.ar', configured: 'https://dash.agrover.ar' }),
       'https://dash.agrover.ar',
