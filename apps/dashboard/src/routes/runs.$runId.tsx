@@ -70,14 +70,19 @@ function MissionRunPage() {
   }, [runId]);
 
   useEffect(() => {
+    // Al cambiar de ejecución (p. ej. Reiniciar), no conservar telemetría de la anterior.
+    setLiveStatus(null);
+    setLiveObservations([]);
+    setSocketConnected(false);
+
     const session = connectMissionSocket(runId, (state) => {
       setSocketConnected(state.connected);
       if (state.status) {
         setLiveStatus(state.status);
       }
-      // El snapshot puede llegar vacío: sustituye el estado vivo de esta ejecución.
-      setLiveObservations(state.observations);
-      setLiveNotices(state.notices);
+      // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
+      setLiveObservations(state.observations.filter((item) => item.runId === runId));
+      setLiveNotices(state.notices.filter((item) => item.runId === runId));
       if (state.notices.length > 0) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'notices'] });
       }

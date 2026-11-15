@@ -14,6 +14,8 @@ const origin = 'http://127.0.0.1:5173';
 type CoordinatorStorage = {
   get: <T>(key: string) => Promise<T | undefined>;
   put: (key: string, value: unknown) => Promise<void>;
+  delete: (key: string) => Promise<boolean>;
+  deleteAlarm: () => Promise<void>;
   getAlarm: () => Promise<number | null>;
   setAlarm: (due: number) => Promise<void>;
 };
@@ -345,5 +347,27 @@ describe('Simulación viva (comportamiento público T2)', () => {
     );
     expect(validities.has('valid')).toBe(true);
     expect(validities.has('missing') || validities.has('invalid')).toBe(true);
+  });
+
+  it('permite reintentar el arranque si el handoff al coordinador quedó a medias', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+
+    // Simula fallo tras marcar D1 como running: sin checkpoint ni alarma en el DO.
+    await withCoordinatorStorage(created.runId, async (storage) => {
+      await storage.delete('checkpoint');
+      await storage.deleteAlarm();
+    });
+
+    const running = await getRun(created.runId);
+    expect(running.status).toBe('running');
+
+    // Un nuevo POST /start debe rearmar el coordinador sin perder el estado canónico.
+    const resumed = await startRun(created.runId);
+    expect(resumed.status).toBe('running');
+
+    await drainAlarms(created.runId, 3);
+    const history = await listObservations(created.runId);
+    expect(history.observations.length).toBeGreaterThan(0);
   });
 });
