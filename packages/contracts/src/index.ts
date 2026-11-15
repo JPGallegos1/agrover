@@ -188,23 +188,28 @@ export interface PowerParameterDescriptor {
   unit: string;
 }
 
-/** Estado de la consulta/persistencia del contexto externo. */
+/**
+ * Estado de la consulta/persistencia del contexto externo.
+ * `absent` = respuesta sin datos meteorológicos usables (sin contexto); nunca equivale a ready.
+ */
 export type PowerContextStatus =
   | 'ready'
+  | 'absent'
   | 'unavailable'
   | 'provider_error'
   | 'rate_limited';
 
 /**
  * Lectura diaria de un parámetro POWER.
- * `missing` conserva el fill del proveedor (−999); nunca se sustituye por cero inventado.
+ * `missing` conserva fill (−999) o ausencia; `invalid` valores fuera de rango físico.
+ * Nunca se sustituye por ceros inventados ni se presenta fill como válido.
  */
 export interface PowerDailyReading {
   key: PowerParameterKey;
   label: string;
   unit: string;
   value: number | null;
-  validity: Extract<MeasurementValidity, 'valid' | 'missing'>;
+  validity: Extract<MeasurementValidity, 'valid' | 'missing' | 'invalid'>;
 }
 
 /** Día de la serie regional (fecha en el estándar temporal declarado). */
