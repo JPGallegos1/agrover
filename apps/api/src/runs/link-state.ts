@@ -3,6 +3,7 @@ import type {
   MissionAvailableContext,
   MissionLinkState,
   MissionObservation,
+  PowerRegionalContext,
   RoverLinkStatus,
 } from '@agrover/contracts';
 import type { MissionRunRow, ObservationRow } from '@agrover/db';
@@ -72,6 +73,7 @@ export function buildAvailableContext(args: {
   row: MissionRunRow;
   observations: MissionObservation[];
   noticeIds: string[];
+  power: PowerRegionalContext | null;
   nowMs?: number;
 }): MissionAvailableContext {
   const link = buildMissionLinkState(args.row, args.observations, args.nowMs);
@@ -83,6 +85,7 @@ export function buildAvailableContext(args: {
     totalSequences: args.row.totalSequences ?? null,
     observationIds: args.observations.map((item) => item.observationId),
     noticeIds: args.noticeIds,
+    power: args.power,
     note: PLATFORM_RECEIVED_ONLY_NOTE,
   };
 }

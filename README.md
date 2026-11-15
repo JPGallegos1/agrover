@@ -90,9 +90,9 @@ Los informes de investigación reflejan su fecha y pueden incluir recomendacione
 
 ## Estado del trabajo
 
-El monorepo incluye T1–T4 de la [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3): crear/recuperar ejecución, misión viva, hallazgos/contingencias y corte de comunicación con recuperación de pendientes. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
+El monorepo incluye T1–T5 de la [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3): crear/recuperar ejecución, misión viva, hallazgos/contingencias, corte de comunicación con recuperación de pendientes, y antecedentes regionales reales de NASA POWER. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
 
-### Probar misión viva (T1–T4)
+### Probar misión viva (T1–T5)
 
 1. Aplicar migraciones D1 locales:  
    `pnpm --filter @agrover/api db:migrate:local`
@@ -103,4 +103,5 @@ El monorepo incluye T1–T4 de la [spec del MVP](https://github.com/JPGallegos1/
 6. Durante el corte de comunicación del guion (pasos 3–5): el panel **Comunicación con la fuente** muestra desconexión, antigüedad de la última recepción y última ubicación conocida; los avisos/capturas pendientes no aparecen hasta recuperar.
 7. Tras la recuperación: llegan las observaciones y el indicio de daño con captura ≠ recepción (`entrega tardía` en el historial).
 8. Recargar la página: el progreso confirmado vuelve desde la API. **Reiniciar** crea un `runId` nuevo sin mezclar historiales.
-9. Frontera para IA: `GET /runs/<runId>/available-context` lista sólo lo recibido por la plataforma.
+9. Frontera para IA: `GET /runs/<runId>/available-context` lista sólo lo recibido por la plataforma e incluye el contexto POWER de la ejecución.
+10. Antecedentes POWER: en la ejecución, el panel **Antecedentes regionales (NASA POWER)** muestra parámetros, unidades, fuente, período, estándar temporal y escala; también vía `GET /runs/<runId>/power-context`.

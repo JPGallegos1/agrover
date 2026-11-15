@@ -166,8 +166,94 @@ export interface MissionLinkState {
 }
 
 /**
+ * Parámetros meteorológicos POWER usados en la demo (comunidad AG).
+ * No son mediciones del T.A.T.U. ni umbrales de intervención.
+ */
+export type PowerParameterKey = 'T2M' | 'RH2M' | 'WS2M' | 'PRECTOTCORR';
+
+export interface PowerParameterDescriptor {
+  key: PowerParameterKey;
+  label: string;
+  /** Unidad reportada por POWER / comunidad AG. */
+  unit: string;
+}
+
+/** Estado de la consulta/persistencia del contexto externo. */
+export type PowerContextStatus =
+  | 'ready'
+  | 'unavailable'
+  | 'provider_error'
+  | 'rate_limited';
+
+/**
+ * Lectura diaria de un parámetro POWER.
+ * `missing` conserva el fill del proveedor (−999); nunca se sustituye por cero inventado.
+ */
+export interface PowerDailyReading {
+  key: PowerParameterKey;
+  label: string;
+  unit: string;
+  value: number | null;
+  validity: Extract<MeasurementValidity, 'valid' | 'missing'>;
+}
+
+/** Día de la serie regional (fecha en el estándar temporal declarado). */
+export interface PowerDailyPoint {
+  /** Fecha `YYYYMMDD` tal como la entrega POWER. */
+  dateKey: string;
+  /** Fecha ISO `YYYY-MM-DD` del mismo día. */
+  date: string;
+  readings: PowerDailyReading[];
+}
+
+/**
+ * Antecedente meteorológico regional real (NASA POWER) para la zona/período del escenario.
+ * Procedencia `external_power`: no es telemetría del rover, ni pronóstico, ni diagnóstico.
+ */
+export interface PowerRegionalContext {
+  contextId: string;
+  provenance: Extract<DataProvenance, 'external_power'>;
+  status: PowerContextStatus;
+  /** Identidad del servicio consultado (p. ej. POWER Daily API). */
+  provider: string;
+  /** Versión de API cuando el proveedor la informa; null si no hubo respuesta usable. */
+  apiVersion: string | null;
+  /** Fuentes meteorológicas declaradas (p. ej. MERRA2, GEOSIT). */
+  sources: string[];
+  community: 'AG';
+  timeStandard: 'LST' | 'UTC';
+  /**
+   * Escala espacial nativa del producto meteorológico POWER (celda regional).
+   * No equivale a una estación del lote.
+   */
+  spatialScale: string;
+  zone: ScenarioZone;
+  period: ScenarioPeriod;
+  parameters: PowerParameterDescriptor[];
+  /** Serie diaria; vacía si el estado no es `ready`. */
+  series: PowerDailyPoint[];
+  /** Momento en que Agrover obtuvo o reutilizó este contexto (ISO). */
+  queriedAt: string;
+  /** URL de la consulta POWER (sin credenciales; el endpoint es público). */
+  requestUrl: string | null;
+  /**
+   * Aviso contractual: distingue antecedentes regionales de mediciones sintéticas
+   * y niega uso como pronóstico o diagnóstico de plaga.
+   */
+  presentationNote: string;
+  /** Detalle de fallo o indisponibilidad; null cuando `status === 'ready'`. */
+  error: { code: string; message: string } | null;
+}
+
+export interface GetPowerContextResponse {
+  runId: RunId;
+  power: PowerRegionalContext;
+}
+
+/**
  * Frontera explícita de consulta para consumidores de IA (RoVertito u otros).
  * Sólo incluye lo ya recibido por la plataforma; nunca capturas pendientes del rover.
+ * El contexto POWER es regional real y queda referenciado cuando la ejecución lo tiene.
  */
 export interface MissionAvailableContext {
   runId: RunId;
@@ -177,6 +263,8 @@ export interface MissionAvailableContext {
   totalSequences: number | null;
   observationIds: string[];
   noticeIds: string[];
+  /** Contexto POWER de la ejecución, o null si aún no se adjuntó / no está disponible. */
+  power: PowerRegionalContext | null;
   /**
    * Nota contractual: qué puede usarse como contexto y qué queda fuera
    * mientras el rover no haya entregado capturas pendientes.

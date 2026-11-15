@@ -1,10 +1,12 @@
 import type {
   CreateMissionRunRequest,
+  GetPowerContextResponse,
   ListNoticesResponse,
   ListObservationsResponse,
   MissionAvailableContext,
   MissionNotice,
   MissionRunDetail,
+  ScenarioContext,
 } from '@agrover/contracts';
 import {
   createDb,
@@ -16,6 +18,7 @@ import {
   updateMissionRunLifecycle,
 } from '@agrover/db';
 
+import { ensurePowerContextForScenario, getAttachedPowerContext } from '../power/service';
 import { buildSimulationPlan } from '../simulation/demo-timeline';
 import { resolveScenario } from '../scenarios/demo';
 import { buildAvailableContext, buildMissionLinkStateFromRows } from './link-state';
@@ -114,6 +117,8 @@ export async function createMissionRun(
 
   await notifyCoordinatorBind(env, runId);
 
+  // POWER se obtiene bajo demanda (GET power-context / available-context) para no
+  // bloquear la creación ni el recorrido sintético ante fallos del proveedor (ADR-0009).
   return detailForRow(env, row);
 }
 
@@ -230,9 +235,13 @@ export async function getMissionNotice(
   return rowToMissionNotice(row);
 }
 
+function scenarioFromRow(row: { scenarioJson: string }): ScenarioContext {
+  return JSON.parse(row.scenarioJson) as ScenarioContext;
+}
+
 /**
  * Frontera de consulta para futuros consumidores de IA.
- * Sólo expone lo recibido por la plataforma (ADR-0005 / ADR-0008).
+ * Sólo expone lo recibido por la plataforma (ADR-0005 / ADR-0008) más el contexto POWER de la ejecución.
  */
 export async function getMissionAvailableContext(
   env: Env,
@@ -246,9 +255,43 @@ export async function getMissionAvailableContext(
 
   const observationRows = await listObservationsByRun(db, runId);
   const noticeRows = await listFindingsByRun(db, runId);
+  let power = await getAttachedPowerContext(env, runId);
+  if (!power) {
+    try {
+      power = await ensurePowerContextForScenario(env, {
+        runId,
+        scenario: scenarioFromRow(row),
+      });
+    } catch {
+      power = null;
+    }
+  }
+
   return buildAvailableContext({
     row,
     observations: observationRows.map(rowToMissionObservation),
     noticeIds: noticeRows.map((item) => item.id),
+    power,
   });
+}
+
+/**
+ * Contexto POWER de la ejecución: consulta/reutiliza y conserva procedencia en D1.
+ */
+export async function getMissionPowerContext(
+  env: Env,
+  runId: string,
+): Promise<GetPowerContextResponse> {
+  const db = createDb(env.DB);
+  const row = await findMissionRunById(db, runId);
+  if (!row) {
+    throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
+  }
+
+  const power = await ensurePowerContextForScenario(env, {
+    runId,
+    scenario: scenarioFromRow(row),
+  });
+
+  return { runId, power };
 }

@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
+  GetPowerContextResponse,
   ListNoticesResponse,
   ListObservationsResponse,
   MissionAvailableContext,
@@ -109,6 +110,18 @@ export async function fetchMissionAvailableContext(
     throw await readError(response);
   }
   return (await response.json()) as MissionAvailableContext;
+}
+
+export async function fetchMissionPowerContext(
+  runId: string,
+): Promise<GetPowerContextResponse> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/power-context`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as GetPowerContextResponse;
 }
 
 export function evidenceContentUrl(contentPath: string): string {

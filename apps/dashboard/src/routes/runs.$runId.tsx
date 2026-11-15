@@ -10,11 +10,13 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
+import { PowerContextPanel } from '../components/PowerContextPanel';
 import {
   ApiClientError,
   createMissionRun,
   fetchMissionNotices,
   fetchMissionObservations,
+  fetchMissionPowerContext,
   fetchMissionRun,
   startMissionRun,
 } from '../lib/api';
@@ -72,6 +74,13 @@ function MissionRunPage() {
   const noticesQuery = useQuery({
     queryKey: ['runs', runId, 'notices'],
     queryFn: () => fetchMissionNotices(runId),
+    retry: false,
+    enabled: Boolean(runQuery.data),
+  });
+
+  const powerQuery = useQuery({
+    queryKey: ['runs', runId, 'power-context'],
+    queryFn: () => fetchMissionPowerContext(runId),
     retry: false,
     enabled: Boolean(runQuery.data),
   });
@@ -355,7 +364,9 @@ function MissionRunPage() {
             <h2 id="scenario-heading">Escenario</h2>
             <p className="meta" style={{ marginTop: 0 }}>
               <span className="badge badge-synthetic">procedencia sintética</span>{' '}
-              {runQuery.data.scenario.name} (<code>{runQuery.data.scenario.key}</code>)
+              {runQuery.data.scenario.name} (<code>{runQuery.data.scenario.key}</code>). Las
+              mediciones locales del recorrido son sintéticas; los antecedentes POWER de abajo son
+              regionales reales y no se presentan como lecturas del rover.
             </p>
             <dl className="facts">
               <div>
@@ -382,6 +393,25 @@ function MissionRunPage() {
               </div>
             </dl>
           </section>
+
+          {powerQuery.isPending && (
+            <p className="meta">Consultando antecedentes regionales NASA POWER…</p>
+          )}
+          {powerQuery.isError && (
+            <section className="panel" aria-labelledby="power-error-heading">
+              <h2 id="power-error-heading">Antecedentes regionales (NASA POWER)</h2>
+              <div className="link-callout" role="status">
+                <p className="meta" style={{ margin: 0 }}>
+                  No se pudo obtener el contexto externo
+                  {powerQuery.error instanceof ApiClientError
+                    ? `: ${powerQuery.error.message}`
+                    : '.'}{' '}
+                  La misión sintética sigue disponible; no se inventan valores meteorológicos.
+                </p>
+              </div>
+            </section>
+          )}
+          {powerQuery.data && <PowerContextPanel power={powerQuery.data.power} />}
 
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>

@@ -5,6 +5,7 @@ import {
   createMissionRun,
   getMissionAvailableContext,
   getMissionNotice,
+  getMissionPowerContext,
   getMissionRun,
   listMissionNotices,
   listMissionObservations,
@@ -172,6 +173,23 @@ export async function handleGetAvailableContext(
 ): Promise<Response> {
   try {
     const body = await getMissionAvailableContext(env, runId);
+    return withCors(Response.json(body), env, request);
+  } catch (error) {
+    const known = handleKnownErrors(error, env, request);
+    if (known) {
+      return known;
+    }
+    throw error;
+  }
+}
+
+export async function handleGetPowerContext(
+  request: Request,
+  env: Env,
+  runId: string,
+): Promise<Response> {
+  try {
+    const body = await getMissionPowerContext(env, runId);
     return withCors(Response.json(body), env, request);
   } catch (error) {
     const known = handleKnownErrors(error, env, request);
