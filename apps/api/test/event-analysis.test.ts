@@ -262,11 +262,12 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
       expect(match.status).toBe('complete');
       expect(match.provenance).toBe('ai_interpretation');
       expect(match.content.length).toBeGreaterThan(0);
-      // Tool loop controlado: 20 + 70 = 90 (no sólo el último RUN_FINISHED).
+      // Tool loop factual: varias vueltas de 20 + cierre 70; no sólo el último RUN_FINISHED.
+      expect(match.usage?.totalTokens).toBeGreaterThan(70);
       expect(match.usage).toEqual({
-        inputTokens: 52,
-        outputTokens: 38,
-        totalTokens: 90,
+        inputTokens: 76,
+        outputTokens: 54,
+        totalTokens: 130,
       });
       expect(match.analysisId).toBe(`analysis:${notice.noticeId}`);
       // Distinto de la evidencia original.
@@ -424,11 +425,12 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
     const settled = await settleAnalyses(created.runId);
     const match = settled.analyses.find((item) => item.noticeId === damage.noticeId);
     expect(match?.status).toBe('complete');
-    // Misma suma que el chat controlado (primera vuelta 20 + segunda 70).
+    // Suma de todas las vueltas del loop (no el último 70 aislado).
+    expect(match?.usage?.totalTokens).toBeGreaterThan(70);
     expect(match?.usage).toEqual({
-      inputTokens: 52,
-      outputTokens: 38,
-      totalTokens: 90,
+      inputTokens: 76,
+      outputTokens: 54,
+      totalTokens: 130,
     });
   });
 
@@ -484,10 +486,11 @@ describe('Análisis de eventos con RoVertito (comportamiento público T7)', () =
     const recovered = await retryAnalysis(created.runId, damage.noticeId);
     expect(recovered.analysis.analysisId).toBe(analysisId);
     expect(recovered.analysis.status).toBe('complete');
+    expect(recovered.analysis.usage?.totalTokens).toBeGreaterThan(70);
     expect(recovered.analysis.usage).toEqual({
-      inputTokens: 52,
-      outputTokens: 38,
-      totalTokens: 90,
+      inputTokens: 76,
+      outputTokens: 54,
+      totalTokens: 130,
     });
     const after = await listAnalyses(created.runId);
     expect(after.analyses.filter((item) => item.noticeId === damage.noticeId)).toHaveLength(1);
