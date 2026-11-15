@@ -1,5 +1,6 @@
 import type {
   AiTokenUsage,
+  ConversationChannel,
   GetMissionConversationResponse,
   RoveritoSseEvent,
 } from '@agrover/contracts';
@@ -25,7 +26,7 @@ import { createMissionDataAccess } from './data-access';
 import { rowToMissionConversation } from './serialize';
 import { normalizeTokenUsage } from './usage';
 
-const DASHBOARD_CHANNEL = 'dashboard';
+export const DEFAULT_CONVERSATION_CHANNEL: ConversationChannel = 'dashboard';
 
 function modelFromEnv(env: Env): string {
   const configured = env.ROVERTITO_MODEL?.trim();
@@ -36,9 +37,14 @@ export function isOpenAiConfigured(env: Env): boolean {
   return Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 0);
 }
 
-export async function getOrCreateDashboardConversation(
+export function isConversationChannel(value: string): value is ConversationChannel {
+  return value === 'dashboard' || value === 'whatsapp_simulated';
+}
+
+export async function getOrCreateConversation(
   env: Env,
   runId: string,
+  channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
 ): Promise<GetMissionConversationResponse> {
   const db = createDb(env.DB);
   const run = await findMissionRunById(db, runId);
@@ -47,12 +53,12 @@ export async function getOrCreateDashboardConversation(
   }
 
   const now = new Date();
-  let conversation = await findConversationByRunAndChannel(db, runId, DASHBOARD_CHANNEL);
+  let conversation = await findConversationByRunAndChannel(db, runId, channel);
   if (!conversation) {
     conversation = await insertConversation(db, {
       id: crypto.randomUUID(),
       runId,
-      channel: DASHBOARD_CHANNEL,
+      channel,
       createdAt: now,
       updatedAt: now,
     });
@@ -64,6 +70,14 @@ export async function getOrCreateDashboardConversation(
     openaiConfigured: isOpenAiConfigured(env),
     model: modelFromEnv(env),
   };
+}
+
+/** @deprecated Preferí getOrCreateConversation con canal explícito. */
+export async function getOrCreateDashboardConversation(
+  env: Env,
+  runId: string,
+): Promise<GetMissionConversationResponse> {
+  return getOrCreateConversation(env, runId, DEFAULT_CONVERSATION_CHANNEL);
 }
 
 function encodeSseData(payload: unknown): Uint8Array {
@@ -124,11 +138,13 @@ function readChunkError(chunk: unknown): { code: string; message: string } {
 /**
  * Persiste la consulta, genera la respuesta con RoVertito y emite SSE
  * (meta propia + chunks TanStack AI). Actualiza el mensaje asistente al cerrar.
+ * El canal sólo aísla el hilo; las herramientas consultan los mismos registros.
  */
 export async function streamConversationMessage(
   env: Env,
   runId: string,
   content: string,
+  channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
 ): Promise<Response> {
   const trimmed = content.trim();
   if (!trimmed) {
@@ -150,12 +166,12 @@ export async function streamConversationMessage(
   }
 
   const now = new Date();
-  let conversation = await findConversationByRunAndChannel(db, runId, DASHBOARD_CHANNEL);
+  let conversation = await findConversationByRunAndChannel(db, runId, channel);
   if (!conversation) {
     conversation = await insertConversation(db, {
       id: crypto.randomUUID(),
       runId,
-      channel: DASHBOARD_CHANNEL,
+      channel,
       createdAt: now,
       updatedAt: now,
     });
@@ -287,6 +303,7 @@ export async function streamConversationMessage(
               type: 'rovertito.usage',
               runId,
               conversationId,
+              channel,
               model,
               usage: lastUsage,
               status: terminalStatus,
@@ -315,6 +332,7 @@ export async function streamConversationMessage(
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
       'X-Conversation-Id': conversationId,
+      'X-Conversation-Channel': channel,
       'X-User-Message-Id': userMessageId,
       'X-Assistant-Message-Id': assistantMessageId,
       'X-Roverito-Model': model,

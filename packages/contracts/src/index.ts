@@ -503,7 +503,11 @@ export interface ApiErrorBody {
   code?: string;
 }
 
-/** Canal de conversación; el dashboard usa `dashboard` (WhatsApp simulado queda fuera de T6). */
+/**
+ * Canal de conversación. Misma fuente de verdad de la ejecución; hilos distintos.
+ * `whatsapp_simulated` es la experiencia demostrativa dentro del dashboard (T8 / #11),
+ * sin número, webhook, Kapso ni entrega real.
+ */
 export type ConversationChannel = 'dashboard' | 'whatsapp_simulated';
 
 /** Estado de un mensaje asistente (persistido; no promete reanudar cada chunk). */
@@ -550,6 +554,11 @@ export interface GetMissionConversationResponse {
 export interface PostConversationMessageRequest {
   /** Texto de la consulta del usuario. */
   content: string;
+  /**
+   * Canal del hilo. Por defecto `dashboard`.
+   * También puede indicarse con `?channel=` en la URL.
+   */
+  channel?: ConversationChannel;
 }
 
 /**

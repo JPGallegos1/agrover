@@ -1,5 +1,6 @@
 import type {
   ApiErrorBody,
+  ConversationChannel,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
   GetEventAnalysisResponse,
@@ -164,10 +165,13 @@ export async function fetchMissionPowerContext(
 
 export async function fetchMissionConversation(
   runId: string,
+  channel: ConversationChannel = 'dashboard',
 ): Promise<GetMissionConversationResponse> {
-  const response = await fetch(
-    `${apiBase}/runs/${encodeURIComponent(runId)}/conversation`,
-  );
+  const url = new URL(`${apiBase}/runs/${encodeURIComponent(runId)}/conversation`);
+  if (channel !== 'dashboard') {
+    url.searchParams.set('channel', channel);
+  }
+  const response = await fetch(url);
   if (!response.ok) {
     throw await readError(response);
   }
@@ -177,19 +181,24 @@ export async function fetchMissionConversation(
 /**
  * Envía un mensaje y devuelve la Response SSE (el caller consume el stream).
  * Credenciales y herramientas permanecen en el servidor.
+ * El canal aísla el hilo; RoVertito consulta los mismos registros de la ejecución.
  */
 export async function postConversationMessageStream(
   runId: string,
   content: string,
+  channel: ConversationChannel = 'dashboard',
 ): Promise<Response> {
-  const response = await fetch(
+  const url = new URL(
     `${apiBase}/runs/${encodeURIComponent(runId)}/conversation/messages`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content }),
-    },
   );
+  if (channel !== 'dashboard') {
+    url.searchParams.set('channel', channel);
+  }
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, channel }),
+  });
   if (!response.ok) {
     throw await readError(response);
   }

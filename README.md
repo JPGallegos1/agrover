@@ -90,9 +90,9 @@ Los informes de investigación reflejan su fecha y pueden incluir recomendacione
 
 ## Estado del trabajo
 
-El monorepo incluye T1–T6 de la [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3): crear/recuperar ejecución, misión viva, hallazgos/contingencias, corte de comunicación con recuperación de pendientes, antecedentes regionales reales de NASA POWER, y consultas reales de RoVertito con conversación persistida. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
+El monorepo incluye T1–T8 de la [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3): crear/recuperar ejecución, misión viva, hallazgos/contingencias, corte de comunicación con recuperación de pendientes, antecedentes regionales reales de NASA POWER, consultas reales de RoVertito con conversación persistida, análisis de eventos relevantes y canal WhatsApp simulado en el dashboard. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
 
-### Probar misión viva (T1–T6)
+### Probar misión viva (T1–T8)
 
 1. Aplicar migraciones D1 locales:  
    `pnpm --filter @agrover/api db:migrate:local`
@@ -106,3 +106,4 @@ El monorepo incluye T1–T6 de la [spec del MVP](https://github.com/JPGallegos1/
 9. Frontera para IA: `GET /runs/<runId>/available-context` lista sólo lo recibido por la plataforma e incluye el contexto POWER de la ejecución.
 10. Antecedentes POWER: en la ejecución, el panel **Antecedentes regionales (NASA POWER)** muestra parámetros, unidades, fuente, período, estándar temporal y escala; también vía `GET /runs/<runId>/power-context`.
 11. RoVertito: configurá `OPENAI_API_KEY` en `apps/api/.dev.vars`, reiniciá la API y usá el panel **RoVertito** en la ejecución. Sin la clave, el panel explica la degradación y el resto de la demo sigue disponible. Conversación: `GET /runs/<runId>/conversation` y `POST /runs/<runId>/conversation/messages` (SSE).
+12. WhatsApp simulado (T8): en la misma ejecución, el panel **WhatsApp simulado** muestra avisos por destinatario (agrónomo / responsable operativo) y admite consultas al mismo RoVertito con canal `whatsapp_simulated` (`?channel=whatsapp_simulated`). Queda explícito que no hay número, webhook, Kapso ni entrega real; el hilo no se mezcla con el del dashboard.

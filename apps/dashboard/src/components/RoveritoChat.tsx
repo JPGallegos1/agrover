@@ -84,8 +84,8 @@ export function RoveritoChat({ runId }: { runId: string }) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const conversationQuery = useQuery({
-    queryKey: ['runs', runId, 'conversation'],
-    queryFn: () => fetchMissionConversation(runId),
+    queryKey: ['runs', runId, 'conversation', 'dashboard'],
+    queryFn: () => fetchMissionConversation(runId, 'dashboard'),
     retry: false,
   });
 
@@ -114,7 +114,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
       };
 
       queryClient.setQueryData<GetMissionConversationResponse>(
-        ['runs', runId, 'conversation'],
+        ['runs', runId, 'conversation', 'dashboard'],
         (previous) => {
           if (!previous) {
             return previous;
@@ -129,7 +129,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
         },
       );
 
-      const response = await postConversationMessageStream(runId, content);
+      const response = await postConversationMessageStream(runId, content, 'dashboard');
       await consumeSse(response, (payload) => {
         if (isRoveritoEvent(payload)) {
           if (payload.type === 'rovertito.status' && payload.status === 'failed') {
@@ -161,7 +161,9 @@ export function RoveritoChat({ runId }: { runId: string }) {
     onSettled: async () => {
       setIsStreaming(false);
       setStreamingText('');
-      await queryClient.invalidateQueries({ queryKey: ['runs', runId, 'conversation'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['runs', runId, 'conversation', 'dashboard'],
+      });
     },
     onError: (error) => {
       setIsStreaming(false);
@@ -171,7 +173,9 @@ export function RoveritoChat({ runId }: { runId: string }) {
           ? error.message
           : 'No se pudo completar la consulta a RoVertito.',
       );
-      void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'conversation'] });
+      void queryClient.invalidateQueries({
+        queryKey: ['runs', runId, 'conversation', 'dashboard'],
+      });
     },
   });
 

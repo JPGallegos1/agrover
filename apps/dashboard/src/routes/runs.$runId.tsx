@@ -13,6 +13,7 @@ import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
 import { PowerContextPanel } from '../components/PowerContextPanel';
 import { RoveritoChat } from '../components/RoveritoChat';
+import { WhatsAppSimulated } from '../components/WhatsAppSimulated';
 import {
   ApiClientError,
   createMissionRun,
@@ -483,6 +484,8 @@ function MissionRunPage() {
           {powerQuery.data && <PowerContextPanel power={powerQuery.data.power} />}
 
           <RoveritoChat runId={runId} />
+
+          <WhatsAppSimulated runId={runId} notices={notices} link={link} />
 
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>
