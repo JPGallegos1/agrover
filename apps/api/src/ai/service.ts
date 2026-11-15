@@ -1,5 +1,6 @@
 import type {
   AiTokenUsage,
+  ConversationChannel,
   GetMissionConversationResponse,
   RoveritoSseEvent,
 } from '@agrover/contracts';
@@ -30,7 +31,7 @@ import {
 } from './stream-chunks';
 import { accumulateTokenUsage } from './usage';
 
-const DASHBOARD_CHANNEL = 'dashboard';
+export const DEFAULT_CONVERSATION_CHANNEL: ConversationChannel = 'dashboard';
 
 /**
  * Mensajes `streaming` sin actualización reciente se marcan interrupted al GET/recargar.
@@ -48,9 +49,14 @@ export function isOpenAiConfigured(env: Env): boolean {
   return Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 0);
 }
 
-async function ensureDashboardConversation(
+export function isConversationChannel(value: string): value is ConversationChannel {
+  return value === 'dashboard' || value === 'whatsapp_simulated';
+}
+
+async function ensureConversation(
   env: Env,
   runId: string,
+  channel: ConversationChannel,
 ): Promise<{ conversationId: string; createdAt: Date; updatedAt: Date }> {
   const db = createDb(env.DB);
   const run = await findMissionRunById(db, runId);
@@ -62,7 +68,7 @@ async function ensureDashboardConversation(
   const conversation = await ensureConversationForRunChannel(db, {
     id: crypto.randomUUID(),
     runId,
-    channel: DASHBOARD_CHANNEL,
+    channel,
     createdAt: now,
     updatedAt: now,
   });
@@ -103,17 +109,18 @@ async function reconcileAbandonedStreaming(
   }
 }
 
-export async function getOrCreateDashboardConversation(
+export async function getOrCreateConversation(
   env: Env,
   runId: string,
+  channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
 ): Promise<GetMissionConversationResponse> {
   const db = createDb(env.DB);
-  const ensured = await ensureDashboardConversation(env, runId);
+  const ensured = await ensureConversation(env, runId, channel);
   await reconcileAbandonedStreaming(db, ensured.conversationId);
   const conversation = {
     id: ensured.conversationId,
     runId,
-    channel: DASHBOARD_CHANNEL,
+    channel,
     createdAt: ensured.createdAt,
     updatedAt: ensured.updatedAt,
   };
@@ -161,6 +168,7 @@ function markClientDisconnected(state: {
 /**
  * Persiste la consulta, genera la respuesta con RoVertito y emite SSE
  * (meta propia + chunks TanStack AI). Actualiza el mensaje asistente al cerrar.
+ * El canal sólo aísla el hilo; las herramientas consultan los mismos registros.
  * `ctx.waitUntil` mantiene la generación/persistencia aunque el cliente desconecte.
  */
 export async function streamConversationMessage(
@@ -168,6 +176,7 @@ export async function streamConversationMessage(
   runId: string,
   content: string,
   ctx: ExecutionContext,
+  channel: ConversationChannel = DEFAULT_CONVERSATION_CHANNEL,
 ): Promise<Response> {
   const trimmed = content.trim();
   if (!trimmed) {
@@ -183,7 +192,7 @@ export async function streamConversationMessage(
   }
 
   const db = createDb(env.DB);
-  const ensured = await ensureDashboardConversation(env, runId);
+  const ensured = await ensureConversation(env, runId, channel);
   const conversationId = ensured.conversationId;
 
   const now = new Date();
@@ -349,6 +358,7 @@ export async function streamConversationMessage(
                 type: 'rovertito.usage',
                 runId,
                 conversationId,
+                channel,
                 model,
                 usage: accumulatedUsage,
                 status: terminal.terminalStatus,
@@ -382,6 +392,7 @@ export async function streamConversationMessage(
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
       'X-Conversation-Id': conversationId,
+      'X-Conversation-Channel': channel,
       'X-User-Message-Id': userMessageId,
       'X-Assistant-Message-Id': assistantMessageId,
       'X-Roverito-Model': model,

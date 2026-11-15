@@ -98,6 +98,27 @@ h2 {
   color: var(--accent-ink);
 }
 
+.run-jump-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.1rem;
+  margin: 0 0 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid rgba(20, 32, 24, 0.12);
+  font-size: 0.92rem;
+}
+
+.run-jump-nav a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.run-jump-nav a:hover,
+.run-jump-nav a:focus-visible {
+  color: var(--ink);
+}
+
 .button-row {
   display: flex;
   flex-wrap: wrap;
@@ -427,6 +448,107 @@ h2 {
 
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.badge-wa-sim {
+  border-color: rgba(70, 90, 120, 0.45);
+  color: #2f3f55;
+}
+
+.badge-human-attention {
+  border-color: rgba(138, 47, 47, 0.4);
+  color: var(--danger);
+}
+
+.wa-disclaimer {
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px dashed rgba(70, 90, 120, 0.35);
+  background: rgba(70, 90, 120, 0.06);
+}
+
+.wa-frame {
+  margin-top: 0.9rem;
+  border: 1px solid rgba(20, 32, 24, 0.14);
+  background:
+    linear-gradient(180deg, rgba(232, 239, 230, 0.95) 0%, rgba(223, 232, 220, 0.9) 100%);
+  overflow: hidden;
+}
+
+.wa-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid rgba(20, 32, 24, 0.1);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.wa-log {
+  max-height: 26rem;
+  overflow: auto;
+  padding: 0.85rem 0.75rem;
+}
+
+.wa-empty {
+  margin: 0;
+}
+
+.wa-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.wa-bubble {
+  max-width: min(34rem, 92%);
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(20, 32, 24, 0.1);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.wa-bubble-notice {
+  justify-self: start;
+  border-color: rgba(70, 90, 120, 0.28);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.wa-bubble-assistant {
+  justify-self: start;
+  border-color: rgba(20, 32, 24, 0.14);
+}
+
+.wa-bubble-user {
+  justify-self: end;
+  border-color: rgba(31, 107, 58, 0.28);
+  background: rgba(31, 107, 58, 0.08);
+}
+
+.wa-bubble.is-pending {
+  opacity: 0.92;
+}
+
+.wa-meta {
+  margin-bottom: 0.35rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.wa-content {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.wa-form {
+  padding: 0.75rem;
+  border-top: 1px solid rgba(20, 32, 24, 0.1);
+  background: rgba(255, 255, 255, 0.5);
+  display: grid;
+  gap: 0.5rem;
 }
 
 @media (min-width: 640px) {

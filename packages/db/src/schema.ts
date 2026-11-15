@@ -11,6 +11,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
  * T5 (#8): power_contexts reutiliza antecedentes POWER por zona/período; mission_run_power_contexts los asocia a la ejecución.
  * T6 (#9): conversation_messages conserva consultas/respuestas y estado de generación por conversación.
  * T7 (#10): event_analyses asocia interpretaciones de RoVertito a avisos relevantes (no a telemetría rutinaria).
+ * T8 (#11): conversations distingue canal `dashboard` vs `whatsapp_simulated` por ejecución (índice único).
  */
 
 export const missionRuns = sqliteTable('mission_runs', {

@@ -13,6 +13,7 @@ import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
 import { PowerContextPanel } from '../components/PowerContextPanel';
 import { RoveritoChat } from '../components/RoveritoChat';
+import { WhatsAppSimulated } from '../components/WhatsAppSimulated';
 import {
   ApiClientError,
   createMissionRun,
@@ -302,6 +303,13 @@ function MissionRunPage() {
 
       {runQuery.data && (
         <>
+          <nav className="run-jump-nav" aria-label="Secciones de la ejecución">
+            <a href="#hallazgos-contingencias">Hallazgos</a>
+            <a href="#whatsapp-simulado">WhatsApp simulado</a>
+            <a href="#rovertito-heading">RoVertito</a>
+            <a href="#map-heading">Recorrido</a>
+          </nav>
+
           <section className="panel" aria-labelledby="run-controls-heading">
             <h2 id="run-controls-heading">Controles</h2>
             <p className="meta" style={{ marginTop: 0 }}>
@@ -498,6 +506,14 @@ function MissionRunPage() {
 
           <RoveritoChat key={runId} runId={runId} />
 
+          <WhatsAppSimulated
+            key={`wa-${runId}`}
+            runId={runId}
+            notices={notices}
+            observations={observations}
+            link={link}
+          />
+
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>
             <MissionMap
@@ -509,7 +525,11 @@ function MissionRunPage() {
             />
           </section>
 
-          <section className="panel" aria-labelledby="notices-heading">
+          <section
+            id="hallazgos-contingencias"
+            className="panel"
+            aria-labelledby="notices-heading"
+          >
             <h2 id="notices-heading">Hallazgos y contingencias</h2>
             <p className="meta" style={{ marginTop: 0 }}>
               Supervisión por excepciones: los avisos agronómicos se dirigen al agrónomo y los
