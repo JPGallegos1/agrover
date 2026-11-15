@@ -62,7 +62,11 @@ function MissionRunPage() {
       }
       // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
       setLiveObservations(state.observations.filter((item) => item.runId === runId));
-      if (state.confirmedSequence > 0 || state.status === 'completed') {
+      if (
+        state.status === 'running' ||
+        state.status === 'completed' ||
+        state.confirmedSequence > 0
+      ) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
       }
     });
