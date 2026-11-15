@@ -321,7 +321,6 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         payload,
         scenario,
         rovers,
-        stepCount,
         createdAtIso: receivedAt.toISOString(),
       });
       if (scripted) {

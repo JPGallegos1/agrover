@@ -85,23 +85,25 @@ function MissionRunPage() {
   const [socketConnected, setSocketConnected] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Reiniciar aísla el estado vivo al cambiar de ejecución (p. ej. «Reiniciar» sin remount).
-  useEffect(() => {
-    setLiveStatus(null);
-    setLiveObservations([]);
-    setLiveNotices([]);
-    setLiveLink(null);
-    setSelectedNoticeId(null);
-    setSocketConnected(false);
-  }, [runId]);
-
   useEffect(() => {
     const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
     return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
+    // Sesión activa: ignora callbacks de un socket ya cerrado al cambiar de runId.
+    let active = true;
+    setLiveStatus(null);
+    setLiveObservations([]);
+    setLiveNotices([]);
+    setLiveLink(null);
+    setSelectedNoticeId(null);
+    setSocketConnected(false);
+
     const session = connectMissionSocket(runId, (state) => {
+      if (!active) {
+        return;
+      }
       setSocketConnected(state.connected);
       if (state.status) {
         setLiveStatus(state.status);
@@ -124,7 +126,10 @@ function MissionRunPage() {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId] });
       }
     });
-    return () => session.close();
+    return () => {
+      active = false;
+      session.close();
+    };
   }, [runId, queryClient]);
 
   const startRun = useMutation({
