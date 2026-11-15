@@ -90,6 +90,7 @@ export function rowToMissionNotice(row: FindingRow): MissionNotice {
     runId: row.runId,
     kind,
     recipient,
+    delayedDelivery: payload.delayedDelivery === true,
     observationId: row.observationId ?? payload.observationId ?? null,
     createdAt: row.createdAt.toISOString(),
   };

@@ -78,11 +78,12 @@ export function connectMissionSocket(
   const applyMessage = (message: MissionWsServerMessage) => {
     if (message.type === 'snapshot') {
       state.status = message.status;
-      state.confirmedSequence = message.confirmedSequence;
-      state.totalSequences = message.totalSequences;
+      // Conservar novedades más nuevas que un snapshot atrasado (merge por identidad).
+      state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
+      state.totalSequences = message.totalSequences ?? state.totalSequences;
       state.link = message.link;
-      state.observations = mergeObservations([], message.observations);
-      state.notices = mergeNotices([], message.notices ?? []);
+      state.observations = mergeObservations(state.observations, message.observations);
+      state.notices = mergeNotices(state.notices, message.notices ?? []);
       emit();
       return;
     }

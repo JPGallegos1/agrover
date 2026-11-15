@@ -299,9 +299,15 @@ export interface MissionNotice {
   roverId: string;
   roverLabel: string;
   position: GeoPosition;
-  /** Instantánea del reloj simulado en la que ocurre el aviso. */
+  /** Instantánea del reloj simulado en la que ocurre el aviso (captura). */
   occurredAt: string;
+  /** Momento de recepción en la plataforma. */
   createdAt: string;
+  /**
+   * true si el aviso se entregó tras un corte (misma semántica que observaciones).
+   * No se infiere comparando occurredAt (simulado) con createdAt (pared).
+   */
+  delayedDelivery: boolean;
   observationId: string | null;
   evidence: EvidenceReference | null;
   associatedMeasurements: AssociatedMeasurement[];
