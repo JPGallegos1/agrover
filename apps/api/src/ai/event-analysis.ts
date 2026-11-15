@@ -19,16 +19,13 @@ import {
   listFindingsByRun,
   requeueEventAnalysis,
 } from '@agrover/db';
-import {
-  createRoveritoChatStream,
-  DEFAULT_ROVERTITO_MODEL,
-  resolveRoveritoConfig,
-} from '@agrover/rovertito';
+import { createRoveritoChatStream, resolveRoveritoConfig } from '@agrover/rovertito';
 
 import { getAttachedPowerContext } from '../power/service';
 import { rowToMissionNotice } from '../runs/serialize';
 import { RunServiceError } from '../runs/service';
 import { createMissionDataAccess } from './data-access';
+import { modelFromEnv } from './model';
 import { isOpenAiConfigured } from './service';
 import {
   readChunkDelta,
@@ -40,11 +37,6 @@ import { normalizeTokenUsage } from './usage';
 
 export function analysisIdForNotice(noticeId: string): string {
   return `analysis:${noticeId}`;
-}
-
-function modelFromEnv(env: Env): string {
-  const configured = env.ROVERTITO_MODEL?.trim();
-  return configured && configured.length > 0 ? configured : DEFAULT_ROVERTITO_MODEL;
 }
 
 function parseErrorJson(raw: string | null): { code: string; message: string } | null {

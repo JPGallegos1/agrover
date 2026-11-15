@@ -29,7 +29,7 @@ import { isAllowedWebSocketOrigin } from './ws-origin';
 export { MissionRunCoordinator };
 
 export default {
-  async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(env, request) });
     }
@@ -85,7 +85,7 @@ export default {
     );
     if (runConversationMessageMatch && request.method === 'POST') {
       const runId = decodeURIComponent(runConversationMessageMatch[1] ?? '');
-      return handlePostConversationMessage(request, env, runId);
+      return handlePostConversationMessage(request, env, runId, ctx);
     }
 
     const runConversationMatch = url.pathname.match(/^\/runs\/([^/]+)\/conversation$/);

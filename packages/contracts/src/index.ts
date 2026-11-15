@@ -268,6 +268,8 @@ export interface GetPowerContextResponse {
 export interface MissionAvailableContext {
   runId: RunId;
   availability: 'platform_received_only';
+  /** Estado canónico de la ejecución (mismo que GET /runs/:runId). */
+  runStatus: MissionRunStatus;
   link: MissionLinkState;
   confirmedSequence: number;
   totalSequences: number | null;

@@ -1,17 +1,19 @@
 import type {
   GetMissionConversationResponse,
   MissionAvailableContext,
+  MissionObservation,
   MissionRunDetail,
 } from '@agrover/contracts';
 import {
   createControlledOpenAiFetch,
   createRoveritoTools,
   installOpenAiHttpFetch,
-  type MissionDataAccess,
 } from '@agrover/rovertito';
 import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { createMissionDataAccess } from '../src/ai/data-access';
+import { accumulateTokenUsage } from '../src/ai/usage';
 import '../src/index';
 
 const origin = 'http://127.0.0.1:5173';
@@ -175,7 +177,10 @@ describe('RoVertito chat (comportamiento público)', () => {
     expect(firstConversation.conversation.messages.at(-1)?.status).toBe('complete');
     expect(firstConversation.conversation.messages.at(-1)?.provenance).toBe('ai_interpretation');
     expect(firstConversation.conversation.messages.at(-1)?.model).toBe('gpt-6-luna');
-    expect(firstConversation.conversation.messages.at(-1)?.usage?.totalTokens).toBeGreaterThan(0);
+    // Fixture: tool-call 20 + respuesta 70 = 90 (acumulado, no sobrescrito).
+    expect(firstConversation.conversation.messages.at(-1)?.usage?.totalTokens).toBe(90);
+    expect(firstConversation.conversation.messages.at(-1)?.usage?.inputTokens).toBe(52);
+    expect(firstConversation.conversation.messages.at(-1)?.usage?.outputTokens).toBe(38);
 
     const secondConversation = (await (
       await exports.default.fetch(
@@ -219,53 +224,116 @@ describe('RoVertito chat (comportamiento público)', () => {
     expect(count?.c).toBe(1);
   });
 
-  it('las herramientas respetan available-context (sin capturas pendientes)', async () => {
+  it('las herramientas respetan available-context canónico (estado, detalle y POWER)', async () => {
     const created = await createRun();
     await startRun(created.runId);
+
+    // Avanza un paso para tener al menos una observación recibida.
+    const { runDurableObjectAlarm, runInDurableObject } = await import('cloudflare:test');
+    const stub = env.MISSION_RUN.get(env.MISSION_RUN.idFromName(created.runId));
+    await runInDurableObject(stub as never, async (_instance, state) => {
+      const checkpoint = await state.storage.get<{
+        startedAtWallMs: number;
+        stepWallMs: number;
+      }>('checkpoint');
+      expect(checkpoint).toBeTruthy();
+      if (!checkpoint) {
+        return;
+      }
+      checkpoint.startedAtWallMs = Date.now() - checkpoint.stepWallMs;
+      await state.storage.put('checkpoint', checkpoint);
+      await state.storage.setAlarm(Date.now() + 20);
+    });
+    await runDurableObjectAlarm(stub as never);
+
     const context = await getAvailableContext(created.runId);
+    expect(context.runStatus).toBe('running');
+    expect(context.observationIds.length).toBeGreaterThan(0);
+    expect(context.power).not.toBeNull();
 
-    const access: MissionDataAccess = {
-      async getAvailableContext() {
-        return context;
-      },
-      async getObservation(observationId) {
-        return context.observationIds.includes(observationId)
-          ? ({
-              observationId,
-              runId: created.runId,
-            } as never)
-          : null;
-      },
-      async getNotice(noticeId) {
-        return context.noticeIds.includes(noticeId)
-          ? ({
-              noticeId,
-              runId: created.runId,
-            } as never)
-          : null;
-      },
-      async getPowerContext() {
-        return context.power;
-      },
-    };
-
-    const tools = createRoveritoTools(access);
-    const getAvailable = tools[0];
-    const getObservation = tools[1];
-    expect(getAvailable.execute).toBeTypeOf('function');
-    expect(getObservation.execute).toBeTypeOf('function');
+    const tools = createRoveritoTools(createMissionDataAccess(env, created.runId));
+    const [getAvailable, getObservation, getNotice, getPower] = tools;
 
     const available = await getAvailable.execute!({});
     expect(available.availability).toBe('platform_received_only');
+    expect(available.runStatus).toBe(context.runStatus);
     expect(available.observationIds).toEqual(context.observationIds);
     expect(available.noticeIds).toEqual(context.noticeIds);
     expect(available.pendingCaptureCount).toBe(context.link.pendingCaptureCount);
+    expect(available.powerStatus).toBe(context.power?.status ?? null);
+    expect(available.powerProvenance).toBe(context.power?.provenance ?? null);
+
+    const firstObservationId = context.observationIds[0]!;
+    const found = await getObservation.execute!({ observationId: firstObservationId });
+    expect(found.found).toBe(true);
+    expect((found.observation as MissionObservation | null)?.observationId).toBe(
+      firstObservationId,
+    );
 
     const denied = await getObservation.execute!({
       observationId: 'obs:pending-not-received',
     });
     expect(denied.found).toBe(false);
     expect(denied.reason).toMatch(/no forma parte del contexto disponible/i);
+
+    if (context.noticeIds[0]) {
+      const notice = await getNotice.execute!({ noticeId: context.noticeIds[0] });
+      expect(notice.found).toBe(true);
+    }
+
+    const power = await getPower.execute!({});
+    expect(power.available).toBe(true);
+    expect(power.power).not.toBeNull();
+  });
+
+  it('persiste fallo controlado cuando el proveedor HTTP responde error', async () => {
+    installOpenAiHttpFetch(
+      createControlledOpenAiFetch({
+        mode: 'http_error',
+        errorStatus: 429,
+        errorMessage: 'Cuota del proveedor agotada (fixture controlado)',
+      }),
+    );
+
+    const created = await createRun();
+    const post = await exports.default.fetch(
+      new Request(
+        `https://example.com/runs/${encodeURIComponent(created.runId)}/conversation/messages`,
+        {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ content: '¿Estado de la ejecución?' }),
+        },
+      ),
+    );
+    expect(post.status).toBe(200);
+    await post.text();
+
+    const conversation = (await (
+      await exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      )
+    ).json()) as GetMissionConversationResponse;
+
+    const assistant = conversation.conversation.messages.at(-1);
+    expect(assistant?.role).toBe('assistant');
+    expect(assistant?.status).toBe('failed');
+    expect(assistant?.error?.message).toMatch(/cuota|proveedor|agotada|error/i);
+  });
+
+  it('accumulateTokenUsage suma vueltas del tool loop', () => {
+    const first = { inputTokens: 12, outputTokens: 8, totalTokens: 20 };
+    const second = { inputTokens: 40, outputTokens: 30, totalTokens: 70 };
+    expect(accumulateTokenUsage(first, second)).toEqual({
+      inputTokens: 52,
+      outputTokens: 38,
+      totalTokens: 90,
+    });
   });
 
   it('durante un corte la respuesta se basa en lo recibido, no en pendientes', async () => {
@@ -320,11 +388,14 @@ describe('RoVertito chat (comportamiento público)', () => {
     expect(post.status).toBe(200);
     const streamed = await readSseText(post);
     expect(streamed).toMatch(/desconectado|pendientes no recibidas|enlace disconnected/i);
+    expect(streamed).toMatch(/estado canónico running|estado canónico/i);
 
     for (const observationId of context.observationIds) {
       expect(streamed).toContain(observationId);
     }
+    // IDs retenidos en plataforma, no inventados / pendientes.
     expect(streamed).not.toMatch(/obs:pending/);
+    expect(context.observationIds.every((id) => !id.includes('pending'))).toBe(true);
   });
 });
 

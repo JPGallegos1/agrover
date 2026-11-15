@@ -16,7 +16,11 @@ export {
   type RoveritoReasoningEffort,
 } from './config';
 export { createRoveritoChatStream, type ChatTurnMessage, type CreateRoveritoChatStreamArgs } from './chat';
-export { createControlledOpenAiFetch } from './controlled-openai-fetch';
+export {
+  createControlledOpenAiFetch,
+  type ControlledOpenAiFetchMode,
+  type ControlledOpenAiFetchOptions,
+} from './controlled-openai-fetch';
 export type { MissionDataAccess } from './data-access';
 export { getOpenAiHttpFetch, installOpenAiHttpFetch, type OpenAiHttpFetch } from './openai-http-fetch';
 export { ROVERTITO_SYSTEM_PROMPT } from './system-prompt';

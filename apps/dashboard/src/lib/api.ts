@@ -181,6 +181,7 @@ export async function fetchMissionConversation(
 export async function postConversationMessageStream(
   runId: string,
   content: string,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const response = await fetch(
     `${apiBase}/runs/${encodeURIComponent(runId)}/conversation/messages`,
@@ -188,6 +189,7 @@ export async function postConversationMessageStream(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
+      signal,
     },
   );
   if (!response.ok) {

@@ -74,10 +74,11 @@ export async function handlePostConversationMessage(
   request: Request,
   env: Env,
   runId: string,
+  ctx: ExecutionContext,
 ): Promise<Response> {
   try {
     const body = await parseMessageBody(request);
-    const response = await streamConversationMessage(env, runId, body.content);
+    const response = await streamConversationMessage(env, runId, body.content, ctx);
     return withCors(response, env, request);
   } catch (error) {
     const known = handleKnownErrors(error, env, request);

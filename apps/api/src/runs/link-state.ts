@@ -69,6 +69,19 @@ export function buildMissionLinkStateFromRows(
   return buildMissionLinkState(row, observationRows.map(rowToMissionObservation), nowMs);
 }
 
+function runStatusFromRow(status: string): MissionAvailableContext['runStatus'] {
+  if (
+    status === 'pending' ||
+    status === 'running' ||
+    status === 'paused' ||
+    status === 'completed' ||
+    status === 'failed'
+  ) {
+    return status;
+  }
+  return 'pending';
+}
+
 export function buildAvailableContext(args: {
   row: MissionRunRow;
   observations: MissionObservation[];
@@ -80,6 +93,7 @@ export function buildAvailableContext(args: {
   return {
     runId: args.row.id,
     availability: 'platform_received_only',
+    runStatus: runStatusFromRow(args.row.status),
     link,
     confirmedSequence: args.row.confirmedSequence ?? 0,
     totalSequences: args.row.totalSequences ?? null,

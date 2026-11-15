@@ -5,6 +5,27 @@ function readNumber(value: unknown): number | null {
 }
 
 /**
+ * Suma usos de varias vueltas del tool loop (p. ej. 20 + 70 → 90).
+ * No sobrescribe el acumulado con el último RUN_FINISHED.
+ */
+export function accumulateTokenUsage(
+  current: AiTokenUsage | null,
+  next: AiTokenUsage | null,
+): AiTokenUsage | null {
+  if (!next) {
+    return current;
+  }
+  if (!current) {
+    return next;
+  }
+  const inputTokens = (current.inputTokens ?? 0) + (next.inputTokens ?? 0);
+  const outputTokens = (current.outputTokens ?? 0) + (next.outputTokens ?? 0);
+  const totalTokens =
+    (current.totalTokens ?? 0) + (next.totalTokens ?? 0) || inputTokens + outputTokens;
+  return { inputTokens, outputTokens, totalTokens };
+}
+
+/**
  * Normaliza el usage de TanStack/OpenAI (formas variables) a nuestro contrato.
  */
 export function normalizeTokenUsage(usage: unknown): AiTokenUsage | null {

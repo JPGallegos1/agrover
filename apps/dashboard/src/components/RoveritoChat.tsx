@@ -38,6 +38,7 @@ function statusLabel(status: ConversationMessage['status']): string {
 async function consumeSse(
   response: Response,
   onEvent: (payload: unknown) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (!response.body) {
     throw new Error('La respuesta SSE no incluye cuerpo');
@@ -46,31 +47,54 @@ async function consumeSse(
   const decoder = new TextDecoder();
   let buffer = '';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+  const abort = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+  if (signal) {
+    if (signal.aborted) {
+      abort();
+      return;
     }
-    buffer += decoder.decode(value, { stream: true });
-    const parts = buffer.split('\n\n');
-    buffer = parts.pop() ?? '';
-    for (const part of parts) {
-      const dataLines = part
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trimStart());
-      if (dataLines.length === 0) {
-        continue;
+    signal.addEventListener('abort', abort, { once: true });
+  }
+
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        break;
       }
-      const raw = dataLines.join('\n');
-      if (!raw || raw === '[DONE]') {
-        continue;
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
       }
-      try {
-        onEvent(JSON.parse(raw) as unknown);
-      } catch {
-        // Ignorar marcos no JSON.
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() ?? '';
+      for (const part of parts) {
+        if (signal?.aborted) {
+          return;
+        }
+        const dataLines = part
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart());
+        if (dataLines.length === 0) {
+          continue;
+        }
+        const raw = dataLines.join('\n');
+        if (!raw || raw === '[DONE]') {
+          continue;
+        }
+        try {
+          onEvent(JSON.parse(raw) as unknown);
+        } catch {
+          // Ignorar marcos no JSON.
+        }
       }
+    }
+  } finally {
+    if (signal) {
+      signal.removeEventListener('abort', abort);
     }
   }
 }
@@ -82,6 +106,24 @@ export function RoveritoChat({ runId }: { runId: string }) {
   const [streamError, setStreamError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const activeRunIdRef = useRef(runId);
+
+  useEffect(() => {
+    activeRunIdRef.current = runId;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setDraft('');
+    setStreamingText('');
+    setStreamError(null);
+    setIsStreaming(false);
+  }, [runId]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const conversationQuery = useQuery({
     queryKey: ['runs', runId, 'conversation'],
@@ -95,6 +137,11 @@ export function RoveritoChat({ runId }: { runId: string }) {
 
   const sendMessage = useMutation({
     mutationFn: async (content: string) => {
+      const boundRunId = runId;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setStreamError(null);
       setStreamingText('');
       setIsStreaming(true);
@@ -114,7 +161,7 @@ export function RoveritoChat({ runId }: { runId: string }) {
       };
 
       queryClient.setQueryData<GetMissionConversationResponse>(
-        ['runs', runId, 'conversation'],
+        ['runs', boundRunId, 'conversation'],
         (previous) => {
           if (!previous) {
             return previous;
@@ -129,41 +176,68 @@ export function RoveritoChat({ runId }: { runId: string }) {
         },
       );
 
-      const response = await postConversationMessageStream(runId, content);
-      await consumeSse(response, (payload) => {
-        if (isRoveritoEvent(payload)) {
-          if (payload.type === 'rovertito.status' && payload.status === 'failed') {
-            setStreamError(payload.error?.message ?? 'La generación falló');
-          }
+      const isStale = () =>
+        controller.signal.aborted || activeRunIdRef.current !== boundRunId;
+
+      try {
+        const response = await postConversationMessageStream(
+          boundRunId,
+          content,
+          controller.signal,
+        );
+        await consumeSse(
+          response,
+          (payload) => {
+            if (isStale()) {
+              return;
+            }
+            if (isRoveritoEvent(payload)) {
+              if (payload.type === 'rovertito.status' && payload.status === 'failed') {
+                setStreamError(payload.error?.message ?? 'La generación falló');
+              }
+              return;
+            }
+            if (
+              typeof payload === 'object' &&
+              payload !== null &&
+              (payload as { type?: string }).type === 'TEXT_MESSAGE_CONTENT' &&
+              typeof (payload as { delta?: unknown }).delta === 'string'
+            ) {
+              setStreamingText((current) => current + (payload as { delta: string }).delta);
+            }
+            if (
+              typeof payload === 'object' &&
+              payload !== null &&
+              (payload as { type?: string }).type === 'RUN_ERROR'
+            ) {
+              const message =
+                typeof (payload as { message?: unknown }).message === 'string'
+                  ? (payload as { message: string }).message
+                  : 'Error del proveedor de IA';
+              setStreamError(message);
+            }
+          },
+          controller.signal,
+        );
+      } catch (error) {
+        if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
           return;
         }
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          (payload as { type?: string }).type === 'TEXT_MESSAGE_CONTENT' &&
-          typeof (payload as { delta?: unknown }).delta === 'string'
-        ) {
-          setStreamingText((current) => current + (payload as { delta: string }).delta);
-        }
-        if (
-          typeof payload === 'object' &&
-          payload !== null &&
-          (payload as { type?: string }).type === 'RUN_ERROR'
-        ) {
-          const message =
-            typeof (payload as { message?: unknown }).message === 'string'
-              ? (payload as { message: string }).message
-              : 'Error del proveedor de IA';
-          setStreamError(message);
-        }
-      });
+        throw error;
+      }
     },
     onSettled: async () => {
+      if (activeRunIdRef.current !== runId) {
+        return;
+      }
       setIsStreaming(false);
       setStreamingText('');
       await queryClient.invalidateQueries({ queryKey: ['runs', runId, 'conversation'] });
     },
     onError: (error) => {
+      if (activeRunIdRef.current !== runId) {
+        return;
+      }
       setIsStreaming(false);
       setStreamingText('');
       setStreamError(

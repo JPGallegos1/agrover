@@ -490,7 +490,7 @@ function MissionRunPage() {
           )}
           {powerQuery.data && <PowerContextPanel power={powerQuery.data.power} />}
 
-          <RoveritoChat runId={runId} />
+          <RoveritoChat key={runId} runId={runId} />
 
           <section className="panel" aria-labelledby="map-heading">
             <h2 id="map-heading">Recorrido</h2>

@@ -11,11 +11,12 @@ export function createRoveritoTools(dataAccess: MissionDataAccess) {
   const getAvailableContext = toolDefinition({
     name: 'get_available_context',
     description:
-      'Devuelve el contexto disponible de la ejecución: enlace, secuencias confirmadas, ids de observaciones/avisos recibidos y contexto POWER si está adjunto. Sólo lo recibido por la plataforma.',
+      'Devuelve el contexto disponible de la ejecución: estado canónico (runStatus), enlace, secuencias confirmadas, ids de observaciones/avisos recibidos y contexto POWER si está adjunto. Sólo lo recibido por la plataforma. No inferir el estado de la misión desde el enlace del rover.',
     inputSchema: z.object({}),
     outputSchema: z.object({
       runId: z.string(),
       availability: z.literal('platform_received_only'),
+      runStatus: z.enum(['pending', 'running', 'paused', 'completed', 'failed']),
       linkStatus: z.string(),
       pendingCaptureCount: z.number(),
       confirmedSequence: z.number(),
@@ -31,6 +32,7 @@ export function createRoveritoTools(dataAccess: MissionDataAccess) {
     return {
       runId: context.runId,
       availability: context.availability,
+      runStatus: context.runStatus,
       linkStatus: context.link.status,
       pendingCaptureCount: context.link.pendingCaptureCount,
       confirmedSequence: context.confirmedSequence,
