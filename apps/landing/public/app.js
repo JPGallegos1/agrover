@@ -90,8 +90,119 @@ function wireHeroVideo() {
   query.addEventListener?.('change', apply);
 }
 
+/** Umbral de scroll (px) a partir del cual el header pasa de transparente a vidrio. */
+export const HEADER_GLASS_THRESHOLD = 8;
+
+/** El header es transparente sólo mientras la página está arriba de todo, sobre el hero. */
+export function isHeaderAtTop(scrollY) {
+  return scrollY <= HEADER_GLASS_THRESHOLD;
+}
+
+function wireHeader() {
+  const header = document.querySelector('[data-header]');
+  if (!header) {
+    return;
+  }
+  let scheduled = false;
+  const update = () => {
+    scheduled = false;
+    header.classList.toggle('is-top', isHeaderAtTop(window.scrollY));
+  };
+  update();
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!scheduled) {
+        scheduled = true;
+        window.requestAnimationFrame(update);
+      }
+    },
+    { passive: true },
+  );
+}
+
+// TODO: completar con el email del equipo.
+export const CONTACT_EMAIL = '';
+
+export const REQUIRED_CONTACT_FIELDS = ['nombre', 'empresa', 'email'];
+
+/**
+ * Valida los datos del formulario de contacto. Devuelve un objeto campo → mensaje
+ * (vacío si todo es válido). No hay backend: los datos no se envían ni se guardan.
+ */
+export function validateContact(values) {
+  const errors = {};
+  const value = (name) => String(values[name] ?? '').trim();
+  for (const name of REQUIRED_CONTACT_FIELDS) {
+    if (!value(name)) {
+      errors[name] = 'Completá este campo.';
+    }
+  }
+  if (value('email') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value('email'))) {
+    errors.email = 'Ingresá un email válido.';
+  }
+  if (value('telefono') && !/^\+?[\d\s()-]{6,}$/.test(value('telefono'))) {
+    errors.telefono = 'Ingresá un teléfono válido.';
+  }
+  if (value('hectareas')) {
+    const hectareas = Number(value('hectareas').replace(',', '.'));
+    if (!Number.isFinite(hectareas) || hectareas < 0) {
+      errors.hectareas = 'Ingresá una cantidad de hectáreas válida.';
+    }
+  }
+  return errors;
+}
+
+function wireContactForm() {
+  const direct = document.querySelector('[data-contact-direct]');
+  if (direct && CONTACT_EMAIL) {
+    const link = document.createElement('a');
+    link.href = `mailto:${CONTACT_EMAIL}`;
+    link.textContent = CONTACT_EMAIL;
+    direct.replaceChildren('También podés escribirnos a ', link, '.');
+    direct.hidden = false;
+  }
+
+  const form = document.querySelector('[data-contact-form]');
+  const success = document.querySelector('[data-contact-success]');
+  if (!form || !success) {
+    return;
+  }
+  const inputs = [...form.querySelectorAll('input')];
+  const clear = (input) => {
+    input.setCustomValidity('');
+    input.removeAttribute('aria-invalid');
+  };
+  for (const input of inputs) {
+    input.addEventListener('input', () => clear(input));
+  }
+  // Sin JavaScript el botón queda deshabilitado: el formulario no tiene adónde enviarse.
+  form.querySelector('[type="submit"]')?.removeAttribute('disabled');
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    inputs.forEach(clear);
+    const errors = validateContact(Object.fromEntries(new FormData(form)));
+    const invalid = inputs.filter((input) => errors[input.name]);
+    for (const input of invalid) {
+      input.setCustomValidity(errors[input.name]);
+      input.setAttribute('aria-invalid', 'true');
+    }
+    if (invalid.length > 0) {
+      form.reportValidity();
+      invalid[0].focus();
+      return;
+    }
+    form.hidden = true;
+    success.hidden = false;
+    success.focus();
+  });
+}
+
 if (typeof document !== 'undefined') {
+  wireHeader();
   wireDashboardLinks();
   wireHeroVideo();
+  wireContactForm();
   void mountVideoIfAvailable();
 }
