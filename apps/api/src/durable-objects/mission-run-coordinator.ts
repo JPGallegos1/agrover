@@ -1,8 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 
 /**
- * Stub del Durable Object por ejecución (runId).
- * Coordinará simulación, alarmas y fanout WebSocket en entregas posteriores.
+ * Per-mission-run Durable Object stub (runId).
+ * Later releases will coordinate simulation, alarms and WebSocket fanout here.
  */
 export class MissionRunCoordinator extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -13,7 +13,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       const client = pair[0];
       const server = pair[1];
       this.ctx.acceptWebSocket(server);
-      server.send(JSON.stringify({ type: 'stub', message: 'MissionRunCoordinator listo' }));
+      server.send(JSON.stringify({ type: 'stub', message: 'MissionRunCoordinator ready' }));
       return new Response(null, { status: 101, webSocket: client });
     }
 

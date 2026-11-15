@@ -1,67 +1,67 @@
-# Agrover: flujo verificado de grilling, spec y tickets
+# Agrover: verified grilling, spec and ticket workflow
 
-Verificación: **2026-11-15**, contra `SKILL.md` y guías oficiales de `mattpocock/skills`. `main` resolvió al commit [`5863806dd4e15c63174bee4e7515a4256792ecfa`](https://github.com/mattpocock/skills/commit/5863806dd4e15c63174bee4e7515a4256792ecfa), fechado **2026-11-12 08:42:38 UTC**. Todos los enlaces quedan fijados a ese commit.
+Verified: **2026-11-15**, against `SKILL.md` and the official `mattpocock/skills` guides. `main` resolved to commit [`5863806dd4e15c63174bee4e7515a4256792ecfa`](https://github.com/mattpocock/skills/commit/5863806dd4e15c63174bee4e7515a4256792ecfa), dated **2026-11-12 08:42:38 UTC**. All links are pinned to that commit.
 
-## Conclusión para Agrover
+## Conclusion for Agrover
 
-**Estado posterior a esta verificación:** el usuario confirmó el setup, eligió `AGENTS.md` y aprobó los puntos de prueba. Se aplicó la configuración y se publicó la [especificación principal como issue #3](https://github.com/JPGallegos1/agrover/issues/3), etiquetada `ready-for-agent`. La siguiente fase es `/to-tickets`, todavía no ejecutada. Las secciones siguientes preservan los requisitos y el estado encontrado durante la verificación inicial.
+**State after this verification:** the user confirmed setup, chose `AGENTS.md` and approved the test seams. Configuration was applied and the [main specification was published as issue #3](https://github.com/JPGallegos1/agrover/issues/3), labeled `ready-for-agent`. The next phase is `/to-tickets`, which has not yet been run. The following sections preserve the requirements and state found during the initial verification.
 
-**Sí: `/to-spec` es la siguiente fase documental recomendada para Agrover; antes de publicarla faltan setup y confirmación de los puntos de prueba.** Upstream recomienda conservar la conversación del grilling; para cambios pequeños permite `/implement` directamente. No existe una cadena universal obligatoria ni autorización de publicación en este pedido. [1–4]
+**Yes: `/to-spec` is the next recommended documentation phase for Agrover; setup and test-seam confirmation are still needed before publication.** Upstream recommends retaining the grilling conversation; for small changes it allows `/implement` directly. There is no universally mandatory chain, and this request does not authorize publication. [1–4]
 
-Estado comprobado: `GLOSSARY.md`, diez ADRs aceptados, sin aplicación ni commits en `main`; remoto `JPGallegos1/agrover`. GitHub Issues ya fue elegido según `alineamiento-skills-matt-pocock.md`. ADR-0010 fija Cloudflare/monorepo con glosario único; ADR-0007, TanStack AI real sobre datos simulados y `gpt-6-luna` configurable. La spec debe conservar esos acuerdos.
+Verified state: `GLOSSARY.md`, ten accepted ADRs, no application or commits on `main`; remote `JPGallegos1/agrover`. GitHub Issues has already been chosen according to `alineamiento-skills-matt-pocock.md`. ADR-0010 establishes Cloudflare/a monorepo with a single glossary; ADR-0007 establishes real TanStack AI over simulated data and configurable `gpt-6-luna`. The spec must preserve those agreements.
 
-## Qué produce cada fase y qué exige
+## What each phase produces and requires
 
-| Fase | Resultado en GitHub | Requisito y parada |
+| Phase | GitHub result | Requirement and stopping point |
 | --- | --- | --- |
-| `/grill-with-docs` | Ningún issue; glosario/ADRs cuando corresponden | Delega en `grilling` y `domain-modeling`. Termina con la frontera de decisiones vacía y confirmación de entendimiento compartido antes de actuar. [1–2] |
-| `/to-spec` | **Una issue por spec**, no una por historia de usuario | Sintetiza sin nueva entrevista; lee glosario y ADRs relevantes. Propone seams de prueba y los confirma con el usuario antes de redactar/publicar. Etiqueta `ready-for-agent`, sin triage adicional. [3–4] |
-| `/to-tickets` | **N issues para N tickets** | Cortes verticales verificables de un contexto, con título, bloqueadores y entrega. Exige aprobar granularidad/dependencias; publica bloqueadores primero. Desde una issue-spec, crea sub-issues y dependencias nativas; etiqueta `ready-for-agent` salvo indicación contraria. No cierra ni reescribe el padre. [5–6] |
-| `/implement` | No prescribe crear issues | Acepta spec o tickets; la guía permite trabajo pequeño desde la conversación. TDD donde sea posible en seams preacordados, typecheck, pruebas y review; commit en rama actual. No cierra automáticamente el ticket. [7–8] |
-| `/implement-spec` | No crea otra spec ni otra serie de tickets | **Presupone spec y tickets** como grafo. Orquesta subagentes/worktrees en una rama de integración, TDD por ticket y revisión final del conjunto. Exploración adicional es opcional; PR es condicional al flujo del tracker o a petición del usuario. [9–10] |
+| `/grill-with-docs` | No issues; glossary/ADRs when appropriate | Delegates to `grilling` and `domain-modeling`. Ends with an empty decision frontier and confirmation of shared understanding before acting. [1–2] |
+| `/to-spec` | **One issue per spec**, not one per user story | Synthesizes without another interview; reads the glossary and relevant ADRs. Proposes test seams and confirms them with the user before drafting/publishing. Labels `ready-for-agent`, with no further triage. [3–4] |
+| `/to-tickets` | **N issues for N tickets** | Verifiable vertical slices of one context, with title, blockers and deliverable. Requires approval of granularity/dependencies; publishes blockers first. From a spec issue, creates sub-issues and native dependencies; labels `ready-for-agent` unless instructed otherwise. Does not close or rewrite the parent. [5–6] |
+| `/implement` | Does not prescribe creating issues | Accepts a spec or tickets; the guide allows small work directly from the conversation. TDD where possible at pre-agreed seams, typecheck, tests and review; commit on the current branch. Does not automatically close the ticket. [7–8] |
+| `/implement-spec` | Does not create another spec or ticket series | **Assumes a spec and tickets** as a graph. Orchestrates subagents/worktrees on an integration branch, TDD per ticket and a final review of the whole. Further exploration is optional; a PR depends on the tracker workflow or a user request. [9–10] |
 
-**¿Tickets obligatorios?** No universalmente: `/implement` admite una spec pequeña directamente. Son recomendados para varias sesiones y prerrequisito de `/implement-spec`. `/to-tickets` también acepta plan/conversación sin spec previa. Para Agrover se recomienda conservar primero la spec por su alcance. [3,5,7,10]
+**Are tickets mandatory?** Not universally: `/implement` accepts a small spec directly. They are recommended for work spanning multiple sessions and are a prerequisite for `/implement-spec`. `/to-tickets` also accepts a plan/conversation without a prior spec. Given Agrover's scope, retaining the spec first is recommended. [3,5,7,10]
 
-Plantilla obligatoria: **Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope y Further Notes**; historias numeradas extensas y pruebas de comportamiento externo. Evita rutas/código salvo decisiones expresadas por prototipos. La aprobación explícita prescrita es de seams, no una segunda aprobación general de la spec; revisar seams/fuera de alcance es recomendado. [3–4]
+Required template: **Problem Statement, Solution, User Stories, Implementation Decisions, Testing Decisions, Out of Scope and Further Notes**; extensive numbered stories and externally observable behavior tests. Avoids paths/code except for decisions expressed through prototypes. The prescribed explicit approval concerns seams, not a second general approval of the spec; reviewing seams/out-of-scope items is recommended. [3–4]
 
-## Setup que estaba pendiente antes de publicar
+## Setup that was pending before publication
 
-En la verificación inicial no existían localmente `docs/agents/`, `AGENTS.md` ni `CLAUDE.md`. El usuario aprobó después los borradores y se aplicaron `AGENTS.md` y los tres documentos de `docs/agents/`. Los requisitos comprobados fueron: [11]
+At the initial verification, `docs/agents/`, `AGENTS.md` and `CLAUDE.md` did not exist locally. The user subsequently approved the drafts, and `AGENTS.md` and the three `docs/agents/` documents were applied. The verified requirements were: [11]
 
-1. Registrar el tracker elegido en `docs/agents/issue-tracker.md` y comprobar acceso al repositorio objetivo. El remoto ya existe.
-2. Confirmar etiquetas, pues `triage` está instalada: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`; registrar `docs/agents/triage-labels.md`. El setup autorizado creará sólo las remotas faltantes. En la comprobación remota complementaria del agente principal existe `wontfix`, pero faltan las otras cuatro etiquetas predeterminadas; tampoco hay configuración local.
-3. Registrar `docs/agents/domain.md`, reutilizando glosario/ADRs; ADR-0010 conserva contexto único pese al monorepo.
-4. Preguntar si crear `AGENTS.md` o `CLAUDE.md`; mostrar bloque de enlaces y los tres documentos para revisión antes de escribir. No inventar instrucciones del proyecto.
+1. Record the chosen tracker in `docs/agents/issue-tracker.md` and check access to the target repository. The remote already exists.
+2. Confirm labels, since `triage` is installed: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`; record `docs/agents/triage-labels.md`. Authorized setup will create only missing remote labels. The main agent's supplementary remote check found `wontfix`, but the other four default labels are missing; there is no local configuration either.
+3. Record `docs/agents/domain.md`, reusing the glossary/ADRs; ADR-0010 retains a single context despite the monorepo.
+4. Ask whether to create `AGENTS.md` or `CLAUDE.md`; show the link block and three documents for review before writing. Do not invent project instructions.
 
-## Aprobaciones, seams y review: límites reales
+## Approvals, seams and review: actual limits
 
-- **Ahora:** detenerse en esta verificación. Las fases publicadoras/implementadoras son invocadas por el usuario; mencionarlas no las autoriza. [12]
-- **Seams:** confirmar diseño relevante y fronteras públicas de prueba, preferentemente existentes, altas y pocas —idealmente una—. Sin aplicación, habrá que proponerlas y confirmarlas; no constan acordadas. [2,4]
-- **Producto:** primer escenario pendiente (ADR-0002) y encuadre Field Shift pendiente (ADR-0009). Resolverlos si condicionan la entrega; de otro modo, declararlos pendientes/fuera de alcance. Compatibilidad concreta adaptador/runtime: verificación pendiente según ADR-0007/0010.
-- **Tickets:** aprobar cortes/dependencias antes de publicar; su publicación y `ready-for-agent` no disparan implementación. [4–6]
-- **Review:** `/implement-spec` revisa al integrar todos los tickets y exige corregir hallazgos. Su guía recomienda comprobaciones focalizadas después, no revisiones amplias indefinidas. `/implement` ordena review antes del commit, pero su guía reconoce que el diff contra `HEAD` omite cambios sin commit: acordar base válida y revisar el diff real al implementar. No se prescribe aprobación humana por ticket; la parada actual la exige el usuario. [8–10,13]
+- **Now:** stop at this verification. Publishing/implementation phases are invoked by the user; mentioning them does not authorize them. [12]
+- **Seams:** confirm relevant design and public test boundaries, preferably existing, high-level and few—ideally one. With no application, they will need to be proposed and confirmed; none are recorded as agreed. [2,4]
+- **Product:** first scenario pending (ADR-0002) and Field Shift alignment pending (ADR-0009). Resolve them if they constrain delivery; otherwise, declare them pending/out of scope. Specific adapter/runtime compatibility: verification pending under ADR-0007/0010.
+- **Tickets:** approve slices/dependencies before publishing; publication and `ready-for-agent` do not trigger implementation. [4–6]
+- **Review:** `/implement-spec` reviews when integrating all tickets and requires fixing findings. Its guide recommends focused checks afterward, not indefinite broad reviews. `/implement` requires review before committing, but its guide acknowledges that the diff against `HEAD` omits uncommitted changes: agree on a valid base and review the actual diff during implementation. Human approval per ticket is not prescribed; the current stopping point is required by the user. [8–10,13]
 
-## Contraste con las instaladas
+## Comparison with installed skills
 
-Se leyeron `C:\Users\prueba\.config\opencode\skills\{to-spec,to-tickets,implement-spec,implement,setup-matt-pocock-skills,grill-with-docs}\SKILL.md`; el lector las resuelve bajo `.agents\skills\`.
+`C:\Users\prueba\.config\opencode\skills\{to-spec,to-tickets,implement-spec,implement,setup-matt-pocock-skills,grill-with-docs}\SKILL.md` were read; readers can resolve them under `.agents\skills\`.
 
-- `to-spec`, `to-tickets`, `implement` y `grill-with-docs`: mismo contenido instructivo que upstream.
-- `implement-spec`: upstream añade contexto nuevo para cada subagente e implementador nuevo por ticket y para la corrección final; la instalada no explicita esas precisiones.
-- Setup: upstream añade detección/migración de nombres heredados `CONTEXT*` y conexión/comprobación de repositorio cuando falta remoto del host elegido. Ninguna adición obliga a migrar archivos o añadir remoto en el estado observado.
+- `to-spec`, `to-tickets`, `implement` and `grill-with-docs`: same instructional content as upstream.
+- `implement-spec`: upstream adds fresh context for every subagent and a fresh implementer per ticket and for the final fixes; the installed version does not explicitly state those details.
+- Setup: upstream adds detection/migration of legacy `CONTEXT*` names and repository connection/checking when a remote for the chosen host is missing. Neither addition requires migrating files or adding a remote in the observed state.
 
-No se instalaron actualizaciones. El subagente creó este informe y no modificó otros archivos ni GitHub. El agente principal revisó además los pendientes documentales y precisó en ADR-0006 qué aspectos ya quedaron resueltos por ADR-0008/0010 y cuáles debe concretar la spec; no publicó nuevas issues ni etiquetas en esta verificación.
+No updates were installed. The subagent created this report and did not modify other files or GitHub. The main agent also reviewed outstanding documentation items and clarified in ADR-0006 which aspects had already been resolved by ADR-0008/0010 and which the spec must detail; no new issues or labels were published during this verification.
 
-## Comprobación complementaria del repositorio y GitHub
+## Supplementary repository and GitHub check
 
-El agente principal ejecutó consultas de sólo lectura mediante `gh` sobre `JPGallegos1/agrover`:
+The main agent ran read-only `gh` queries against `JPGallegos1/agrover`:
 
-- `gh issue list --repo JPGallegos1/agrover --state all --limit 100 --json number,title,state,url` devolvió `#1 Create AGENTS.md` cerrada y `#2 [Backlog] Solicitar observaciones adicionales desde un hallazgo` abierta. No hay una issue-spec del MVP publicada. La existencia de la issue #1 cerrada no acredita un `AGENTS.md` presente en la copia local, donde no existe.
-- `gh label list --repo JPGallegos1/agrover --limit 100 --json name,description` mostró etiquetas generales de GitHub, incluida `wontfix`, pero no `needs-triage`, `needs-info`, `ready-for-agent` ni `ready-for-human`.
-- La copia local contiene `GLOSSARY.md`, `docs/adr/` con diez ADRs y los informes/artefacto de investigación, sin aplicación implementada. `git status --short` muestra los documentos como archivos sin seguimiento; no se creó un commit para esta tarea.
+- `gh issue list --repo JPGallegos1/agrover --state all --limit 100 --json number,title,state,url` returned closed `#1 Create AGENTS.md` and open `#2 [Backlog] Solicitar observaciones adicionales desde un hallazgo` (request additional observations from a finding). No MVP spec issue has been published. The existence of closed issue #1 does not establish that `AGENTS.md` is present in the local copy, where it does not exist.
+- `gh label list --repo JPGallegos1/agrover --limit 100 --json name,description` showed general GitHub labels, including `wontfix`, but not `needs-triage`, `needs-info`, `ready-for-agent` or `ready-for-human`.
+- The local copy contains `GLOSSARY.md`, `docs/adr/` with ten ADRs and the research reports/artifact, with no application implemented. `git status --short` shows the documents as untracked files; no commit was created for this task.
 
-El backlog #2 permanece fuera del MVP y no se transforma en un ticket implementable por el hecho de pasar el resto del proyecto a una spec. La consulta de issues descrita arriba es histórica: posteriormente se creó la issue #3 con autorización del usuario.
+Backlog #2 remains outside the MVP and does not become an implementable ticket merely because the rest of the project moves into a spec. The issue query described above is historical: issue #3 was subsequently created with the user's authorization.
 
-## Fuentes primarias fijadas
+## Pinned primary sources
 
 [1]: https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/grill-with-docs/SKILL.md
 [2]: https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/productivity/grilling/SKILL.md
@@ -77,4 +77,4 @@ El backlog #2 permanece fuera del MVP y no se transforma en un ticket implementa
 [12]: https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/README.md
 [13]: https://github.com/mattpocock/skills/blob/5863806dd4e15c63174bee4e7515a4256792ecfa/skills/engineering/code-review/SKILL.md
 
-1. [Wrapper grill-with-docs][1] · 2. [Grilling y confirmación final][2] · 3. [Guía to-spec y alternativas][3] · 4. [Contrato to-spec][4] · 5. [Contrato to-tickets][5] · 6. [Tracker GitHub][6] · 7. [Contrato implement][7] · 8. [Guía implement y límite del review][8] · 9. [Contrato implement-spec][9] · 10. [Guía implement-spec y parada del review][10] · 11. [Setup][11] · 12. [Invocación de fases][12] · 13. [Contrato code-review][13].
+1. [grill-with-docs wrapper][1] · 2. [Grilling and final confirmation][2] · 3. [to-spec guide and alternatives][3] · 4. [to-spec contract][4] · 5. [to-tickets contract][5] · 6. [GitHub tracker][6] · 7. [implement contract][7] · 8. [implement guide and review limitation][8] · 9. [implement-spec contract][9] · 10. [implement-spec guide and review stopping point][10] · 11. [Setup][11] · 12. [Phase invocation][12] · 13. [code-review contract][13].

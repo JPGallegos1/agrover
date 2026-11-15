@@ -1,91 +1,91 @@
-# Recursos NASA para Agrover: viabilidad y límites
+# NASA resources for Agrover: feasibility and limits
 
-Fecha local de investigación: **2026-11-14**. Algunas respuestas HTTP corresponden a **2026-11-15 UTC**, aún 14 de noviembre en Argentina. Estado: investigación terminada dentro del recorte autorizado; selección de fuentes y alcance del producto pendientes del grilling.
+Local research date: **2026-11-14**. Some HTTP responses are dated **2026-11-15 UTC**, still November 14 in Argentina. Status: research completed within the authorized scope; source selection and product scope pending grilling.
 
-## 1. Alcance acordado y conclusión
+## 1. Agreed scope and conclusion
 
-El usuario aceptó investigar **HLS y NASA POWER**, comparando **Sentinel-2 L2A** como alternativa a HLS. No se investigaron en profundidad los demás recursos del catálogo. Aceptar el recorte de investigación no equivale a aceptar esas integraciones en el MVP.
+The user agreed to research **HLS and NASA POWER**, comparing **Sentinel-2 L2A** as an alternative to HLS. The catalog's other resources were not investigated in depth. Accepting the research scope does not mean accepting those integrations into the MVP.
 
-Recomendación pendiente de aceptación:
+Recommendation pending acceptance:
 
-- **HLS v2:** explorar prioridades de inspección a escala de manchas, con muestreo base independiente. Hay escenas históricas para el área estudiada, pero aún no se descargaron bandas ni se calculó NDVI.
-- **POWER:** aportar contexto meteorológico regional histórico/reciente. Acceso a series reales comprobado sin credenciales; no es una estación del lote ni un pronóstico operativo.
-- **Sentinel-2 L2A:** alternativa si conservar detalle rojo/NIR a 10 m resulta decisivo. No integrar simultáneamente ambas fuentes sin una necesidad demostrada.
+- **HLS v2:** explore inspection priorities at patch scale, with independent baseline sampling. Historical scenes exist for the study area, but bands have not yet been downloaded and NDVI has not been calculated.
+- **POWER:** provide historical/recent regional weather context. Access to real time series was verified without credentials; it is neither an in-field station nor an operational forecast.
+- **Sentinel-2 L2A:** an alternative if retaining red/NIR detail at 10 m is decisive. Do not integrate both sources simultaneously without a demonstrated need.
 
-Estas son fuentes abiertas preexistentes propuestas para el evento, no recursos privados o exclusivos creados para la hackathon. La pertinencia para Agrover depende de la escala, la fecha y la pregunta agronómica, además de figurar en Resources. [F1, F2, H1, P1]
+These are preexisting open sources proposed for the event, not private or exclusive resources created for the hackathon. Their relevance to Agrover depends on scale, date and the agronomic question, beyond being listed in Resources. [F1, F2, H1, P1]
 
-## 2. Encaje: consigna global y ejes locales son diferentes
+## 2. Alignment: the global brief and local tracks are different
 
-### Consigna oficial Field Shift, recuperada y leída
+### Official Field Shift brief, retrieved and read
 
-Fuente: [Field Shift: Adapting Farms with NASA Data][F1]. La lectura inicial mediante webfetch falló. Un GET con Python requests sí respondió HTTP 200; la descripción estaba en los datos de renderizado de Next.js. Se decodificaron los arrays JSON de `self.__next_f.push(...)` y se extrajo el texto HTML, sin ejecutar scripts.
+Source: [Field Shift: Adapting Farms with NASA Data][F1]. The initial webfetch read failed. A GET using Python requests returned HTTP 200; the description was in Next.js rendering data. The JSON arrays in `self.__next_f.push(...)` were decoded and the HTML text extracted without executing scripts.
 
-Prueba de lectura: header `Date: Sun, 15 Nov 2026 02:23:24 GMT`. Metadatos de página: primera publicación `2026-09-17T14:22:15.778000Z`, última publicación `2026-11-13T03:53:29.737029Z`. No se confundió el año del evento con una edición anterior.
+Evidence of retrieval: header `Date: Sun, 15 Nov 2026 02:23:24 GMT`. Page metadata: first publication `2026-09-17T14:22:15.778000Z`, last publication `2026-11-13T03:53:29.737029Z`. The event year was not confused with a previous edition.
 
-Extractos relevantes de la consigna:
+Relevant excerpts from the brief:
 
 > “Your challenge is to create a decision-support tool that uses NASA Earth observations along with local soil information, crop characteristics, and farmer priorities to help farmers explore rotation strategies that could strengthen soil health and adapt their farms to changing conditions.”
 
 > “The goal is to help farmers explore crop-rotation options that may improve soil health and strengthen resilience to changing weather and water conditions.”
 
-El texto menciona oportunidades para rotaciones que interrumpan ciclos de plagas. También dice **“You may compare at least three rotation strategies, including the existing rotation”**: es una sugerencia formulada con *may*, no se registra aquí como requisito obligatorio de entregar exactamente tres escenarios. Potential Considerations se presenta explícitamente como opcional. [F1]
+The text mentions opportunities for rotations that interrupt pest cycles. It also says **“You may compare at least three rotation strategies, including the existing rotation”**: this is a suggestion phrased with *may*, not recorded here as a mandatory requirement to deliver exactly three scenarios. Potential Considerations is explicitly presented as optional. [F1]
 
-**Conclusión de encaje:** monitorear plagas con rovers tiene relación temática con agricultura y plagas, pero por sí solo no responde al objetivo central de explorar rotaciones. Añadir un mapa NASA no demuestra ese cumplimiento. Hace falta decidir entre preservar el caso de uso y resolver su inscripción con la organización, o ampliar/reformular el producto hacia rotaciones; esta investigación no toma esa decisión por el equipo.
+**Alignment conclusion:** monitoring pests with rovers is thematically related to agriculture and pests, but alone does not address the central objective of exploring rotations. Adding a NASA map does not demonstrate compliance. A decision is needed between preserving the use case and resolving its registration with the organizers, or expanding/reframing the product toward rotations; this research does not make that decision for the team.
 
-### Documento local Rosario
+### Rosario local document
 
-La página local y el PDF, p. 7, proponen el eje **04: Automatización, robótica y monitoreo de malezas y plagas**, con HLS para ubicar manchas y POWER para planificar aplicaciones. Agrover comparte robótica, visión local y monitoreo, aunque no propone aplicación selectiva. El eje **05: Innovación abierta** permite soluciones más amplias. La web local indica que todos los proyectos eligen un desafío oficial: cambiar de eje local no resuelve automáticamente la consigna global. [F2, F3]
+The local page and PDF, p. 7, propose track **04: Automation, robotics, and weed and pest monitoring**, with HLS for locating patches and POWER for planning applications. Agrover shares robotics, local vision and monitoring, although it does not propose selective application. Track **05: Open innovation** allows broader solutions. The local website states that all projects choose an official challenge: changing local tracks does not automatically address the global brief. [F2, F3]
 
-Los objetivos locales de reducir entre 50 % y 90 % los fitosanitarios **no son resultados medidos ni promesas de Agrover**. El PDF admite simulación/mockup/arquitectura fundamentada sin hardware; solicita una métrica de beneficio contra una línea de base y un método de medición. Su formato indicado de entrega es hasta siete diapositivas o video de hasta treinta segundos y enlace público; se conserva como indicación del documento local, sin inferir otras reglas globales. [F3, pp. 7, 9–10]
+The local targets of reducing crop-protection products by 50%–90% **are not measured results or promises by Agrover**. The PDF allows simulation/mockups/a substantiated architecture without hardware; it requests a benefit metric against a baseline and a measurement method. Its stated submission format is up to seven slides or a video of up to thirty seconds and a public link; this is retained as guidance from the local document, without inferring other global rules. [F3, pp. 7, 9–10]
 
-## 3. HLS y Sentinel-2: evidencia y elección propuesta
+## 3. HLS and Sentinel-2: evidence and proposed choice
 
-El detalle de productos, bandas, QA, licencias, autenticación, consultas e inventario de escenas está en [hls-sentinel2.md](hls-sentinel2.md). [H1]
+Details of products, bands, QA, licenses, authentication, queries and scene inventory are in [hls-sentinel2.md](hls-sentinel2.md). [H1]
 
-| Aspecto | HLS v2 | Sentinel-2 L2A nativo |
+| Aspect | HLS v2 | Native Sentinel-2 L2A |
 |---|---|---|
-| Resolución relevante | Reflectancia armonizada a 30 m | Rojo B04 y NIR amplio B08 a 10 m; red-edge y B8A a 20 m |
-| Utilidad potencial | Comparar vigor/manchas entre observaciones de Landsat y Sentinel | Mayor detalle espacial rojo/NIR si la señal lo justifica |
-| Disponibilidad ensayada | 30 gránulos en noviembre 2025, 12 fechas calendario distintas | Dos productos L2A el 13/11/2025 |
-| Cielo utilizable | Ocho gránulos HLS con nube declarada ≤20 %, en tres fechas | Baja nubosidad declarada en los dos productos encontrados |
-| Acceso anónimo ensayado | CMR y STAC sí; banda TIFF redirige a Earthdata Login | Catálogo sí; descarga OData responde 401 sin token |
-| Latencia documentada | Habitualmente 2–3 días | Expectativa CDSE de 24 h, no garantía de imagen despejada |
-| Ráster/NDVI real en esta investigación | No obtenido / no calculado | No obtenido / no calculado |
+| Relevant resolution | Harmonized reflectance at 30 m | Red B04 and broad NIR B08 at 10 m; red-edge and B8A at 20 m |
+| Potential usefulness | Compare vigor/patches across Landsat and Sentinel observations | Greater red/NIR spatial detail if warranted by the signal |
+| Tested availability | 30 granules in November 2025, 12 distinct calendar dates | Two L2A products on November 13, 2025 |
+| Usable sky | Eight HLS granules with reported cloud ≤20%, on three dates | Low reported cloud cover in the two products found |
+| Tested anonymous access | CMR and STAC yes; TIFF band redirects to Earthdata Login | Catalog yes; OData download returns 401 without a token |
+| Documented latency | Usually 2–3 days | CDSE expectation of 24 h, not a guarantee of a clear image |
+| Actual raster/NDVI in this research | Not obtained / not calculated | Not obtained / not calculated |
 
-Área de descubrimiento: bbox WGS84 `[-61.2,-33.3,-60.7,-32.8]`. Es un área alrededor de Rosario, **no un lote agrícola confirmado**. Las tres fechas HLS candidatas con el filtro exploratorio son 13, 14 y 26 de noviembre de 2025. Una nube baja en toda la tesela no demuestra píxeles válidos dentro de un lote. [H1, experimentos E1–E6]
+Discovery area: WGS84 bbox `[-61.2,-33.3,-60.7,-32.8]`. This is an area around Rosario, **not a confirmed agricultural field**. The three candidate HLS dates under the exploratory filter are November 13, 14 and 26, 2025. Low cloud cover across a tile does not establish valid pixels within a field. [H1, experiments E1–E6]
 
-La recomendación HLS se basa en armonización y encaje con la sugerencia local, no en una superioridad agronómica demostrada ni en ausencia de Sentinel-2 para Argentina. Los datos de noviembre de 2025 sirven para una eventual reproducción histórica identificada como tal, no como estado actual de noviembre de 2026.
+The HLS recommendation is based on harmonization and alignment with the local suggestion, not demonstrated agronomic superiority or an absence of Sentinel-2 for Argentina. The November 2025 data could support a historical replay labeled as such, not the current state in November 2026.
 
-## 4. NASA POWER: características verificadas
+## 4. NASA POWER: verified characteristics
 
-### Variables, cobertura y escala
+### Variables, coverage and scale
 
-La comunidad `AG` permite solicitar parámetros meteorológicos en formatos preparados para análisis, incluido JSON. Las variables ensayadas fueron:
+The `AG` community allows requesting meteorological parameters in analysis-ready formats, including JSON. The tested variables were:
 
-| Alias | Variable | Unidad devuelta |
+| Alias | Variable | Returned unit |
 |---|---|---|
-| `T2M` | Temperatura a 2 m | °C (`C` en API) |
-| `RH2M` | Humedad relativa a 2 m | % |
-| `WS2M` | Velocidad del viento a 2 m | m/s |
-| `PRECTOTCORR` | Precipitación corregida | mm/day |
+| `T2M` | Temperature at 2 m | °C (`C` in the API) |
+| `RH2M` | Relative humidity at 2 m | % |
+| `WS2M` | Wind speed at 2 m | m/s |
+| `PRECTOTCORR` | Corrected precipitation | mm/day |
 
-Fuente meteorológica principal: **MERRA-2**, con continuación reciente **GEOS-IT**, modelos de asimilación/reanálisis; no mediciones de una estación colocada en las coordenadas pedidas. Resolución nativa meteorológica: **0,5° de latitud × 0,625° de longitud**. A 33° S equivale aproximadamente a 56 × 58 km, cálculo geométrico orientativo, no detalle del lote. POWER describe sus valores como promedios de la celda. La respuesta GeoJSON conserva el punto solicitado; eso no aumenta su resolución espacial. [P1, P2, P3]
+Main meteorological source: **MERRA-2**, with recent continuation through **GEOS-IT**, assimilation/reanalysis models; not measurements from a station placed at the requested coordinates. Native meteorological resolution: **0.5° latitude × 0.625° longitude**. At 33° S this is approximately 56 × 58 km, an indicative geometric calculation, not field detail. POWER describes its values as cell averages. The GeoJSON response retains the requested point; that does not increase its spatial resolution. [P1, P2, P3]
 
-Los servicios permiten series horarias, diarias, mensuales y climatológicas según parámetro. La consulta diaria probada entrega promedios/valores diarios y no describe condiciones instantáneas. El archivo diario meteorológico comienza en 1981 y llega a datos recientes; la documentación informa alrededor de dos días de latencia GEOS-IT y la FAQ meteorológica general 2–3 días. No es un pronóstico. La prueba reciente de abajo registra disponibilidad puntual, no un SLA. [P1–P4]
+The services allow hourly, daily, monthly and climatological series depending on the parameter. The tested daily query returns daily averages/values and does not describe instantaneous conditions. The daily meteorological archive starts in 1981 and extends to recent data; the documentation reports roughly two days of GEOS-IT latency, and the general meteorological FAQ states 2–3 days. This is not a forecast. The recent test below records availability at one point in time, not an SLA. [P1–P4]
 
-El valor predeterminado diario es **LST, tiempo solar local**, distinto de la hora civil argentina UTC−3. Para cruzar series con misiones debe conservarse explícitamente el estándar temporal. La segunda prueba pidió UTC. [P1, P5]
+The daily default is **LST, local solar time**, different from Argentina's UTC−3 civil time. The time standard must be explicitly retained when relating series to missions. The second test requested UTC. [P1, P5]
 
-### Prueba A: histórico, sin credenciales
+### Test A: historical, without credentials
 
-Punto WGS84: longitud `-60.95`, latitud `-33.05`, dentro del área regional de interés, sin afirmar que sea un lote del equipo. Intervalo 1–7 de noviembre de 2025.
+WGS84 point: longitude `-60.95`, latitude `-33.05`, within the regional area of interest, without claiming it is a team field. Interval: November 1–7, 2025.
 
-Consulta exacta ejecutada:
+Exact query executed:
 
 <https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M,RH2M,WS2M,PRECTOTCORR&community=AG&longitude=-60.95&latitude=-33.05&start=20251101&end=20251107&format=JSON>
 
-Resultado: respuesta JSON válida, `POWER Daily API`, versión `v2.10.3`, fuentes `MERRA2, POWER`, `time_standard=LST`, fill `-999.0`, `messages=[]`. Las cuatro variables devolvieron los siete días sin fill. La lectura mediante webfetch no expuso un timestamp HTTP; no se le atribuye uno inventado. [P7]
+Result: valid JSON response, `POWER Daily API`, version `v2.10.3`, sources `MERRA2, POWER`, `time_standard=LST`, fill `-999.0`, `messages=[]`. All four variables returned all seven days without fill. The webfetch read did not expose an HTTP timestamp; no invented timestamp is attributed to it. [P7]
 
-| Fecha LST | T2M °C | RH2M % | WS2M m/s | PRECTOTCORR mm/day |
+| LST date | T2M °C | RH2M % | WS2M m/s | PRECTOTCORR mm/day |
 |---|---:|---:|---:|---:|
 | 2025-11-01 | 21.83 | 59.86 | 2.15 | 0.00 |
 | 2025-11-02 | 22.83 | 61.72 | 1.15 | 0.00 |
@@ -95,74 +95,74 @@ Resultado: respuesta JSON válida, `POWER Daily API`, versión `v2.10.3`, fuente
 | 2025-11-06 | 16.54 | 55.99 | 3.65 | 0.00 |
 | 2025-11-07 | 14.12 | 77.30 | 2.77 | 16.17 |
 
-### Prueba B: disponibilidad reciente y valores faltantes
+### Test B: recent availability and missing values
 
-Mismo punto, intervalo 10–14 de noviembre de 2026, solicitado en UTC:
+Same point, November 10–14, 2026 interval, requested in UTC:
 
 <https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M%2CRH2M%2CWS2M%2CPRECTOTCORR&community=AG&longitude=-60.95&latitude=-33.05&start=20261110&end=20261114&format=JSON&time-standard=UTC>
 
-Resultado con requests: **HTTP 200**, `Content-Type: application/json`, `Date: Sun, 15 Nov 2026 02:22:08 GMT`. API `v2.10.3`, fuentes `GEOSIT, POWER`, `time_standard=UTC`, fill `-999.0`, `messages=[]`. [P8]
+Result with requests: **HTTP 200**, `Content-Type: application/json`, `Date: Sun, 15 Nov 2026 02:22:08 GMT`. API `v2.10.3`, sources `GEOSIT, POWER`, `time_standard=UTC`, fill `-999.0`, `messages=[]`. [P8]
 
-| Fecha UTC | T2M °C | RH2M % | WS2M m/s | PRECTOTCORR mm/day |
+| UTC date | T2M °C | RH2M % | WS2M m/s | PRECTOTCORR mm/day |
 |---|---:|---:|---:|---:|
 | 2026-11-10 | 21.09 | 53.37 | 2.89 | 0.60 |
 | 2026-11-11 | 24.07 | 61.94 | 0.94 | 0.60 |
 | 2026-11-12 | 26.71 | 60.13 | 2.34 | 0.00 |
 | 2026-11-13 | 27.33 | 60.44 | 3.40 | 0.99 |
-| 2026-11-14 | faltante | faltante | faltante | faltante |
+| 2026-11-14 | missing | missing | missing | missing |
 
-Los cuatro faltantes son literalmente `-999.0`, **no ceros ni clima extremo**. HTTP 200 y `messages=[]` no garantizan días completos. En esta respuesta hay datos hasta el 13/11, pero no se concluye que todos los parámetros/ubicaciones tengan esa frescura. Los datos recientes pueden reemplazarse al incorporarse MERRA-2; conservar respuesta, fecha de consulta y procedencia si se comparan resultados posteriormente. [P2, P8]
+The four missing values are literally `-999.0`, **not zeros or extreme weather**. HTTP 200 and `messages=[]` do not guarantee complete days. This response has data through November 13, but that does not establish that all parameters/locations are equally fresh. Recent data may be replaced as MERRA-2 is incorporated; retain the response, query date and provenance if results are compared later. [P2, P8]
 
-### Acceso, costos, uso y citas
+### Access, costs, use and citations
 
-- Las dos consultas funcionaron sin API key ni cuenta. No se identificó un cargo en las rutas ensayadas; no se presupone disponibilidad ilimitada ni se contrató infraestructura.
-- El endpoint diario permite hasta veinte parámetros en una consulta de punto; una consulta regional se limita a un parámetro. Se documenta HTTP 429 por exceso de solicitudes y advertencia contra consultar repetidamente una misma celda. Usar caché y reutilizar datos regionales si varios lotes comparten la fuente, sin inventar precisión adicional. [P1, P6]
-- Citar POWER, nombre de servicio, versión y fecha. La guía pide reconocer NASA Langley Research Center y el proyecto POWER. Para estas pruebas corresponde **Daily v2.10.3**, no copiar “Hourly” del ejemplo de la guía. No se identificó en estas páginas una licencia adicional nominada para el endpoint; no se asigna una licencia inventada. La política general y las condiciones de terceros se detallan en el informe HLS. [P9, H1, §4]
-- La documentación actual ofrece otras fuentes mediante aliases distintos. Esta investigación se limita a los cuatro aliases ensayados: `PRECTOTCORR` aquí no se presenta como IMERG y no se añadieron SMAP/IMERG al alcance por aparecer en una página de POWER. [P2]
+- Both queries worked without an API key or account. No charge was identified for the tested routes; unlimited availability is not assumed, and no infrastructure was contracted.
+- The daily endpoint allows up to twenty parameters in a point query; a regional query is limited to one parameter. HTTP 429 for excessive requests and a warning against repeatedly querying the same cell are documented. Cache and reuse regional data if several fields share the source, without inventing additional precision. [P1, P6]
+- Cite POWER, service name, version and date. The guide requests acknowledgment of NASA Langley Research Center and the POWER project. These tests require **Daily v2.10.3**, rather than copying “Hourly” from the guide's example. No additional named license for the endpoint was identified on these pages; no invented license is assigned. General policy and third-party conditions are detailed in the HLS report. [P9, H1, §4]
+- Current documentation offers other sources through different aliases. This research is limited to the four tested aliases: `PRECTOTCORR` is not presented here as IMERG, and SMAP/IMERG were not added to scope merely because they appear on a POWER page. [P2]
 
-## 5. Qué utilidad quedó demostrada y cuál sigue siendo hipótesis
+## 5. What usefulness was demonstrated and what remains hypothetical
 
-| Afirmación | Estado |
+| Claim | Status |
 |---|---|
-| Existen escenas HLS/Sentinel-2 históricas para el área | Comprobado mediante catálogos |
-| Es posible obtener series POWER para el punto regional | Comprobado con valores reales |
-| Ya existe un mapa NDVI operativo de un lote Agrover | No: faltan autenticación, ráster, QA y polígono |
-| Una anomalía de vigor demuestra una plaga | No: señal inespecífica |
-| Un sector sin anomalía no necesita inspección | No respaldado: mantener muestreo base |
-| POWER predice la plaga elegida | No: no hay plaga ni modelo agronómico seleccionados |
-| POWER decide viento seguro de aplicación o transitabilidad | No: escala/latencia no equivalen a verificación local actual |
-| NASA/Sentinel permiten navegar entre surcos | No: resolución y desfase no sirven para esa función |
-| Agrover ahorra horas o reduce insumos en un porcentaje concreto | Hipótesis: requiere línea de base y piloto |
+| Historical HLS/Sentinel-2 scenes exist for the area | Verified through catalogs |
+| POWER series can be obtained for the regional point | Verified with real values |
+| An operational NDVI map of an Agrover field already exists | No: authentication, raster, QA and polygon are missing |
+| A vigor anomaly demonstrates a pest | No: nonspecific signal |
+| An area without an anomaly needs no inspection | Unsupported: retain baseline sampling |
+| POWER predicts the chosen pest | No: neither a pest nor an agronomic model has been selected |
+| POWER determines safe application wind or traversability | No: scale/latency do not equal current local verification |
+| NASA/Sentinel enable between-row navigation | No: resolution and time lag do not support that function |
+| Agrover saves hours or reduces inputs by a specific percentage | Hypothesis: requires a baseline and pilot |
 
-La vegetación temprana puede compartir píxel con suelo descubierto; ni 30 m ni 10 m aseguran detectar síntomas pequeños. Antes de usar anomalías como prioridad hay que comprobar que la señal existe en el estadio y tamaño de foco relevantes. [H1, §2]
+Early vegetation may share a pixel with bare soil; neither 30 m nor 10 m guarantees detection of small symptoms. Before using anomalies as priorities, verify that the signal exists at the relevant growth stage and affected-patch size. [H1, §2]
 
-## 6. Siguiente evidencia mínima y condiciones que cambiarían la decisión
+## 6. Minimum next evidence and conditions that would change the decision
 
-1. **Encaje del desafío:** resolver con el equipo si preservar monitoreo de plagas y consultar su inscripción con la organización, o perseguir el objetivo de rotaciones. La descripción oficial ya está verificada: no pedir al usuario que la investigue otra vez.
-2. **Caso agronómico:** elegir cultivo, hallazgo observable, ventana de decisión y circulación del rover. Las cámaras laterales y 360° siguen abiertas; NASA no decide esa elección.
-3. **Recorte satelital auténtico:** con Earthdata Login y un polígono de demostración identificado, obtener rojo/NIR/QA en dos o más fechas, registrar fracción válida, procesar y revisar si la variación es interpretable. No solicitar contraseñas en el chat.
-4. **Criterio para cambiar HLS por Sentinel-2:** evidencia de que 30 m diluye sectores relevantes y 10 m conserva señal útil, con imágenes válidas y procesamiento viable. No basta con preferir una cifra menor.
-5. **Criterio para quitar prioridades satelitales:** ausencia de imágenes útiles en la ventana, poca vegetación, señal no interpretable o falta de relación con el objetivo temprano. Mantener muestreo base y contexto transparente; no reemplazar datos ausentes por un mapa inventado sin etiquetar.
-6. **Criterio para mantener POWER:** una decisión o explicación del usuario mejora con ese contexto regional. Si sólo adorna el tablero, posponer su integración. Un modelo por temperatura/humedad requiere respaldo y validación específica antes de rotular “riesgo de plaga”.
-7. **Piloto posterior:** comparar ruta base frente a ruta base más prioridades, con presupuesto de muestreo y confirmación agronómica comparables; medir hallazgos confirmados, omisiones y tiempo humano total. Separar tiempo de misión, horas humanas y calidad; no convertir una simulación en eficacia de campo.
+1. **Challenge alignment:** resolve with the team whether to preserve pest monitoring and consult the organizers about registration, or pursue the rotation objective. The official description is already verified: do not ask the user to research it again.
+2. **Agronomic case:** choose crop, observable finding, decision window and rover travel conditions. Side-facing and 360° cameras remain open; NASA does not determine that choice.
+3. **Authentic satellite subset:** with Earthdata Login and an identified demonstration polygon, obtain red/NIR/QA for two or more dates, record the valid fraction, process it and review whether the variation is interpretable. Do not request passwords in chat.
+4. **Criterion for switching from HLS to Sentinel-2:** evidence that 30 m dilutes relevant areas and 10 m retains a useful signal, with valid imagery and viable processing. Preferring a smaller number is not enough.
+5. **Criterion for removing satellite priorities:** no useful imagery in the window, sparse vegetation, an uninterpretable signal or no relationship to the early-monitoring objective. Retain baseline sampling and transparent context; do not replace missing data with an unlabeled invented map.
+6. **Criterion for retaining POWER:** that regional context improves a user decision or explanation. If it merely decorates the dashboard, postpone integration. A temperature/humidity model requires support and specific validation before being labeled “pest risk.”
+7. **Later pilot:** compare a baseline route against a baseline route plus priorities, with comparable sampling budgets and agronomic confirmation; measure confirmed findings, omissions and total human time. Separate mission time, human hours and quality; do not turn a simulation into field efficacy.
 
-Estos pasos son recomendaciones para decidir y validar, no una implementación autorizada ni decisiones aceptadas. La investigación técnica solicitada está terminada; extracción de píxeles y validación agronómica son etapas posteriores delimitadas.
+These steps are recommendations for deciding and validating, not authorized implementation or accepted decisions. The requested technical research is complete; pixel extraction and agronomic validation are bounded later stages.
 
-## Fuentes primarias y evidencia
+## Primary sources and evidence
 
-- **F1.** Descripción, Objectives y Resources oficiales de Field Shift: <https://www.spaceappschallenge.org/2026/challenges/adapting-farms-with-nasa-data/>. GET y extracción de datos embebidos probados; método y fecha documentados arriba.
-- **F2.** Organizador local: <https://www.nasaspaceappschallenge.com/#agro>.
-- **F3.** Documento local: <https://www.nasaspaceappschallenge.com/docs/desafios-agtech-rosario-2026.pdf>, texto y páginas facilitados por el usuario, coincidentes con el extracto del investigador HLS.
-- **H1.** [Investigación HLS/Sentinel-2 con fuentes NASA/Copernicus, consultas CMR/CDSE y pruebas de acceso](hls-sentinel2.md).
-- **P1.** Daily API, parámetros máximos, formatos y LST: <https://power.larc.nasa.gov/docs/services/api/temporal/daily/>.
-- **P2.** Fuentes meteorológicas, grilla nativa, GEOS-IT/MERRA-2, latencia y viento regional: <https://power.larc.nasa.gov/docs/methodology/data/sources_meteorology/>.
-- **P3.** Metodología y versiones de procesamiento: <https://power.larc.nasa.gov/docs/methodology/>.
-- **P4.** Resolución, calidad y latencia: <https://power.larc.nasa.gov/docs/faqs/data/>.
-- **P5.** Estándares temporales: <https://power.larc.nasa.gov/docs/faqs/other/>; variables por altura: <https://power.larc.nasa.gov/docs/faqs/meteorology/>.
-- **P6.** API y códigos 200/422/429: <https://power.larc.nasa.gov/docs/services/api/>.
-- **P7.** Consulta histórica ejecutada: <https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M,RH2M,WS2M,PRECTOTCORR&community=AG&longitude=-60.95&latitude=-33.05&start=20251101&end=20251107&format=JSON>.
-- **P8.** Consulta reciente ejecutada: <https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M%2CRH2M%2CWS2M%2CPRECTOTCORR&community=AG&longitude=-60.95&latitude=-33.05&start=20261110&end=20261114&format=JSON&time-standard=UTC>.
-- **P9.** Referencias y atribución POWER: <https://power.larc.nasa.gov/docs/referencing/>.
+- **F1.** Official Field Shift description, Objectives and Resources: <https://www.spaceappschallenge.org/2026/challenges/adapting-farms-with-nasa-data/>. GET and embedded-data extraction tested; method and date documented above.
+- **F2.** Local organizer: <https://www.nasaspaceappschallenge.com/#agro>.
+- **F3.** Local document: <https://www.nasaspaceappschallenge.com/docs/desafios-agtech-rosario-2026.pdf>, text and pages supplied by the user, matching the HLS researcher's excerpt.
+- **H1.** [HLS/Sentinel-2 research with NASA/Copernicus sources, CMR/CDSE queries and access tests](hls-sentinel2.md).
+- **P1.** Daily API, maximum parameters, formats and LST: <https://power.larc.nasa.gov/docs/services/api/temporal/daily/>.
+- **P2.** Meteorological sources, native grid, GEOS-IT/MERRA-2, latency and regional wind: <https://power.larc.nasa.gov/docs/methodology/data/sources_meteorology/>.
+- **P3.** Methodology and processing versions: <https://power.larc.nasa.gov/docs/methodology/>.
+- **P4.** Resolution, quality and latency: <https://power.larc.nasa.gov/docs/faqs/data/>.
+- **P5.** Time standards: <https://power.larc.nasa.gov/docs/faqs/other/>; variables by height: <https://power.larc.nasa.gov/docs/faqs/meteorology/>.
+- **P6.** API and codes 200/422/429: <https://power.larc.nasa.gov/docs/services/api/>.
+- **P7.** Historical query executed: <https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M,RH2M,WS2M,PRECTOTCORR&community=AG&longitude=-60.95&latitude=-33.05&start=20251101&end=20251107&format=JSON>.
+- **P8.** Recent query executed: <https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M%2CRH2M%2CWS2M%2CPRECTOTCORR&community=AG&longitude=-60.95&latitude=-33.05&start=20261110&end=20261114&format=JSON&time-standard=UTC>.
+- **P9.** POWER references and attribution: <https://power.larc.nasa.gov/docs/referencing/>.
 
 [F1]: https://www.spaceappschallenge.org/2026/challenges/adapting-farms-with-nasa-data/
 [F2]: https://www.nasaspaceappschallenge.com/#agro

@@ -1,4 +1,4 @@
-/** Contratos públicos compartidos entre cliente y servidor. */
+/** Public contracts shared by client and server. */
 
 export type HealthStatus = 'ok' | 'degraded';
 
@@ -8,7 +8,7 @@ export interface HealthResponse {
   time: string;
 }
 
-/** Identidad canónica de una ejecución de misión (runId). */
+/** Canonical identity of a mission run (runId). */
 export type RunId = string;
 
 export interface MissionRunSummary {

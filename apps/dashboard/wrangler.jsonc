@@ -6,6 +6,6 @@
     // Con el plugin de Vite, directory se rellena en el output del build.
     "not_found_handling": "single-page-application"
   }
-  // Custom Domains (aprovisionar después):
+  // Custom Domains (provision later):
   // "routes": [{ "pattern": "dash.agrover.ar", "custom_domain": true }]
 }

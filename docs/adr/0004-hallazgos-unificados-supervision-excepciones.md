@@ -1,14 +1,14 @@
-# Reunir la evidencia del hallazgo y supervisar por excepciones
+# Bring finding evidence together and supervise by exception
 
-Estado: aceptado por el usuario en Q1 y Q2 de la ronda 5; alcance de Q3 corregido según su aclaración posterior.
+Status: accepted by the user in Q1 and Q2 of round 5; Q3 scope corrected according to the user's subsequent clarification.
 
-Cada hallazgo reúne imagen, ubicación, fecha y hora, rover de origen, motivo de alerta y mediciones asociadas disponibles, indicando cuándo y dónde se obtuvieron y haciendo explícitas las faltantes o inválidas. La supervisión agronómica es por excepciones, con avisos de hallazgos que requieren revisión y estado de misión consultable, para ampliar la capacidad del agrónomo sin obligarlo a observar continuamente toda la flota.
+Each finding brings together an image, location, date and time, source rover, alert reason, and available associated measurements, indicating when and where they were obtained and explicitly identifying missing or invalid measurements. Agronomic supervision is by exception, with notifications of findings requiring review and mission status available on demand, to expand the agronomist's capacity without requiring continuous observation of the entire fleet.
 
-## Consecuencias
+## Consequences
 
-- El puntaje del análisis visual, si se utiliza, acompaña la evidencia y no equivale a un diagnóstico confirmado.
-- La presentación conjunta de imágenes y lecturas no debe atribuirles simultaneidad ni validez que no tengan.
-- Las solicitudes de repetir tomas o ampliar sectores se posponen por la complejidad de su operatoria: [backlog #2](https://github.com/JPGallegos1/agrover/issues/2).
-- La referencia del usuario al ID de un rover y a una acción X fue ilustrativa de esa complejidad; no establece selección por ID, comandos, teleoperación ni otros controles del MVP.
-- La evidencia visual prevista son imágenes capturadas en el momento. El usuario aclaró que no se planteó grabación ni transmisión de video como requisito.
-- La continuidad de una misión predefinida, la conservación y el envío posterior de observaciones durante cortes de conexión se acordaron como objetivo en ADR-0005. La frecuencia de actualización, los controles de misión y las condiciones locales de detención del rover siguen abiertos.
+- The visual analysis score, if used, accompanies the evidence and does not constitute a confirmed diagnosis.
+- Presenting images and readings together must not imply simultaneity or validity they do not have.
+- Requests to repeat captures or expand inspection areas are postponed because of their operational complexity: [backlog #2](https://github.com/JPGallegos1/agrover/issues/2).
+- The user's reference to a rover ID and an action X illustrated that complexity; it does not establish selection by ID, commands, teleoperation, or other MVP controls.
+- The intended visual evidence consists of images captured at the time. The user clarified that video recording or transmission had not been proposed as a requirement.
+- Continuing a predefined mission, retaining observations, and sending them after connection outages were agreed as an objective in ADR-0005. Update frequency, mission controls, and local rover stopping conditions remain open.

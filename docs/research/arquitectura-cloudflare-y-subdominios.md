@@ -1,399 +1,399 @@
-# Arquitectura Cloudflare y subdominios para la demo de Agrover
+# Cloudflare architecture and subdomains for the Agrover demo
 
-**Fecha de consulta y corte documental: 2026-11-15 UTC.**  
-**Estado: investigación y recomendaciones; ninguna decisión de este documento constituye un ADR aceptado.**  
-**Alcance: arquitectura documental, sin implementación, instalaciones, aprovisionamiento, despliegues ni cambios de DNS.**
+**Consultation date and documentation cutoff: 2026-11-15 UTC.**  
+**Status: research and recommendations; no decision in this document constitutes an accepted ADR.**  
+**Scope: documentary architecture, without implementation, installations, provisioning, deployments or DNS changes.**
 
-**Decisión posterior:** el usuario aceptó la arquitectura descrita en [ADR-0010](../adr/0010-cloudflare-monorepo-capa-agentica-interna.md), que registra el acuerdo vigente. Este informe conserva su función de evidencia y comparación técnica.
+**Subsequent decision:** the user accepted the architecture described in [ADR-0010](../adr/0010-cloudflare-monorepo-capa-agentica-interna.md), which records the current agreement. This report retains its role as evidence and technical comparison.
 
-## 1. Recomendación ejecutiva
+## 1. Executive recommendation
 
-Para esta demo recomiendo **Workers + Workers Static Assets, una D1 canónica y un Durable Object por ejecución de misión**. Incorporar **R2 cuando haya archivos de evidencia propios o un video que convenga servir fuera del build**. Mantener **RoVertito como paquete privado de código de servidor dentro de la API**, sin `agent.agrover.ar` inicialmente.
+For this demo I recommend **Workers + Workers Static Assets, a canonical D1 database and one Durable Object per mission run**. Add **R2 when there are evidence files of our own or a video better served outside the build**. Keep **RoVertito as a private server-code package within the API**, without `agent.agrover.ar` initially.
 
-La distribución inicial más legible sería:
+The clearest initial distribution would be:
 
-| Dirección propuesta | Responsabilidad | Unidad recomendada |
+| Proposed address | Responsibility | Recommended unit |
 | --- | --- | --- |
-| `agrover.ar` | Landing, explicación y pitch; video/modelo 3D independiente de la simulación | Worker de landing con Static Assets |
-| `dash.agrover.ar` | Dashboard y canal WhatsApp simulado; ambos clientes del mismo backend | Worker de dashboard con Static Assets; SPA Vite + TanStack Router + Query |
-| `api.agrover.ar` | API de lecturas, historial, conversaciones, consultas IA y acceso al canal de datos en vivo | Un Worker de API que también exporta la clase DO |
-| `agent.agrover.ar` | Sin necesidad funcional inicial | No incorporarlo por ahora |
-| WhatsApp simulado | Vista/canal de la demo dentro del dashboard | Sin dominio, Worker ni integración WhatsApp propios |
+| `agrover.ar` | Landing, explanation and pitch; video/3D model independent of the simulation | Landing Worker with Static Assets |
+| `dash.agrover.ar` | Dashboard and simulated WhatsApp channel; both clients of the same backend | Dashboard Worker with Static Assets; Vite + TanStack Router + Query SPA |
+| `api.agrover.ar` | API for readings, history, conversations, AI queries and live-data channel access | One API Worker that also exports the DO class |
+| `agent.agrover.ar` | No initial functional need | Do not add it for now |
+| Simulated WhatsApp | Demo view/channel within the dashboard | No domain, Worker or WhatsApp integration of its own |
 
-Son **tres unidades recomendadas de publicación, no tres microservicios obligatorios**, y la clase DO puede pertenecer al Worker de API: no requiere un cuarto Worker. Workers admite aplicaciones estáticas, SPA y full-stack; la documentación también presenta la integración del DO como más simple en Workers que en Pages. No hay una necesidad de crear proyectos Pages nuevos para este alcance.[^assets][^pages][^do-ws]
+These are **three recommended deployment units, not three mandatory microservices**, and the DO class can belong to the API Worker: it does not require a fourth Worker. Workers supports static applications, SPAs and full-stack applications; the documentation also presents DO integration as simpler in Workers than in Pages. There is no need to create new Pages projects for this scope.[^assets][^pages][^do-ws]
 
 ```text
-Visitante ───────────────────> agrover.ar: landing + pitch visual
+Visitor ────────────────────> agrover.ar: landing + visual pitch
 
-Dashboard / WhatsApp simulado
-        ├── HTTPS: consultas, comandos y conversaciones ──> API Worker
-        ├── WSS: novedades de una ejecución ──────────────> API -> DO(runId)
-        └── SSE sobre HTTP: respuesta de RoVertito <────── API
+Dashboard / simulated WhatsApp
+        ├── HTTPS: queries, commands and conversations ──> API Worker
+        ├── WSS: updates for a run ──────────────────────> API -> DO(runId)
+        └── SSE over HTTP: RoVertito response <─────────── API
 
 API Worker
-        ├── D1: registros e historial canónicos; conversaciones
-        ├── DO(runId): coordinación, alarma y fanout de esa ejecución
-        │       └── D1: confirma muestras/eventos y progreso antes de publicarlos
-        ├── paquete privado rovertito -> TanStack AI -> OpenAI real
-        ├── fetch -> NASA POWER: contexto real, identificado como externo
-        └── R2 opcional: fotos/archivos y, si corresponde, video del pitch
+        ├── D1: canonical records and history; conversations
+        ├── DO(runId): coordination, alarm and fanout for that run
+        │       └── D1: commits samples/events and progress before publishing them
+        ├── private rovertito package -> TanStack AI -> real OpenAI
+        ├── fetch -> NASA POWER: real context, identified as external
+        └── optional R2: photos/files and, if appropriate, pitch video
 ```
 
-El diagrama representa una propuesta, no infraestructura existente ni conexiones comprobadas en una cuenta. **El estado que ven el dashboard, RoVertito y el WhatsApp simulado procede del backend común**, no de tres simuladores locales.
+The diagram represents a proposal, not existing infrastructure or connections verified in an account. **The state seen by the dashboard, RoVertito and simulated WhatsApp comes from the shared backend**, not three local simulators.
 
-## 2. Contexto que determina la arquitectura
+## 2. Context determining the architecture
 
-Se toman como requisitos de esta investigación:
+The following are taken as requirements for this research:
 
-- Demo sin hardware: una simulación temporal, coherente y reiniciable de GPS, batería, sensores, contingencias y hallazgos del T.A.T.U.
-- Historial de ejecuciones y conversaciones persistente; reiniciar crea otra ejecución y no mezcla registros anteriores.
-- OpenAI se consulta realmente mediante TanStack AI, pero recibe entradas sintéticas identificadas como tales. La IA interviene en consultas y eventos seleccionados, no en cada actualización visual.
-- Evidencia mediante fotos; no hay cámara en vivo, streaming de un rover ni videollamada. El video/modelo 3D del pitch es otra experiencia.
-- NASA POWER aporta contexto real externo; HLS queda para una etapa posterior.
+- Hardware-free demo: a time-based, coherent, restartable simulation of T.A.T.U. GPS, battery, sensors, contingencies and findings.
+- Persistent run and conversation history; restarting creates another run and does not mix earlier records.
+- OpenAI is actually queried through TanStack AI, but receives synthetic inputs labeled as such. AI participates in queries and selected events, not every visual update.
+- Photo-based evidence; no live camera, rover streaming or video call. The pitch video/3D model is a separate experience.
+- NASA POWER provides real external context; HLS remains for a later stage.
 
-La terminología sigue `GLOSSARY.md`: Agrover es el servicio, T.A.T.U. el rover y RoVertito el asistente; un hallazgo no equivale a diagnóstico confirmado. Estas son premisas del producto, no capacidades verificadas de hardware ni resultados agronómicos.
+Terminology follows `GLOSSARY.md`: Agrover is the service, T.A.T.U. the rover and RoVertito the assistant; a finding is not a confirmed diagnosis. These are product premises, not verified hardware capabilities or agronomic results.
 
-El requisito de backend común e historial también está recogido en `docs/adr/0008-estado-canonico-dashboard-persistencia-ia-por-eventos.md`; aquí se investiga su posible realización técnica. La elección de motores y topología sigue siendo una recomendación. La retención del historial requiere una política posterior: persistir no significa conservar indefinidamente.
+The shared-backend and history requirement is also recorded in `docs/adr/0008-estado-canonico-dashboard-persistencia-ia-por-eventos.md`; this report investigates its possible technical realization. The choice of engines and topology remains a recommendation. History retention requires a later policy: persisting does not mean retaining indefinitely.
 
-## 3. Qué hace cada producto y qué hace falta realmente
+## 3. What each product does and what is actually needed
 
-| Componente | Función propuesta | Evaluación para la demo |
+| Component | Proposed role | Assessment for the demo |
 | --- | --- | --- |
-| Workers | HTTP, autorización de ejecución/conversación, adaptadores externos y llamadas a OpenAI | Base del backend |
-| Workers Static Assets | HTML/CSS/JS, imágenes curadas y otros archivos del build | Base del frontend; no obliga a SSR |
-| D1 | SQL para ejecuciones, lecturas, hallazgos, eventos, conversaciones y metadatos | Base persistente canónica |
-| Durable Objects | Una instancia lógica por ejecución; coordina cambios y conexiones WS; despierta con alarmas | Justificado por simulación compartida y fanout; no por usar IA |
-| R2 | Objetos binarios por clave; acceso desde Worker mediante binding | Condicional: evidencia propia, archivos grandes o video |
-| RealtimeKit / Realtime SFU / TURN | Comunicación WebRTC y media; SFU también ofrece DataChannels | No justificados por esta demo |
-| TanStack AI + adaptador OpenAI | Orquestación de consultas y herramientas del servidor | Biblioteca de aplicación, no producto de alojamiento |
-| Cloudflare Agents SDK | Runtime/capacidades para agentes sobre DO, estado, WebSockets y scheduling | Disponible, pero no es una dependencia necesaria para este alcance |
+| Workers | HTTP, run/conversation authorization, external adapters and OpenAI calls | Backend foundation |
+| Workers Static Assets | HTML/CSS/JS, curated images and other build files | Frontend foundation; does not require SSR |
+| D1 | SQL for runs, readings, findings, events, conversations and metadata | Canonical persistent database |
+| Durable Objects | One logical instance per run; coordinates changes and WS connections; wakes through alarms | Justified by shared simulation and fanout, not by using AI |
+| R2 | Binary objects by key; Worker access through a binding | Conditional: own evidence, large files or video |
+| RealtimeKit / Realtime SFU / TURN | WebRTC communication and media; SFU also offers DataChannels | Not justified by this demo |
+| TanStack AI + OpenAI adapter | Orchestration of server queries and tools | Application library, not a hosting product |
+| Cloudflare Agents SDK | Runtime/capabilities for agents on DO, state, WebSockets and scheduling | Available, but not a necessary dependency for this scope |
 
-Los bindings de D1, DO y R2 conectan el código del Worker con recursos; no requieren inventar dominios públicos para cada recurso. El Agents SDK añadiría otro modelo de ciclo de vida y persistencia que habría que integrar deliberadamente con D1; la existencia de un asistente llamado RoVertito no obliga a adoptarlo.[^d1-api][^do-storage][^r2][^agents][^ai-overview]
+D1, DO and R2 bindings connect Worker code to resources; they do not require inventing public domains for each resource. The Agents SDK would add another lifecycle and persistence model that would need deliberate integration with D1; having an assistant named RoVertito does not require adopting it.[^d1-api][^do-storage][^r2][^agents][^ai-overview]
 
-No aparece un requisito que justifique sumar Queues, Workflows, KV, Vectorize, AI Search o Workers AI a esta combinación. El proveedor solicitado es OpenAI y las consultas iniciales se pueden resolver con herramientas sobre registros estructurados. Esta es una recomendación de alcance, no una afirmación de que esos productos nunca sean útiles.
+No requirement emerges that justifies adding Queues, Workflows, KV, Vectorize, AI Search or Workers AI to this combination. The requested provider is OpenAI, and initial queries can be handled through tools over structured records. This is a scope recommendation, not a claim that those products are never useful.
 
-### Realtime de datos no equivale al producto Cloudflare Realtime
+### Real-time data is not the same as the Cloudflare Realtime product
 
-**Recomendación: WS del DO para novedades de misión; HTTP para comandos; SSE para streaming de texto IA.** Son transportes de aplicación, no una compra implícita de infraestructura audiovisual.
+**Recommendation: DO WS for mission updates; HTTP for commands; SSE for AI text streaming.** These are application transports, not an implicit purchase of audiovisual infrastructure.
 
-La documentación actual agrupa bajo Cloudflare Realtime a RealtimeKit, Realtime SFU y TURN. No sería correcto afirmar que sólo transportan audio/video: la SFU también tiene DataChannels y adaptadores de media sobre WebSocket. Sin embargo, usar WebRTC para pequeños eventos JSON de esta demo agregaría sesiones, señalización y permisos que el canal Worker/DO ya resuelve sin SFU.[^realtime][^do-ws][^ai-openai]
+Current documentation groups RealtimeKit, Realtime SFU and TURN under Cloudflare Realtime. It would be incorrect to claim that they transport only audio/video: the SFU also has DataChannels and media adapters over WebSocket. However, using WebRTC for this demo's small JSON events would add sessions, signaling and permissions that the Worker/DO channel already handles without an SFU.[^realtime][^do-ws][^ai-openai]
 
-Si únicamente se necesitasen actualizaciones unidireccionales, SSE también es viable sobre las APIs de streaming de Workers. Para varios espectadores y coordinación por ejecución, WS con la Hibernation API es la recomendación inicial. SSE no hereda la hibernación de WebSockets: mantener una respuesta/solicitud activa altera el ciclo de vida del DO.[^limits][^do-lifecycle]
+If only one-way updates were needed, SSE is also viable through Workers' streaming APIs. For multiple viewers and per-run coordination, WS with the Hibernation API is the initial recommendation. SSE does not inherit WebSocket hibernation: keeping an active response/request changes the DO lifecycle.[^limits][^do-lifecycle]
 
-## 4. D1 y DO: responsabilidades sin doble fuente de verdad
+## 4. D1 and DO: responsibilities without a dual source of truth
 
-### 4.1 Reparto de persistencia recomendado
+### 4.1 Recommended persistence allocation
 
-| Dato | Ubicación propuesta | Regla de autoridad |
+| Data | Proposed location | Authority rule |
 | --- | --- | --- |
-| Ejecución: identificador, escenario/versión, semilla, estado, inicio, pausas, velocidad y cursor confirmado | D1 | Canónico; permite reconstruir el progreso reconocido |
-| Muestras GPS, batería y sensores admitidas al historial | D1 | Canónicas, con secuencia y tiempo de simulación |
-| Contingencias, hallazgos y eventos de misión | D1 | Canónicos; distinguibles de una interpretación IA |
-| Conversaciones, mensajes, resultados de herramientas y estado de una respuesta IA | D1 | Canónicos; compartidos por los canales autorizados |
-| Contexto POWER utilizado y referencias a evidencia | D1 | Procedencia, parámetros, tiempos, unidades y referencia/snapshot necesario para explicar una respuesta |
-| Fotos/archivos | R2, si se incorpora | R2 conserva bytes; D1 conserva identidad, metadatos y vínculos |
-| Próxima alarma y mínimo metadato operativo de recuperación | Storage SQLite del DO | Estado operativo del coordinador, no historial alternativo |
-| Última secuencia conocida por el coordinador | DO, sólo como pista/checkpoint | Se reconcilia con D1; nunca permite saltarse datos no confirmados allí |
-| Conexiones, buffers y caché del último snapshot | Memoria del DO; attachments de WS cuando corresponda | Efímeros/reconstruibles; no autoridad sobre registros |
-| Estado de presentación, filtros y caché Query | Navegador | Proyección del backend |
+| Run: identifier, scenario/version, seed, status, start, pauses, speed and committed cursor | D1 | Canonical; allows acknowledged progress to be reconstructed |
+| GPS, battery and sensor samples admitted to history | D1 | Canonical, with sequence and simulation time |
+| Contingencies, findings and mission events | D1 | Canonical; distinguishable from an AI interpretation |
+| Conversations, messages, tool results and AI response status | D1 | Canonical; shared by authorized channels |
+| POWER context used and evidence references | D1 | Provenance, parameters, times, units and reference/snapshot needed to explain a response |
+| Photos/files | R2, if added | R2 retains bytes; D1 retains identity, metadata and links |
+| Next alarm and minimal operational recovery metadata | DO SQLite storage | Coordinator operational state, not an alternative history |
+| Last sequence known to the coordinator | DO, only as a hint/checkpoint | Reconciled with D1; never allows skipping data not committed there |
+| Connections, buffers and latest-snapshot cache | DO memory; WS attachments where appropriate | Ephemeral/reconstructible; no authority over records |
+| Presentation state, filters and Query cache | Browser | Backend projection |
 
-**D1 canónica no significa que el DO carezca de almacenamiento duradero.** Su SQLite privado puede persistir una alarma/checkpoint operativo para recuperarse. Lo que se evita es tener dos historiales completos, dos estados de misión editables independientemente o conversaciones guardadas sólo dentro del DO. El storage de un DO es transaccional y fuertemente consistente para esa instancia; no es la base D1 ni una tabla SQL global compartida.[^do-storage]
+**Canonical D1 does not mean that the DO lacks durable storage.** Its private SQLite can persist an operational alarm/checkpoint for recovery. What is avoided is two complete histories, two independently editable mission states or conversations stored only inside the DO. DO storage is transactional and strongly consistent for that instance; it is neither the D1 database nor a globally shared SQL table.[^do-storage]
 
-Recomiendo que el cursor de avance, la semilla y los controles de misión también sean canónicos en D1. Así, si el DO pierde memoria o su checkpoint está atrasado, puede reconstruir una ejecución desde registros reconocidos. El estado no confirmado sólo puede presentarse como transitorio, nunca como una lectura histórica ya guardada.
+I recommend that the progress cursor, seed and mission controls also be canonical in D1. This lets the DO reconstruct a run from acknowledged records if it loses memory or its checkpoint lags. Uncommitted state may only be presented as transient, never as an already-saved historical reading.
 
-### 4.2 De dónde salen los eventos
+### 4.2 Where events come from
 
-El **simulador del backend**, ejecutado bajo coordinación del DO de esa ejecución, produce las lecturas/eventos sintéticos. D1 los registra; **D1 no es aquí un broker de eventos ni se presupone un CDC que notifique automáticamente al dashboard**. Los comandos llegan por la API; el navegador no genera una cronología canónica paralela.
+The **backend simulator**, running under the coordination of that run's DO, produces synthetic readings/events. D1 records them; **D1 is not an event broker here, nor is CDC assumed to notify the dashboard automatically**. Commands arrive through the API; the browser does not generate a parallel canonical timeline.
 
-Flujo recomendado para cada avance persistible:
+Recommended flow for each persistable advancement:
 
-1. Identificar ejecución, escenario/versionado y tramo temporal pendiente desde el cursor D1.
-2. Calcular muestras/eventos con identidad estable, por ejemplo la combinación de ejecución, secuencia y tipo. La semilla y la versión hacen reproducible el cálculo.
-3. Confirmar en D1 el conjunto de registros y el progreso asociado en una operación atómica apropiada. `batch()` ejecuta sentencias preparadas como transacción y revierte el conjunto si falla una sentencia.[^d1-api]
-4. Después de confirmar, publicar la novedad por WS y actualizar la caché derivada del DO. Si la persistencia falla, no emitir una confirmación de registro guardado.
-5. Ante una repetición, aplicar idempotencia con restricciones/identidades estables. Ante desconexión, recuperar desde D1 por cursor o solicitar un snapshot.
+1. Identify run, scenario/versioning and pending time interval from the D1 cursor.
+2. Calculate samples/events with stable identity, for example the combination of run, sequence and type. The seed and version make the calculation reproducible.
+3. Commit the record set and associated progress in D1 in an appropriate atomic operation. `batch()` executes prepared statements as a transaction and rolls back the set if a statement fails.[^d1-api]
+4. After committing, publish the update over WS and refresh the DO's derived cache. If persistence fails, do not emit confirmation of a saved record.
+5. On repetition, apply idempotency through constraints/stable identities. On disconnection, recover from D1 by cursor or request a snapshot.
 
-Esto no exige adoptar event sourcing completo: tablas de registros más un cursor/eventos consultables bastan. La secuencia de misión es distinta de un bookmark de D1 y de los identificadores de chunks del streaming IA.
+This does not require full event sourcing: record tables plus a cursor/queryable events are sufficient. The mission sequence differs from a D1 bookmark and from AI-streaming chunk identifiers.
 
-Recomiendo persistir cada muestra publicada como lectura del backend antes del fanout; la interpolación puramente visual no genera registros por fotograma. Ante atraso del reloj, recuperar las muestras programadas en bloques, sin borrar silenciosamente hallazgos o lecturas que debían formar parte del historial. La frecuencia de muestreo persistido se define por separado de la frecuencia de animación.
+I recommend persisting every sample published as a backend reading before fanout; purely visual interpolation does not generate per-frame records. If the clock falls behind, recover scheduled samples in batches without silently deleting findings or readings that should have been part of the history. Persisted sampling frequency is defined separately from animation frequency.
 
-**Límite importante:** una transacción de storage del DO no incluye una llamada a D1, y una transacción D1 no incluye el envío WS, R2 u OpenAI. No hay que prometer atomicidad distribuida. Si D1 confirma y el proceso cae antes del fanout, el dato existe y el cliente lo recupera por historial; si falla el envío, eso no invalida el registro.[^do-storage][^d1-api][^do-lifecycle]
+**Important limit:** a DO storage transaction does not include a D1 call, and a D1 transaction does not include WS delivery, R2 or OpenAI. Distributed atomicity must not be promised. If D1 commits and the process crashes before fanout, the data exists and the client recovers it through history; failed delivery does not invalidate the record.[^do-storage][^d1-api][^do-lifecycle]
 
-Un DO tiene una instancia activa por identidad, pero eso no convierte todo método asíncrono en una transacción: las operaciones pueden intercalarse al esperar I/O externo. La implementación futura deberá serializar explícitamente las mutaciones de misión alrededor de D1 y respaldarlas con restricciones/comprobaciones de versión. Las garantías de los gates del storage local no deben trasladarse automáticamente a D1 ni a OpenAI.[^do-memory][^do-storage]
+A DO has one active instance per identity, but that does not turn every asynchronous method into a transaction: operations may interleave while awaiting external I/O. The future implementation must explicitly serialize mission mutations around D1 and back them with constraints/version checks. Local storage gate guarantees must not automatically be extended to D1 or OpenAI.[^do-memory][^do-storage]
 
-### 4.3 Consistencia de D1 que afecta al dashboard y a la IA
+### 4.3 D1 consistency affecting the dashboard and AI
 
-La documentación distingue estos casos:[^d1-replication][^d1-api]
+The documentation distinguishes these cases:[^d1-replication][^d1-api]
 
-- Sin read replication, las consultas se ejecutan en la instancia primaria. Incluso si la replicación está habilitada, las consultas que no usan Sessions API continúan en la primaria.
-- Las réplicas se actualizan asincrónicamente; no se puede dar por hecho que cualquier réplica contenga la última escritura.
-- Sessions API ofrece **consistencia secuencial dentro de la sesión**, no una garantía de que todo consumidor independiente vea instantáneamente el mismo estado.
-- `first-primary` dirige la primera consulta de una sesión a la primaria; consultas posteriores pueden usar réplicas respetando la sesión. Un bookmark permite iniciar otra sesión desde un estado al menos tan reciente como ese punto.
+- Without read replication, queries run on the primary instance. Even with replication enabled, queries not using Sessions API remain on the primary.
+- Replicas update asynchronously; an arbitrary replica cannot be assumed to contain the latest write.
+- Sessions API provides **sequential consistency within the session**, not a guarantee that every independent consumer instantly sees the same state.
+- `first-primary` directs a session's first query to the primary; later queries may use replicas while respecting the session. A bookmark allows another session to start from a state at least as recent as that point.
 
-**Recomendación inicial:** consultar la primaria mediante el binding ordinario para los recorridos que requieren datos recientes; no introducir replicación de lecturas por anticipación. Devolver el registro y la secuencia confirmados junto a la respuesta del comando. Si posteriormente se usan Sessions, propagar bookmarks para las lecturas que deban seguir una escritura o una notificación, o iniciar con `first-primary` según el caso. No asumir que invalidar TanStack Query soluciona por sí solo la consistencia de una réplica.
+**Initial recommendation:** query the primary through the ordinary binding for flows requiring fresh data; do not introduce read replication preemptively. Return the committed record and sequence with the command response. If Sessions are later used, propagate bookmarks for reads that must follow a write or notification, or start with `first-primary` as appropriate. Do not assume that invalidating TanStack Query alone solves replica consistency.
 
-Para RoVertito, construir un contexto delimitado por ejecución y secuencia/tiempo de corte. Si una respuesta exige un snapshot coherente de varias consultas, obtenerlo con una estrategia transaccional adecuada; una sesión secuencial no implica automáticamente un snapshot inmutable. Guardar esa referencia de corte ayuda a explicar por qué una respuesta y la pantalla actual pueden corresponder a momentos diferentes.
+For RoVertito, build context bounded by run and cutoff sequence/time. If a response requires a consistent snapshot across several queries, obtain it through an appropriate transactional strategy; a sequential session does not automatically imply an immutable snapshot. Saving that cutoff reference helps explain why a response and the current screen may correspond to different times.
 
-D1 es SQLite administrado, con un límite documentado de **10 GB por base en Workers Paid y 500 MB en Free**; cada instancia procesa consultas de una en una. La cantidad de DO de simulación no elimina el cuello de botella de una única D1. Para esta demo recomiendo índices por ejecución/secuencia y consultas paginadas; la suficiencia real depende del volumen y necesita medición, no una promesa de capacidad.[^d1-limits]
+D1 is managed SQLite, with a documented limit of **10 GB per database on Workers Paid and 500 MB on Free**; each instance processes queries one at a time. The number of simulation DOs does not eliminate a single D1's bottleneck. For this demo I recommend run/sequence indexes and paginated queries; actual adequacy depends on volume and needs measurement, not a capacity promise.[^d1-limits]
 
-### 4.4 Drizzle: adaptador D1 y dialecto SQLite
+### 4.4 Drizzle: D1 adapter and SQLite dialect
 
-La integración documentada usa **`drizzle-orm/d1` sobre el binding `D1Database`**, con esquemas del dialecto SQLite, como `drizzle-orm/sqlite-core`. No corresponde un driver PostgreSQL, `pg-core`, una URL PostgreSQL ni Hyperdrive para acceder a esta D1.[^drizzle]
+The documented integration uses **`drizzle-orm/d1` over the `D1Database` binding**, with SQLite-dialect schemas such as `drizzle-orm/sqlite-core`. A PostgreSQL driver, `pg-core`, PostgreSQL URL or Hyperdrive is not appropriate for accessing this D1.[^drizzle]
 
-Drizzle facilita esquemas/consultas; no cambia las garantías de D1. No se debe asumir que una API genérica de transacciones o Sessions de otro driver se traslada sin diferencias: confirmar la superficie de la versión que se elija y usar la API D1 nativa cuando haga falta. La documentación de Drizzle consultada incluye ejemplos de configuración antiguos y referencias a versiones RC; para compatibilidad Workers prevalece la documentación actual de Cloudflare, no copiar literalmente esas fechas/flags.[^drizzle][^node-compat]
+Drizzle facilitates schemas/queries; it does not change D1's guarantees. Do not assume that a generic transaction API or another driver's Sessions transfers without differences: confirm the chosen version's API surface and use the native D1 API when needed. The consulted Drizzle documentation includes old configuration examples and RC-version references; current Cloudflare documentation takes precedence for Workers compatibility rather than copying those dates/flags literally.[^drizzle][^node-compat]
 
-## 5. Simulación temporal, alarmas e hibernación
+## 5. Time-based simulation, alarms and hibernation
 
-### Garantías y restricciones verificadas
+### Verified guarantees and constraints
 
-| Aspecto | Qué documenta Cloudflare | Consecuencia recomendada |
+| Aspect | What Cloudflare documents | Recommended consequence |
 | --- | --- | --- |
-| Alarmas por DO | Una alarma programada a la vez; otro `setAlarm()` la reemplaza | Programar el próximo vencimiento; guardar el calendario necesario como datos |
-| Entrega | Ejecución al menos una vez; ante excepción no capturada, hasta seis reintentos con backoff exponencial desde 2 s | Handler idempotente; no prometer exactly-once |
-| Precisión | Granularidad de milisegundos; normalmente cerca del momento indicado, con demoras documentadas de hasta un minuto por mantenimiento/failover | No prometer tick exacto ni latencia constante; tampoco convertir esa descripción en SLA absoluto |
-| Hibernación WS | Clientes pueden permanecer conectados mientras el objeto sale de memoria | Rehidratar estado; no confundir conexión viva con memoria viva |
-| Memoria | Se descarta al hibernar; el constructor se ejecuta nuevamente al despertar | Persistir progreso importante antes de depender de él |
-| Timers JS | Callbacks pendientes de `setInterval`/`setTimeout` impiden hibernación; no constituyen programación persistida | No usarlos como reloj duradero de misión |
-| Reinicios | Hay cierres por runtime, decisiones de alojamiento y actualizaciones; no hay shutdown hook garantizado | Recuperación incremental y reconexión con cursor |
+| Alarms per DO | One scheduled alarm at a time; another `setAlarm()` replaces it | Schedule the next deadline; save the necessary schedule as data |
+| Delivery | At-least-once execution; on an uncaught exception, up to six retries with exponential backoff starting at 2 s | Idempotent handler; do not promise exactly-once |
+| Precision | Millisecond granularity; normally near the specified time, with documented delays of up to one minute for maintenance/failover | Do not promise exact ticks or constant latency; do not turn that description into an absolute SLA either |
+| WS hibernation | Clients may remain connected while the object leaves memory | Rehydrate state; do not confuse a live connection with live memory |
+| Memory | Discarded during hibernation; constructor runs again on waking | Persist important progress before relying on it |
+| JS timers | Pending `setInterval`/`setTimeout` callbacks prevent hibernation; they are not persisted scheduling | Do not use them as a durable mission clock |
+| Restarts | Shutdowns occur due to runtime, hosting decisions and updates; no guaranteed shutdown hook | Incremental recovery and cursor-based reconnection |
 
-Fuentes de la tabla: Alarms, storage SQLite, ciclo de vida y WebSockets de DO.[^alarms][^do-storage][^do-lifecycle][^do-ws]
+Table sources: DO Alarms, SQLite storage, lifecycle and WebSockets.[^alarms][^do-storage][^do-lifecycle][^do-ws]
 
-**Propuesta de reloj:** derivar el tiempo simulado de inicio, pausas, velocidad y cursor confirmados; usar la alarma como oportunidad de avanzar, no como prueba de que transcurrió exactamente un tick. Ante un despertar tardío, procesar el atraso en bloques acotados y reprogramar. La UI puede interpolar movimiento entre snapshots, distinguiendo esa animación de una muestra efectivamente persistida.
+**Clock proposal:** derive simulated time from committed start, pauses, speed and cursor; use the alarm as an opportunity to advance, not proof that exactly one tick elapsed. On a late wake-up, process the backlog in bounded batches and reschedule. The UI may interpolate movement between snapshots, distinguishing that animation from an actually persisted sample.
 
-Una cadencia de demo, por ejemplo una actualización aproximada cada pocos segundos, sería una decisión de UX a medir. No es una garantía de Cloudflare. Si hay eventos frecuentes el DO estará activo: usar la Hibernation API no significa que hiberne durante trabajo continuo. La documentación actual también detalla que I/O/timers pendientes pueden retener el objeto en memoria por ventanas limitadas; eso no vuelve duraderos los callbacks de JavaScript.[^do-lifecycle]
+A demo cadence, for example an approximate update every few seconds, would be a UX decision to measure. It is not a Cloudflare guarantee. With frequent events the DO will be active: using the Hibernation API does not mean it hibernates during continuous work. Current documentation also details that pending I/O/timers may retain the object in memory for limited windows; that does not make JavaScript callbacks durable.[^do-lifecycle]
 
-Para WebSockets, la recomendación oficial es la Hibernation API (`acceptWebSocket` del estado DO). Los attachments permiten recuperar metadatos de la conexión después de hibernar, pero se pierden al cerrarse ésta; no sustituyen D1 ni storage para el historial. Hibernación sólo aplica al DO como servidor WS, no a WebSockets salientes.[^do-ws]
+For WebSockets, the official recommendation is the Hibernation API (`acceptWebSocket` on DO state). Attachments allow connection metadata to be recovered after hibernation, but are lost when the connection closes; they do not replace D1 or storage for history. Hibernation applies only to the DO as a WS server, not to outgoing WebSockets.[^do-ws]
 
-### Reinicio y fallos: comportamiento propuesto
+### Restart and failures: proposed behavior
 
-- **Reiniciar una simulación:** crear un `runId` nuevo y conservar la ejecución anterior. Detener la anterior y su alarma; cada callback verifica el estado D1 antes de producir datos. Cancelar una alarma no cancela un handler que ya está corriendo.[^do-storage]
-- **Reactivar un DO:** reconstruir desde D1; tratar el checkpoint local como pista. No sobreescribir una alarma existente ciegamente desde el constructor.[^alarms]
-- **Armar la primera alarma:** exigir confirmación de la llamada al coordinador antes de presentar la ejecución como correctamente iniciada. D1 y `setAlarm()` no se confirman en una sola transacción distribuida. Si se interrumpe ese arranque, la próxima consulta/comando debe poder reconciliarlo y mostrar/reintentar el armado.
-- **Límite de autonomía:** si se agotan los reintentos y no se programa otra alarma, no hay un scheduler adicional que vaya a repararlo mágicamente. Puede requerirse una nueva petición/comando de recuperación. Esta demo reiniciable debe admitirlo explícitamente; no necesita incorporar otro producto para simular una garantía inexistente.[^alarms]
-- **WS interrumpido:** reconectar, descartar duplicados por secuencia y recuperar huecos desde D1. La hibernación conserva conexiones en condiciones documentadas; no elimina desconexiones por fallos o ciertos tipos de actualización de código.[^do-ws]
+- **Restart a simulation:** create a new `runId` and retain the previous run. Stop the previous run and its alarm; every callback checks D1 state before producing data. Canceling an alarm does not cancel an already-running handler.[^do-storage]
+- **Reactivate a DO:** reconstruct from D1; treat the local checkpoint as a hint. Do not blindly overwrite an existing alarm from the constructor.[^alarms]
+- **Arm the first alarm:** require confirmation of the coordinator call before presenting the run as successfully started. D1 and `setAlarm()` do not commit in a single distributed transaction. If startup is interrupted, the next query/command must be able to reconcile it and display/retry arming.
+- **Autonomy limit:** if retries are exhausted and no other alarm is scheduled, there is no additional scheduler to magically repair it. A new recovery request/command may be required. This restartable demo must explicitly accommodate that; it need not add another product to simulate a nonexistent guarantee.[^alarms]
+- **Interrupted WS:** reconnect, discard sequence duplicates and recover gaps from D1. Hibernation preserves connections under documented conditions; it does not eliminate disconnections due to failures or certain code-update types.[^do-ws]
 
-## 6. RoVertito: ejecución real de IA, código privado y datos compartidos
+## 6. RoVertito: real AI execution, private code and shared data
 
-### Modelo de ejecución recomendado
+### Recommended execution model
 
-1. El dashboard o el WhatsApp simulado envía una consulta a la API con la ejecución/conversación correspondiente.
-2. La API valida su alcance, registra el mensaje en D1 y reconstruye el historial/contexto autorizado desde el backend.
-3. `packages/rovertito`, importado únicamente en el servidor, utiliza **`@tanstack/ai` + `@tanstack/ai-openai`**. Las herramientas del servidor leen datos canónicos y contexto POWER cuando corresponda.
-4. El Worker llama a OpenAI realmente y devuelve texto por HTTP/SSE. La UI puede usar `@tanstack/ai-react`/`ai-client`; no necesita el adaptador del proveedor ni la clave.
-5. La API persiste respuesta, partes relevantes de herramientas, referencia de contexto y estado de generación. Los dos canales consultan esa historia común.
+1. The dashboard or simulated WhatsApp sends a query to the API with the corresponding run/conversation.
+2. The API validates its scope, records the message in D1 and reconstructs authorized history/context from the backend.
+3. `packages/rovertito`, imported only on the server, uses **`@tanstack/ai` + `@tanstack/ai-openai`**. Server tools read canonical data and POWER context where appropriate.
+4. The Worker actually calls OpenAI and returns text over HTTP/SSE. The UI may use `@tanstack/ai-react`/`ai-client`; it needs neither the provider adapter nor the key.
+5. The API persists the response, relevant tool parts, context reference and generation status. Both channels query that shared history.
 
-TanStack documenta un core independiente del framework, herramientas `.server()`/`.client()` y respuestas SSE. Start es un host posible, no un requisito para ejecutar TanStack AI. El adaptador OpenAI admite una clave explícita mediante su factoría, útil para recibir el secret del entorno Workers sin depender de una lectura implícita de `process.env`.[^ai-overview][^ai-tools][^ai-openai]
+TanStack documents a framework-independent core, `.server()`/`.client()` tools and SSE responses. Start is one possible host, not a requirement for running TanStack AI. The OpenAI adapter accepts an explicit key through its factory, useful for receiving the Workers environment secret without relying on an implicit `process.env` read.[^ai-overview][^ai-tools][^ai-openai]
 
-El código fuente primario consultado confirma que `@tanstack/ai-openai` depende del SDK oficial `openai` y que su adaptador de texto delega en una base que llama a **Responses API**. No conviene confundir el nombre de la factoría de chat con una garantía de que usa Chat Completions: verificar la ruta concreta elegida y sus opciones, herramientas y formatos. Este hallazgo respalda la cadena SDK/HTTP, pero no sustituye probarla en `workerd` con versiones fijadas.[^ai-source]
+The primary source code consulted confirms that `@tanstack/ai-openai` depends on the official `openai` SDK and that its text adapter delegates to a base that calls **Responses API**. Do not confuse the chat factory's name with a guarantee that it uses Chat Completions: verify the specific path chosen and its options, tools and formats. This finding supports the SDK/HTTP chain but does not replace testing it in `workerd` with pinned versions.[^ai-source]
 
-**Secret propuesto:** `OPENAI_API_KEY` como secret binding del Worker que ejecuta la inferencia. `env` es la vía explícita documentada. No incluir la clave en variables públicas de Vite ni en contratos para navegador. Marcar un paquete como privado evita su publicación accidental en el registro, pero **no impide que un import lo incluya en el bundle cliente**: hacen falta límites de imports/exports server-only y comprobar el bundle en la implementación futura.[^secrets][^turbo][^openai-sdk]
+**Proposed secret:** `OPENAI_API_KEY` as a secret binding on the Worker performing inference. `env` is the documented explicit access path. Do not include the key in public Vite variables or browser contracts. Marking a package private prevents accidental registry publication, but **does not prevent an import from including it in the client bundle**: server-only import/export boundaries and bundle checks are needed in the future implementation.[^secrets][^turbo][^openai-sdk]
 
-Las herramientas recomendadas son consultas acotadas, como estado de ejecución, últimos hallazgos, evidencia e historial. La generación de telemetría continúa siendo determinista/sintética del backend; el modelo no es el reloj ni la fuente de coordenadas. Una salida IA se registra como interpretación con procedencia, no sobrescribe retroactivamente la medición que la motivó.
+Recommended tools are bounded queries such as run status, latest findings, evidence and history. Telemetry generation remains deterministic/synthetic in the backend; the model is neither the clock nor the coordinate source. AI output is recorded as an interpretation with provenance; it does not retroactively overwrite the measurement that prompted it.
 
-Para eventos relevantes seleccionados, registrar primero el evento y su identidad y disparar el análisis desde el backend; el trabajo IA se vincula a esa identidad y puede quedar pendiente/fallido. Si se procesa mediante una invocación/alarma del coordinador, hacerlo en unidades acotadas sin mantener bloqueada la sección crítica de avance durante la espera de OpenAI, y con deduplicación del resultado. El avance de misión y los pendientes IA compartirían el único calendario/alarma del DO, no una segunda alarma simultánea. Una consulta posterior puede recuperar o reintentar un análisis interrumpido. No invocar el modelo en cada lectura GPS/batería ni prometer que toda generación completará aunque se cierre la pestaña.
+For selected relevant events, first record the event and its identity, then trigger analysis from the backend; AI work is linked to that identity and may remain pending/failed. If processed through a coordinator invocation/alarm, use bounded units without locking the progress critical section while waiting for OpenAI, and deduplicate the result. Mission advancement and pending AI work would share the DO's single schedule/alarm, not a second simultaneous alarm. A later query may recover or retry interrupted analysis. Do not invoke the model for every GPS/battery reading or promise that every generation will complete even if the tab closes.
 
-### Persistencia de conversaciones no equivale a stream durable
+### Conversation persistence is not a durable stream
 
-TanStack ofrece `@tanstack/ai-persistence`, middleware y contratos para adaptadores. Su ejemplo `memoryPersistence()` es memoria de proceso, y los ejemplos de recuperación de stream también exigen un log compartido para operación entre procesos. **Eso no instala ni aporta automáticamente una persistencia D1**.[^ai-persistence]
+TanStack offers `@tanstack/ai-persistence`, middleware and adapter contracts. Its `memoryPersistence()` example uses process memory, and stream-recovery examples also require a shared log for cross-process operation. **This does not install or automatically provide D1 persistence**.[^ai-persistence]
 
-Recomiendo guardar en D1 el transcript y estado de solicitudes IA, mediante repositorios propios o un adaptador compatible si se adopta ese paquete. No basta `localStorage`, memoria del Worker o el estado de `useChat`. Si se necesita continuar exactamente un stream después de desconexión, hay que diseñar y verificar su ejecución/log recuperables; no es consecuencia automática de tener conversaciones guardadas.
+I recommend saving the transcript and AI-request status in D1 through our own repositories or a compatible adapter if that package is adopted. `localStorage`, Worker memory or `useChat` state is insufficient. If a stream needs to resume exactly after disconnection, recoverable execution/logging must be designed and verified; saved conversations do not automatically provide it.
 
-Workers permite streaming mientras la conexión siga activa, sujeto a límites y reinicios. `waitUntil()` sólo extiende trabajo hasta 30 segundos tras respuesta/desconexión y no garantiza completitud. Para la demo es razonable conservar la pregunta y marcar/reconciliar una generación interrumpida, permitiendo reintento explícito, en lugar de agregar una plataforma de jobs sólo por el chat.[^limits][^services]
+Workers allows streaming while the connection remains active, subject to limits and restarts. `waitUntil()` only extends work for up to 30 seconds after response/disconnection and does not guarantee completion. For the demo, retaining the question and marking/reconciling interrupted generation with an explicit retry is reasonable, rather than adding a job platform solely for chat.[^limits][^services]
 
-Compartir backend no obliga a mezclar conversaciones distintas: asociar cada thread a su ejecución/ámbito, conservar su canal de origen y reutilizar los mismos repositorios/herramientas. Si se quiere que dashboard y WhatsApp simulado muestren el mismo hilo, ambos deben usar la misma identidad de conversación autorizada.
+Sharing a backend does not require mixing distinct conversations: associate each thread with its run/scope, retain its source channel and reuse the same repositories/tools. If the dashboard and simulated WhatsApp should show the same thread, both must use the same authorized conversation identity.
 
-### Compatibilidad Workers: qué está verificado y qué no
+### Workers compatibility: what is verified and what is not
 
-| Capa | Evidencia documental | Límite de la conclusión |
+| Layer | Documentary evidence | Limit of the conclusion |
 | --- | --- | --- |
-| Core TanStack AI | Documentado para runtimes JavaScript y hosts diversos | No certifica toda combinación de adaptador, versión y función |
-| Adaptador TanStack OpenAI | Documenta llamadas del servidor, clave explícita y streaming SSE | Verificar versión concreta, API usada, herramientas e imágenes con el runtime elegido |
-| SDK oficial `openai` | Enumera Cloudflare Workers entre sus runtimes soportados y permite personalizar `fetch` | Sus ejemplos Node con `fs`, transportes específicos o procesos no son automáticamente portables |
-| Workers | APIs web más compatibilidad parcial/nativa/polyfills de Node | No es un servidor Node.js 24 completo |
-| Node.js 24 local/CI | Figura como LTS; Vite documenta sus requisitos Node | Es toolchain local, no la versión del runtime desplegado |
+| TanStack AI core | Documented for JavaScript runtimes and various hosts | Does not certify every adapter, version and feature combination |
+| TanStack OpenAI adapter | Documents server calls, explicit key and SSE streaming | Verify the specific version, API used, tools and images with the chosen runtime |
+| Official `openai` SDK | Lists Cloudflare Workers among supported runtimes and allows custom `fetch` | Its Node examples using `fs`, specific transports or processes are not automatically portable |
+| Workers | Web APIs plus partial/native/polyfilled Node compatibility | Not a complete Node.js 24 server |
+| Local/CI Node.js 24 | Listed as LTS; Vite documents its Node requirements | Local toolchain, not the deployed runtime version |
 
-Fuentes: TanStack, OpenAI, Node, Vite y Cloudflare.[^ai-overview][^ai-openai][^openai-sdk][^node-compat][^node-releases][^vite]
+Sources: TanStack, OpenAI, Node, Vite and Cloudflare.[^ai-overview][^ai-openai][^openai-sdk][^node-compat][^node-releases][^vite]
 
-**Detalle actual verificado:** la documentación de Cloudflare indica que para `compatibility_date` **2026-08-04 o posterior** la compatibilidad Node asociada a `nodejs_compat` y v2 está habilitada por defecto y recomienda omitir esos flags en configuraciones nuevas. Para fechas desde 2024-09-23 hasta 2026-08-03 documenta la activación mediante `nodejs_compat`. No corresponde repetir sin matices la receta antigua de “siempre añadir el flag”. Algunos módulos sólo son stubs importables y fallan al invocarse; instalar Node 24 no los transforma en implementaciones completas dentro de Workers.[^node-compat]
+**Verified current detail:** Cloudflare documentation states that for `compatibility_date` **2026-08-04 or later**, Node compatibility associated with `nodejs_compat` and v2 is enabled by default, and recommends omitting those flags in new configurations. For dates from 2024-09-23 through 2026-08-03, it documents enabling it through `nodejs_compat`. The old “always add the flag” recipe should not be repeated without qualification. Some modules are only importable stubs and fail when invoked; installing Node 24 does not turn them into full implementations inside Workers.[^node-compat]
 
-El Cloudflare Vite plugin ejecuta el código Worker en `workerd` local y permite preview del resultado en ese runtime. Es el entorno pertinente para validar compatibilidad futura, además del build y los tipos. **Esta investigación verifica soporte documental; no ejecutó un smoke test del conjunto ni fijó versiones de paquetes**.[^vite-plugin]
+The Cloudflare Vite plugin runs Worker code in local `workerd` and allows previewing the result in that runtime. This is the relevant environment for validating future compatibility, alongside builds and types. **This research verifies documentary support; it did not run an end-to-end stack smoke test or pin package versions**.[^vite-plugin]
 
-La selección y disponibilidad del modelo concreto, incluida la verificación de “luna”, queda fuera de este documento para no duplicar la investigación del otro agente. No se deduce compatibilidad de una modalidad o API a partir del nombre de un modelo.
+Selection and availability of the specific model, including verification of “luna,” are outside this document to avoid duplicating the other agent's research. Compatibility with a modality or API is not inferred from a model's name.
 
-## 7. Dashboard: Vite SPA frente a TanStack Start
+## 7. Dashboard: Vite SPA versus TanStack Start
 
-| Opción | Ventaja pertinente | Qué añade o exige | Recomendación |
+| Option | Relevant advantage | What it adds or requires | Recommendation |
 | --- | --- | --- | --- |
-| Vite + React + TanStack Router + Query | Navegación tipada y caché/sincronización de estado de servidor; apta para un dashboard interactivo | API HTTP independiente, configuración SPA/deep links y canal de actualizaciones | Opción inicial para `apps/dash` |
-| TanStack Start sobre Vite | SSR, streaming, server functions y acceso server-side a bindings | Una capa full-stack, separación servidor/cliente e hidratación/SSR cuando se use | Elegir si aparecen necesidades concretas de SSR o BFF/server functions |
+| Vite + React + TanStack Router + Query | Typed navigation and server-state caching/synchronization; suited to an interactive dashboard | Independent HTTP API, SPA/deep-link configuration and update channel | Initial option for `apps/dash` |
+| TanStack Start on Vite | SSR, streaming, server functions and server-side binding access | A full-stack layer, server/client separation and hydration/SSR when used | Choose if concrete SSR or BFF/server-function needs emerge |
 
-Router se integra con cachés como Query; Query administra estado remoto, no reemplaza la base de datos. Router también tiene soporte SSR: no es que una SPA lo imposibilite en abstracto, sino que Start ofrece una integración full-stack lista para ese modelo. Para este dashboard de demo no se identificó una necesidad SEO/SSR que justifique adoptarlo sólo por RoVertito.[^router][^query][^start-guide]
+Router integrates with caches such as Query; Query manages remote state and does not replace the database. Router also supports SSR: a SPA does not make it abstractly impossible, but Start provides a ready full-stack integration for that model. No SEO/SSR need was identified for this demo dashboard that would justify adopting it solely for RoVertito.[^router][^query][^start-guide]
 
-La guía oficial de Cloudflare para Start usa **`@cloudflare/vite-plugin`** con el entorno Vite `ssr`, el plugin de TanStack Start y el de React. Documenta `@tanstack/react-start/server-entry`, entrypoint personalizado para exportar DO y acceso server-side a bindings. Advierte que esa guía no soporta proyectos Start basados en Rsbuild. No hace falta sumar otro adaptador de despliegue encima: la guía indica retirar uno existente, por ejemplo Nitro, antes de integrar el plugin Cloudflare.[^start-guide]
+Cloudflare's official Start guide uses **`@cloudflare/vite-plugin`** with Vite's `ssr` environment, the TanStack Start plugin and the React plugin. It documents `@tanstack/react-start/server-entry`, a custom entrypoint for exporting DOs and server-side binding access. It warns that the guide does not support Rsbuild-based Start projects. No additional deployment adapter is needed on top: the guide instructs removing an existing one, such as Nitro, before integrating the Cloudflare plugin.[^start-guide]
 
-El plugin oficial también soporta SPA, Workers independientes y aplicaciones multi-Worker; **su uso no obliga a Start**. La página consultada distingue v1 estable de v2 beta: conviene elegir una combinación publicada compatible, no asumir que todos los ejemplos de canales distintos son intercambiables.[^vite-plugin]
+The official plugin also supports SPAs, standalone Workers and multi-Worker applications; **using it does not require Start**. The consulted page distinguishes stable v1 from beta v2: choose a compatible published combination rather than assuming all examples from different release channels are interchangeable.[^vite-plugin]
 
-Con Static Assets, una SPA requiere fallback explícito a `index.html`. Si convive con endpoints, el routing debe enviar API/WS/SSE al código Worker antes del fallback; de lo contrario, un error API puede terminar devolviendo HTML. Si se protegen también archivos/shell, no asumir que un handler de autenticación se ejecuta antes de assets: por defecto los archivos coincidentes se sirven sin invocar el script.[^assets]
+With Static Assets, a SPA requires an explicit fallback to `index.html`. If it coexists with endpoints, routing must send API/WS/SSE to Worker code before the fallback; otherwise an API error may end up returning HTML. If files/the shell are also protected, do not assume an authentication handler runs before assets: matching files are served without invoking the script by default.[^assets]
 
-La landing puede ser estática/prerenderizada aunque el dashboard sea SPA. El video del pitch no exige SSR ni Start.
+The landing page can be static/prerendered even if the dashboard is a SPA. The pitch video requires neither SSR nor Start.
 
-## 8. Monorepo Turborepo: módulos no equivalen a servicios
+## 8. Turborepo monorepo: modules do not equal services
 
-Estructura **propuesta**, no creada:
+**Proposed** structure, not created:
 
 ```text
 apps/
-  landing/       sitio público y pitch
-  dash/          dashboard + WhatsApp simulado
-  api/           Worker HTTP, clase DO y composición del backend
+  landing/       public site and pitch
+  dash/          dashboard + simulated WhatsApp
+  api/           HTTP Worker, DO class and backend composition
 packages/
-  domain/        conceptos, invariantes y cálculo puro de simulación
-  contracts/     esquemas/DTO de API y eventos aptos para cliente/servidor
-  data/          esquemas SQLite/Drizzle y repositorios D1, sólo servidor
-  rovertito/     prompts, herramientas y composición TanStack AI/OpenAI, sólo servidor
+  domain/        concepts, invariants and pure simulation calculations
+  contracts/     API/event schemas/DTOs suitable for client/server
+  data/          SQLite/Drizzle schemas and D1 repositories, server-only
+  rovertito/     prompts, tools and TanStack AI/OpenAI composition, server-only
 ```
 
-Turborepo trabaja sobre workspaces del gestor de paquetes, scripts y dependencias entre paquetes; su documentación recomienda `apps/` y `packages/` y entrypoints explícitos mediante `exports`. **No obliga a convertir cada paquete en un Worker, asignarle un hostname ni publicarlo en npm**.[^turbo]
+Turborepo works with package-manager workspaces, scripts and inter-package dependencies; its documentation recommends `apps/` and `packages/` and explicit entrypoints through `exports`. **It does not require turning every package into a Worker, assigning it a hostname or publishing it to npm**.[^turbo]
 
-Reglas de dependencia recomendadas:
+Recommended dependency rules:
 
-- `dash` y `landing` pueden consumir contratos públicos; `domain` sólo cuando sea código puro y seguro para cliente. Ninguno importa `data`, el proveedor OpenAI ni la composición servidor de `rovertito`.
-- `api` compone `domain`, `contracts`, `data` y `rovertito`, e inyecta bindings/repositorios en las funciones que los necesitan.
-- `rovertito` usa las mismas capacidades de consulta que la API; no define otra base de verdad. No hace falta que se llame a sí mismo por HTTP para compartir lógica dentro del mismo Worker.
-- El simulador de WhatsApp vive como interfaz/adaptador de canal; no necesita otra aplicación desplegable mientras siga siendo simulado.
+- `dash` and `landing` may consume public contracts; `domain` only when its code is pure and client-safe. Neither imports `data`, the OpenAI provider or `rovertito`'s server composition.
+- `api` composes `domain`, `contracts`, `data` and `rovertito`, injecting bindings/repositories into functions that need them.
+- `rovertito` uses the same query capabilities as the API; it does not define another source of truth. It need not call itself over HTTP to share logic within the same Worker.
+- The WhatsApp simulator lives as a channel interface/adapter; it does not need another deployable application while it remains simulated.
 
-La complejidad de un monorepo se justifica por código y contratos compartidos. La cantidad de despliegues se decide por independencia operativa; la cantidad de dominios, por las superficies públicas. Son tres decisiones relacionadas, pero diferentes.
+Monorepo complexity is justified by shared code and contracts. Deployment count is decided by operational independence; domain count by public surfaces. These are three related but different decisions.
 
-## 9. Dominios, Routes y Service Bindings
+## 9. Domains, Routes and Service Bindings
 
-### 9.1 Custom Domain frente a Route
+### 9.1 Custom Domain versus Route
 
-Para un Worker que es el origen de la aplicación, recomiendo **Workers Custom Domains**: un hostname exacto, como `api.agrover.ar`, dirige todos sus paths al Worker. Cloudflare documenta creación de DNS y certificados al asociarlo. Se requiere una zona activa de Cloudflare y control de ésta; no se puede crear sobre un hostname con CNAME existente sin resolver ese conflicto. Un Worker puede tener varios Custom Domains.[^custom-domains]
+For a Worker that is the application's origin, I recommend **Workers Custom Domains**: an exact hostname, such as `api.agrover.ar`, directs all its paths to the Worker. Cloudflare documents DNS and certificate creation when associating it. An active Cloudflare zone and control of it are required; it cannot be created on a hostname with an existing CNAME without resolving that conflict. A Worker may have multiple Custom Domains.[^custom-domains]
 
-Una **Route** coincide con patrones de URL y suele colocarse frente a un origen ya definido en DNS; exige registro proxied. Puede resultar útil para middleware o reparto de paths, pero no es necesaria para inventar un origen externo en esta arquitectura serverless. No confundir un Custom Domain completo con un patrón como `api.agrover.ar/*`: la selección por path ocurre en el router del Worker o mediante Routes si se decide usarlas.[^routes][^custom-domains]
+A **Route** matches URL patterns and is usually placed in front of an origin already defined in DNS; it requires a proxied record. It may be useful for middleware or path distribution, but no external origin needs to be invented for this serverless architecture. Do not confuse a complete Custom Domain with a pattern such as `api.agrover.ar/*`: path selection happens in the Worker's router or through Routes if they are chosen.[^routes][^custom-domains]
 
-No se consultó el DNS actual, titularidad ni cuenta de `agrover.ar`; los hostnames aquí son propuestas. El apex no incluye automáticamente `www`, y los Custom Domains no usan coincidencia wildcard. Tampoco hay un dominio público obligatorio para D1, el namespace DO, el bucket R2 o el WhatsApp simulado.[^custom-domains][^d1-api][^r2]
+Current DNS, ownership and the `agrover.ar` account were not checked; hostnames here are proposals. The apex does not automatically include `www`, and Custom Domains do not use wildcard matching. Nor is a public domain mandatory for D1, the DO namespace, the R2 bucket or simulated WhatsApp.[^custom-domains][^d1-api][^r2]
 
-### 9.2 Entre Workers: binding privado, fetch público y RPC
+### 9.2 Between Workers: private binding, public fetch and RPC
 
-Los Service Bindings permiten invocar un Worker de la misma cuenta **sin pasar por una URL pública**, mediante:[^services][^services-http]
+Service Bindings allow invoking a Worker in the same account **without going through a public URL**, through:[^services][^services-http]
 
-- **HTTP sobre binding:** `fetch` con `Request`/`Response`, útil para conservar semántica HTTP y propagar una respuesta/stream. La URL de un `Request` construido manualmente debe ser válida y absoluta, pero su hostname no decide el destino del binding ni exige provisionar ese dominio.
-- **RPC:** métodos de un `WorkerEntrypoint`, útil para una interfaz interna tipada y acotada. No es “RPC del navegador” ni exige publicar esos métodos como endpoints HTTP.
+- **HTTP over a binding:** `fetch` with `Request`/`Response`, useful for preserving HTTP semantics and forwarding a response/stream. A manually constructed `Request` URL must be valid and absolute, but its hostname neither determines the binding's destination nor requires provisioning that domain.
+- **RPC:** methods on a `WorkerEntrypoint`, useful for a typed, bounded internal interface. This is not “browser RPC” and does not require publishing those methods as HTTP endpoints.
 
-Una SPA en el navegador no puede utilizar un Service Binding: llama a la API pública. Si se añade un handler/BFF en el Worker de dashboard o Start, ese código de servidor sí puede usarlo. Para la topología inicial, recomiendo llamada directa del navegador a `api.agrover.ar`, con política cross-origin explícita; si se prefiere mismo origen, `dash.agrover.ar/api/...` puede actuar como proxy por binding, asumiendo la configuración adicional de routing y streaming.
+A browser SPA cannot use a Service Binding: it calls the public API. If a handler/BFF is added in the dashboard Worker or Start, that server code can use one. For the initial topology I recommend direct browser calls to `api.agrover.ar` with an explicit cross-origin policy; if same-origin is preferred, `dash.agrover.ar/api/...` may proxy through a binding, accepting the extra routing and streaming configuration.
 
-**Privacidad:** tener un binding no elimina otros accesos públicos del Worker destino. Para un servicio realmente interno se deben omitir dominios/routes públicos y deshabilitar o proteger las superficies `workers.dev` y URLs de versión/preview que correspondan. La documentación advierte expresamente que deshabilitar `workers.dev` no deshabilita por sí solo esas otras URLs.[^services][^workers-dev]
+**Privacy:** having a binding does not remove other public access to the target Worker. A truly internal service must omit public domains/routes and disable or protect the applicable `workers.dev` surfaces and version/preview URLs. The documentation explicitly warns that disabling `workers.dev` alone does not disable those other URLs.[^services][^workers-dev]
 
-Un `fetch` global a otro Worker sobre **Custom Domain** puede funcionar incluso en la misma zona; hacia un Worker sólo en una **Route** de la misma zona no se debe asumir ese comportamiento y la documentación requiere Service Bindings. Por tanto, tampoco es correcto decir “toda comunicación Worker-a-Worker obliga a un dominio público” ni “cualquier fetch same-zone invoca otro Worker”.[^custom-domains]
+A global `fetch` to another Worker on a **Custom Domain** may work even in the same zone; that behavior must not be assumed for a Worker only on a **Route** in the same zone, for which the documentation requires Service Bindings. Thus neither “all Worker-to-Worker communication requires a public domain” nor “any same-zone fetch invokes another Worker” is correct.[^custom-domains]
 
-La privacidad de transporte no sustituye la autorización del ámbito de datos. Si se separan Workers, propagar identidad/alcance verificado explícitamente; Cloudflare documenta que `ctx.access` no se propaga automáticamente por un Service Binding. Además, llamadas y streams siguen el ciclo de vida del request: un binding no vuelve durable el trabajo.[^services]
+Transport privacy does not replace data-scope authorization. If Workers are separated, explicitly propagate verified identity/scope; Cloudflare documents that `ctx.access` does not propagate automatically through a Service Binding. Calls and streams also follow the request lifecycle: a binding does not make work durable.[^services]
 
-### 9.3 Variantes mínimas de publicación
+### 9.3 Minimal deployment variants
 
-| Variante propuesta | Hostnames/unidades | Coste de complejidad real |
+| Proposed variant | Hostnames/units | Actual complexity cost |
 | --- | --- | --- |
-| **Recomendada: tres Workers** | Landing, dash y API; DO dentro de API | Separación clara de assets y backend; hay que manejar CORS/sesión cross-origin si el navegador llama a API |
-| **Compacta: dos Workers** | Landing aparte; un Worker sirve dash y API en sus dos Custom Domains | Menos unidades, pero selección por hostname, acceso a assets y fallbacks deben ser explícitos; mismo ciclo de publicación de dash/API |
-| **Mínimo absoluto: un Worker** | Los tres Custom Domains sobre una unidad; salidas estáticas organizadas por app y routing de host/path | Posible por múltiples dominios y assets, pero agrega composición de builds/router y acopla las tres publicaciones |
-| **Mismo origen para la app** | Landing más dash con API bajo path; backend separado por binding o integrado | Simplifica interacción del navegador; `api.agrover.ar` puede quedar opcional como superficie pública |
+| **Recommended: three Workers** | Landing, dash and API; DO within API | Clear separation of assets and backend; CORS/cross-origin sessions must be handled if the browser calls the API |
+| **Compact: two Workers** | Separate landing; one Worker serves dash and API on their two Custom Domains | Fewer units, but hostname selection, asset access and fallbacks must be explicit; shared dash/API release cycle |
+| **Absolute minimum: one Worker** | All three Custom Domains on one unit; static outputs organized by app and host/path routing | Possible through multiple domains and assets, but adds build/router composition and couples all three releases |
+| **Same-origin app** | Landing plus dash with API under a path; backend separated through a binding or integrated | Simplifies browser interaction; `api.agrover.ar` may remain optional as a public surface |
 
-Las variantes compactas son inferencias arquitectónicas sobre capacidades documentadas, no recetas de configuración verificadas. En particular, **añadir varios dominios no selecciona mágicamente distintos directorios de assets**: hay que diseñar ese routing y evitar servir el shell de dashboard en respuestas API. Si se usa selección por host en el script, el modo assets-first no puede saltarse esa selección; requiere routing Worker-first apropiado.[^assets][^custom-domains]
+Compact variants are architectural inferences from documented capabilities, not verified configuration recipes. In particular, **adding multiple domains does not magically select different asset directories**: that routing must be designed, avoiding serving the dashboard shell in API responses. If host selection is performed in the script, assets-first mode cannot bypass that selection; appropriate Worker-first routing is required.[^assets][^custom-domains]
 
-Compartir el dominio registrable no hace que `dash.agrover.ar` y `api.agrover.ar` sean el mismo origen. Para llamadas directas, definir CORS/credenciales y validación de origen de WS coherentes; CORS no es autenticación. Un alias `agent` añadiría otro origen si el navegador lo consume, aunque reutilice exactamente el mismo Worker. Cloudflare documenta el tratamiento de cabeceras y preflight en su ejemplo CORS; para esta API se recomienda permitir explícitamente el origen del dashboard, en lugar de copiar un proxy genérico abierto.[^cors]
+Sharing the registrable domain does not make `dash.agrover.ar` and `api.agrover.ar` the same origin. For direct calls, define consistent CORS/credentials and WS-origin validation; CORS is not authentication. An `agent` alias would add another origin if consumed by the browser, even when reusing exactly the same Worker. Cloudflare documents header and preflight handling in its CORS example; for this API, explicitly allowing the dashboard origin is recommended rather than copying a generic open proxy.[^cors]
 
-## 10. ¿Tiene sentido `agent.agrover.ar`?
+## 10. Does `agent.agrover.ar` make sense?
 
-**Recomendación inicial: devolver RoVertito a la API como módulo de servidor.** Endpoints conceptuales bajo `api.agrover.ar` para consultas, historial y respuesta en streaming bastan. La UI de RoVertito sigue en `dash`; trasladar una vista al front no significa trasladar allí el proveedor o la clave.
+**Initial recommendation: return RoVertito to the API as a server module.** Conceptual endpoints under `api.agrover.ar` for queries, history and streaming responses are sufficient. RoVertito's UI remains in `dash`; moving a view to the frontend does not mean moving the provider or key there.
 
-| Variante | Qué aporta | Complejidad que realmente introduce |
+| Variant | What it adds | Complexity it actually introduces |
 | --- | --- | --- |
-| Paquete `rovertito` dentro de API | Reutilización de herramientas/repositorios, un secret y un límite HTTP | Menor superficie operativa; recomendada |
-| `agent.agrover.ar` como alias del mismo Worker | Nombre público o enlace diferenciado | DNS/TLS, routing/contrato y eventualmente otro origen; **no** aislamiento de ejecución, secretos ni despliegue |
-| Worker RoVertito privado por Service Binding, sin dominio | Separación de despliegue, bindings y secret del proveedor | Otro artefacto, contratos internos, trazas/cancelación entre Workers y coordinación de versiones |
-| Worker público separado en `agent.agrover.ar` | Superficie IA independiente para clientes externos reales | Lo anterior más autenticación pública, política cross-origin, límites y exposición de API propios |
-| Frontend separado en `agent.agrover.ar` | Producto/interfaz independiente | Otro build/navegación/sesión; el backend proveedor sigue siendo necesario |
+| `rovertito` package inside API | Tool/repository reuse, one secret and one HTTP boundary | Smaller operational surface; recommended |
+| `agent.agrover.ar` as an alias of the same Worker | Public name or distinct link | DNS/TLS, routing/contract and potentially another origin; **no** execution, secret or deployment isolation |
+| Private RoVertito Worker through a Service Binding, without a domain | Separate deployment, bindings and provider secret | Another artifact, internal contracts, cross-Worker tracing/cancellation and version coordination |
+| Separate public Worker at `agent.agrover.ar` | Independent AI surface for actual external clients | The above plus its own public authentication, cross-origin policy, limits and API exposure |
+| Separate frontend at `agent.agrover.ar` | Independent product/interface | Another build/navigation/session; the provider backend is still needed |
 
-Un Worker separado se justifica cuando exista una causa concreta: consumidores independientes de RoVertito, equipo/cadencia de publicación diferente, necesidad de aislar bindings y credenciales, perfiles de recursos medidos muy distintos o contrato público de agente que deba evolucionar por separado. **El dominio público sólo se justifica si alguien necesita acceder a esa superficie pública**; una separación interna puede permanecer sin hostname.[^services][^custom-domains]
+A separate Worker is justified when there is a concrete reason: independent RoVertito consumers, a different team/release cadence, a need to isolate bindings and credentials, very different measured resource profiles or a public agent contract that must evolve separately. **A public domain is justified only if someone needs access to that public surface**; an internal separation may remain without a hostname.[^services][^custom-domains]
 
-Si se separa, recomiendo que la API siga siendo dueña de los repositorios y que el Worker IA reciba contexto autorizado o consulte capacidades internas por binding, evitando dos implementaciones de persistencia. Para evitar ciclos, elegir una dirección clara: API arma contexto y llama a IA, o un servicio de datos interno sirve a ambos; no introducir ambas topologías simultáneamente por anticipación.
+If separated, I recommend keeping repository ownership in the API and having the AI Worker receive authorized context or query internal capabilities through a binding, avoiding two persistence implementations. To avoid cycles, choose one clear direction: the API builds context and calls AI, or an internal data service serves both; do not introduce both topologies preemptively.
 
-No atribuyo un aumento monetario fijo a añadir un binding/dominio ni cito un “precio SMB”: esta investigación no calcula costos. La complejidad adicional descrita es de contratos, operación y superficies; no una tarifa inventada. Cloudflare documenta además que Service Bindings no requieren una URL pública y que los Workers vinculados siguen publicándose por separado.[^services]
+I do not attribute a fixed monetary increase to adding a binding/domain or cite an “SMB price”: this research does not calculate costs. The additional complexity described concerns contracts, operations and surfaces, not an invented rate. Cloudflare also documents that Service Bindings require no public URL and that bound Workers remain separately deployed.[^services]
 
-## 11. Evidencia, video del pitch y NASA
+## 11. Evidence, pitch video and NASA
 
-### R2 y archivos
+### R2 and files
 
-Fotos curadas pequeñas, inmutables y públicas pueden viajar como Static Assets; **R2 no es imprescindible sólo por mostrar una imagen**. Incorporarlo cuando las fotos/archivos deban persistir independientemente del build, se carguen desde la aplicación o tengan requisitos de tamaño/entrega propios. Usar claves de objeto estables y metadatos/vínculos en D1; servir evidencia privada mediante autorización del Worker, sin necesitar un dominio adicional del bucket.[^assets][^r2]
+Small, immutable, public curated photos can ship as Static Assets; **R2 is not essential merely to show an image**. Add it when photos/files must persist independently of the build, are uploaded from the application or have their own size/delivery requirements. Use stable object keys and metadata/links in D1; serve private evidence through Worker authorization without needing an additional bucket domain.[^assets][^r2]
 
-El video renderizado de actuación/3D pertenece al pitch. Si se sirve como archivo, considerar R2 para no acoplarlo al build y manejar rangos HTTP. Hay dos límites concretos de Static Assets que importan aquí: **25 MiB por archivo** y, en la documentación consultada, peticiones `Range` que reciben el archivo completo con `200`, no `206` nativo; algunos reproductores, incluido Safari, necesitan rangos. No asumir que cualquier MP4 puesto en assets funcionará igual en todos los navegadores.[^limits][^asset-limits]
+The rendered rover-action/3D video belongs to the pitch. If served as a file, consider R2 to decouple it from the build and handle HTTP ranges. Two specific Static Assets limits matter here: **25 MiB per file** and, in the consulted documentation, `Range` requests receiving the entire file with `200`, not native `206`; some players, including Safari, need ranges. Do not assume any MP4 placed in assets will work identically across browsers.[^limits][^asset-limits]
 
-R2 expone lecturas por rangos al Worker, pero el endpoint debe construir correctamente la respuesta HTTP; el binding por sí solo no configura un reproductor. **R2 almacena objetos, no transcodifica ni aporta ABR automáticamente**. Stream es el producto que documenta carga, almacenamiento, codificación y entrega de video adaptativo: evaluarlo sólo si el pitch pasa a necesitar esas capacidades, no por las lecturas en vivo de la simulación.[^r2][^stream]
+R2 exposes range reads to the Worker, but the endpoint must construct the HTTP response correctly; the binding alone does not configure a player. **R2 stores objects; it does not transcode or automatically provide ABR**. Stream is the product documenting adaptive-video upload, storage, encoding and delivery: evaluate it only if the pitch comes to need those capabilities, not because of the simulation's live readings.[^r2][^stream]
 
-Si hay carga de archivos, D1 y R2 no forman una única transacción: un futuro diseño debe distinguir archivo pendiente/listo y resolver objetos huérfanos o referencias fallidas. Eso no exige incorporar un procesador asíncrono para una demo de fotos ya preparadas.
+If files are uploaded, D1 and R2 do not form one transaction: a future design must distinguish pending/ready files and resolve orphaned objects or failed references. This does not require adding an asynchronous processor for a demo of pre-prepared photos.
 
-### NASA POWER ahora; HLS después
+### NASA POWER now; HLS later
 
-Recomiendo que la API consulte **NASA POWER real por HTTP**, reutilizando resultados por ubicación/parámetros/período para no llamarlo en cada tick. POWER documenta APIs de distribución de datos listos para análisis, tiempos de respuesta variables y respuestas `429`. No es la telemetría del rover ni una garantía de disponibilidad instantánea.[^power]
+I recommend that the API query **real NASA POWER over HTTP**, reusing results by location/parameters/period to avoid calling it every tick. POWER documents APIs distributing analysis-ready data, variable response times and `429` responses. It is neither rover telemetry nor a guarantee of instantaneous availability.[^power]
 
-Conservar procedencia, período, ubicación solicitada, unidades, fecha de obtención y el contexto efectivamente utilizado. El dashboard y RoVertito deben distinguir **telemetría sintética**, **contexto POWER real** e **interpretación IA**. Ante indisponibilidad, mostrar contexto ausente o previo con su fecha, en lugar de fabricarlo o bloquear el recorrido sintético.
+Retain provenance, period, requested location, units, retrieval date and the context actually used. The dashboard and RoVertito must distinguish **synthetic telemetry**, **real POWER context** and **AI interpretation**. When unavailable, show missing or previous context with its date rather than fabricating it or blocking the synthetic route.
 
-HLS se refiere aquí a **Harmonized Landsat and Sentinel-2**, el producto NASA de reflectancia superficial armonizada, no a HTTP Live Streaming de video. Dejar su ingestión/procesamiento fuera del camino crítico inicial; sumar posteriormente metadatos/derivados cuando exista un caso definido. No se amplía aquí la investigación satelital ni se presupone que procesar rasters completos sea una carga adecuada para el Worker.[^hls]
+HLS here means **Harmonized Landsat and Sentinel-2**, NASA's harmonized surface-reflectance product, not video HTTP Live Streaming. Keep its ingestion/processing off the initial critical path; add metadata/derivatives later when a defined use case exists. Satellite research is not expanded here, nor is processing full rasters assumed to be a suitable Worker workload.[^hls]
 
-## 12. Limitaciones verificadas y puntos abiertos
+## 12. Verified limitations and open points
 
-1. **Investigación documental, no prueba integral.** Se consultaron fuentes primarias públicas; no hay validación de una cuenta, región, DNS, plan, bundle, latencia ni consumo. No se instalaron SDK/CLI, no se ejecutó inferencia ni se crearon recursos.
-2. **Soporte no significa paridad total.** Workers no es Node 24; el soporte del SDK OpenAI no certifica cada export de TanStack AI ni cada combinación de versiones. Deben fijarse y probarse las funciones realmente usadas al implementar.[^node-compat][^openai-sdk]
-3. **Tiempo y entrega no son exactos.** Alarmas con entrega al menos una vez y reintentos limitados; WS puede desconectarse; la reconexión y recuperación por cursor son parte del diseño. No se promete continuidad perfecta ni exactly-once.[^alarms][^do-ws]
-4. **Una D1 tiene límites.** Además del tamaño y procesamiento por instancia, la documentación establece máximo de 2 MB por fila/string/BLOB y 30 s por consulta; conviene guardar binarios aparte y paginar historiales. No convertir el contador de conexiones DO en una estimación de throughput SQL.[^d1-limits]
-5. **Límites Workers separados de la espera de red.** Se documentan 128 MB por isolate y límites de CPU por plan; esperar `fetch` no es tiempo CPU, pero parsear/contextualizar sí. Que una respuesta pueda seguir abierta no garantiza que termine después de desconectar al cliente.[^limits]
-6. **Atomicidad acotada.** Persistencia D1, storage DO, emisión WS, objetos R2 y llamada a OpenAI no son un commit conjunto. Hay que diseñar idempotencia y estados interrumpidos con expectativas de demo, no adjudicar garantías distribuidas inexistentes.[^d1-api][^do-storage][^limits]
-7. **Versiones y documentación móvil.** La consulta usa páginas vivas al corte indicado, no un snapshot versionado del código. La guía Node de Cloudflare tiene reglas por fecha y el plugin Vite distingue estable/beta; revisar esos puntos al fijar dependencias.[^node-compat][^vite-plugin]
-8. **Decisiones todavía propuestas.** Elegir tres Workers frente a una variante compacta, SPA frente a Start, frecuencia/muestreo persistido, política de recuperación IA y necesidad efectiva de R2 requiere confirmar experiencia y volumen. No cambia la recomendación base: backend compartido, D1 canónica y coordinación por ejecución.
+1. **Documentary research, not an end-to-end test.** Public primary sources were consulted; no account, region, DNS, plan, bundle, latency or usage was validated. No SDK/CLI was installed, inference run or resources created.
+2. **Support does not mean full parity.** Workers is not Node 24; OpenAI SDK support does not certify every TanStack AI export or version combination. The features actually used must be pinned and tested during implementation.[^node-compat][^openai-sdk]
+3. **Timing and delivery are not exact.** Alarms have at-least-once delivery and limited retries; WS may disconnect; cursor-based reconnection and recovery are part of the design. Perfect continuity and exactly-once are not promised.[^alarms][^do-ws]
+4. **A D1 has limits.** Beyond per-instance size and processing, documentation sets a maximum of 2 MB per row/string/BLOB and 30 s per query; storing binaries separately and paginating histories is advisable. Do not turn a DO connection count into an SQL-throughput estimate.[^d1-limits]
+5. **Workers limits are separate from network waiting.** Documentation specifies 128 MB per isolate and CPU limits by plan; awaiting `fetch` is not CPU time, but parsing/contextualizing is. A response being able to stay open does not guarantee completion after client disconnection.[^limits]
+6. **Bounded atomicity.** D1 persistence, DO storage, WS emission, R2 objects and an OpenAI call are not one joint commit. Idempotency and interrupted states must be designed with demo expectations rather than attributing nonexistent distributed guarantees.[^d1-api][^do-storage][^limits]
+7. **Versions and changing documentation.** The consultation uses live pages at the stated cutoff, not a versioned code snapshot. Cloudflare's Node guide has date-based rules and the Vite plugin distinguishes stable/beta; review these when pinning dependencies.[^node-compat][^vite-plugin]
+8. **Still-proposed decisions.** Choosing three Workers versus a compact variant, SPA versus Start, persisted frequency/sampling, AI recovery policy and actual R2 need requires confirming experience and volume. The base recommendation is unchanged: shared backend, canonical D1 and per-run coordination.
 
-**Conclusión:** empezar con tres superficies claras, un backend modular y la combinación Workers/Assets + D1 + DO; R2 según los archivos. RoVertito y WhatsApp simulado comparten datos e historial con el dashboard. Un dominio `agent` y la infraestructura audiovisual no resuelven una necesidad presente de esta demo; se incorporarían por requisitos específicos, no por el nombre “agente” o “realtime”.
+**Conclusion:** start with three clear surfaces, a modular backend and Workers/Assets + D1 + DO; R2 according to the files. RoVertito and simulated WhatsApp share data and history with the dashboard. An `agent` domain and audiovisual infrastructure do not address a current need in this demo; they would be added for specific requirements, not because of the names “agent” or “realtime.”
 
-## 13. Fuentes primarias
+## 13. Primary sources
 
-Todas las referencias siguientes fueron consultadas con **fecha de corte 2026-11-15 UTC**. Las citas en el texto enlazan la capacidad o restricción documentada; las recomendaciones propias se identifican como tales. No se utilizan precios ni fuentes secundarias como fundamento de la propuesta.
+All references below were consulted with a **cutoff date of 2026-11-15 UTC**. In-text citations link to the documented capability or constraint; original recommendations are identified as such. Neither prices nor secondary sources are used as the proposal's foundation.
 
-[^assets]: Cloudflare, [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/). Aplicaciones estáticas/full-stack, assets-first, binding, fallback SPA y `run_worker_first`.
-[^pages]: Cloudflare, [Migrate from Pages to Workers](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/). Capacidades de Workers, matriz Pages/Workers y recomendación de integración DO con Workers.
-[^do-ws]: Cloudflare, [Use WebSockets in Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). Hibernation API recomendada, attachments, conexiones salientes y desconexión en actualizaciones.
-[^do-storage]: Cloudflare, [SQLite-backed Durable Object Storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/). Storage privado/transaccional, gates, alarmas y precisión/failover.
-[^alarms]: Cloudflare, [Durable Objects Alarms](https://developers.cloudflare.com/durable-objects/api/alarms/). Una alarma, al menos una vez, seis reintentos y precauciones del constructor.
-[^do-lifecycle]: Cloudflare, [Lifecycle of a Durable Object](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/). Hibernación, timers/I/O, pérdida de memoria y reinicios sin shutdown hooks.
-[^do-memory]: Cloudflare, [In-memory state in a Durable Object](https://developers.cloudflare.com/durable-objects/reference/in-memory-state/). Instancia activa por identidad, rehidratación y memoria no duradera.
-[^d1-api]: Cloudflare, [D1 Database binding API](https://developers.cloudflare.com/d1/worker-api/d1-database/). `prepare`, transacciones `batch`, Sessions y bookmarks.
-[^d1-replication]: Cloudflare, [D1 Global read replication](https://developers.cloudflare.com/d1/best-practices/read-replication/). Primaria, réplicas asincrónicas, consistencia secuencial y `first-primary`.
-[^d1-limits]: Cloudflare, [D1 Limits](https://developers.cloudflare.com/d1/platform/limits/). Tamaño por base/fila, duración de consulta y procesamiento por instancia.
-[^drizzle]: Drizzle Team, [Drizzle ORM: Cloudflare D1](https://orm.drizzle.team/docs/connect-cloudflare-d1) y [Get Started with Drizzle and D1](https://orm.drizzle.team/docs/get-started/d1-new). Adaptador `drizzle-orm/d1`, esquemas `sqlite-core` y dialecto `sqlite`; configuración de herramientas distinta del binding de ejecución.
-[^r2]: Cloudflare, [Use R2 from Workers](https://developers.cloudflare.com/r2/api/workers/workers-api-usage/). Binding, operaciones, lecturas por rangos y autorización del acceso.
-[^asset-limits]: Cloudflare, [Static Assets: Billing and Limitations](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Restricción de rangos HTTP y consideraciones de video.
-[^realtime]: Cloudflare, [Cloudflare Realtime](https://developers.cloudflare.com/realtime/). RealtimeKit, SFU, TURN, media y DataChannels.
-[^stream]: Cloudflare, [Cloudflare Stream](https://developers.cloudflare.com/stream/). Almacenamiento, codificación y entrega audiovisual adaptativa.
-[^services]: Cloudflare, [Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/). Acceso privado, RPC/HTTP, misma cuenta, publicación independiente, cancelación y contexto Access.
-[^services-http]: Cloudflare, [HTTP Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/). Semántica `Request`/`Response`, URL absoluta y manejo de cuerpos/cancelación.
-[^custom-domains]: Cloudflare, [Workers Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Múltiples hostnames, DNS/TLS, coincidencia exacta y fetch same-zone.
-[^routes]: Cloudflare, [Workers Routes](https://developers.cloudflare.com/workers/configuration/routing/routes/). Patrones, precedencia, origen y requisito DNS proxied.
-[^workers-dev]: Cloudflare, [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Superficie pública y distinción frente a URLs de versión/preview.
-[^secrets]: Cloudflare, [Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/). Bindings de secretos y acceso por `env`.
-[^node-compat]: Cloudflare, [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/). Compatibilidad por fecha, implementación parcial, polyfills y stubs.
-[^limits]: Cloudflare, [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/). CPU/memoria, duración de conexiones, `waitUntil` y límite de archivo Static Assets.
-[^vite-plugin]: Cloudflare, [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/). Runtime local `workerd`, SPA/full-stack/multi-Worker y distinción v1 estable/v2 beta.
-[^start-guide]: Cloudflare, [TanStack Start on Workers](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/). Integración oficial Vite, entrypoints, SSR/server functions, DO y bindings.
-[^ai-overview]: TanStack, [TanStack AI Overview](https://tanstack.com/ai/latest/docs/getting-started/overview). Core, adaptadores, separación cliente/servidor y hosts.
-[^ai-openai]: TanStack, [OpenAI adapter](https://tanstack.com/ai/latest/docs/adapters/openai). Clave de servidor/factoría explícita, llamadas de chat y transporte SSE. Se consulta la integración; no se adopta su catálogo de modelos.
-[^ai-tools]: TanStack, [Tools](https://tanstack.com/ai/latest/docs/tools/tools). Herramientas servidor/cliente, esquemas y ejecución.
-[^ai-persistence]: TanStack, [Persistence Overview](https://tanstack.com/ai/latest/docs/persistence/overview). Persistencia del servidor, adaptadores y diferencias entre memoria, transcript y log recuperable.
-[^openai-sdk]: OpenAI, [openai-node: README oficial](https://github.com/openai/openai-node#requirements). Workers entre runtimes soportados, `fetch`, streaming y credenciales del proveedor fuera del navegador.
-[^agents]: Cloudflare, [Build Agents on Cloudflare](https://developers.cloudflare.com/agents/). Relación del Agents SDK con DO, ciclo de vida y capacidades.
-[^router]: TanStack, [Router Overview](https://tanstack.com/router/latest/docs/framework/react/overview). Routing, loaders e integración con cachés/SSR.
-[^query]: TanStack, [Query Overview](https://tanstack.com/query/latest/docs/framework/react/overview). Consulta, caché y sincronización del estado del servidor.
-[^turbo]: Turborepo, [Structuring a repository](https://turborepo.com/docs/crafting-your-repository/structuring-a-repository). Workspaces, `apps`/`packages`, dependencias y exports; la consulta redirigió a documentación en `turborepo.dev`.
-[^node-releases]: Node.js, [Node.js Releases](https://nodejs.org/en/about/previous-releases). Estado LTS de Node 24 para la toolchain.
-[^vite]: Vite, [Getting Started](https://vite.dev/guide/). Rol de build/dev server y requisitos de Node.
-[^power]: NASA POWER, [API Overview](https://power.larc.nasa.gov/docs/services/api/). API REST, categorías temporales, respuesta variable y errores `429`.
-[^hls]: NASA GSFC, [Harmonized Landsat and Sentinel-2](https://hls.gsfc.nasa.gov/). Identidad y alcance del producto de reflectancia superficial; distinto de streaming audiovisual.
-[^ai-source]: TanStack, repositorio oficial `TanStack/ai`: [`packages/ai-openai/package.json`](https://github.com/TanStack/ai/blob/main/packages/ai-openai/package.json) y [`src/adapters/text.ts`](https://github.com/TanStack/ai/blob/main/packages/ai-openai/src/adapters/text.ts). Dependencia del SDK OpenAI, adaptador Responses y factorías explícita/por entorno; rama viva consultada al corte indicado, no versión fijada para Agrover.
-[^cors]: Cloudflare, [CORS header proxy](https://developers.cloudflare.com/workers/examples/cors-header-proxy/). Ejemplo oficial de cabeceras, respuesta al navegador y preflight; no constituye por sí solo un modelo de autorización.
+[^assets]: Cloudflare, [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/). Static/full-stack applications, assets-first, binding, SPA fallback and `run_worker_first`.
+[^pages]: Cloudflare, [Migrate from Pages to Workers](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/). Workers capabilities, Pages/Workers matrix and recommendation for DO integration with Workers.
+[^do-ws]: Cloudflare, [Use WebSockets in Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). Recommended Hibernation API, attachments, outgoing connections and disconnection during updates.
+[^do-storage]: Cloudflare, [SQLite-backed Durable Object Storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/). Private/transactional storage, gates, alarms and precision/failover.
+[^alarms]: Cloudflare, [Durable Objects Alarms](https://developers.cloudflare.com/durable-objects/api/alarms/). One alarm, at-least-once, six retries and constructor precautions.
+[^do-lifecycle]: Cloudflare, [Lifecycle of a Durable Object](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/). Hibernation, timers/I/O, memory loss and restarts without shutdown hooks.
+[^do-memory]: Cloudflare, [In-memory state in a Durable Object](https://developers.cloudflare.com/durable-objects/reference/in-memory-state/). Active instance per identity, rehydration and nondurable memory.
+[^d1-api]: Cloudflare, [D1 Database binding API](https://developers.cloudflare.com/d1/worker-api/d1-database/). `prepare`, `batch` transactions, Sessions and bookmarks.
+[^d1-replication]: Cloudflare, [D1 Global read replication](https://developers.cloudflare.com/d1/best-practices/read-replication/). Primary, asynchronous replicas, sequential consistency and `first-primary`.
+[^d1-limits]: Cloudflare, [D1 Limits](https://developers.cloudflare.com/d1/platform/limits/). Per-database/row size, query duration and per-instance processing.
+[^drizzle]: Drizzle Team, [Drizzle ORM: Cloudflare D1](https://orm.drizzle.team/docs/connect-cloudflare-d1) and [Get Started with Drizzle and D1](https://orm.drizzle.team/docs/get-started/d1-new). `drizzle-orm/d1` adapter, `sqlite-core` schemas and `sqlite` dialect; tooling configuration differs from the runtime binding.
+[^r2]: Cloudflare, [Use R2 from Workers](https://developers.cloudflare.com/r2/api/workers/workers-api-usage/). Binding, operations, range reads and access authorization.
+[^asset-limits]: Cloudflare, [Static Assets: Billing and Limitations](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). HTTP-range restriction and video considerations.
+[^realtime]: Cloudflare, [Cloudflare Realtime](https://developers.cloudflare.com/realtime/). RealtimeKit, SFU, TURN, media and DataChannels.
+[^stream]: Cloudflare, [Cloudflare Stream](https://developers.cloudflare.com/stream/). Storage, encoding and adaptive audiovisual delivery.
+[^services]: Cloudflare, [Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/). Private access, RPC/HTTP, same account, independent deployment, cancellation and Access context.
+[^services-http]: Cloudflare, [HTTP Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/). `Request`/`Response` semantics, absolute URL and body/cancellation handling.
+[^custom-domains]: Cloudflare, [Workers Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Multiple hostnames, DNS/TLS, exact matching and same-zone fetch.
+[^routes]: Cloudflare, [Workers Routes](https://developers.cloudflare.com/workers/configuration/routing/routes/). Patterns, precedence, origin and proxied-DNS requirement.
+[^workers-dev]: Cloudflare, [workers.dev](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/). Public surface and distinction from version/preview URLs.
+[^secrets]: Cloudflare, [Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/). Secret bindings and access through `env`.
+[^node-compat]: Cloudflare, [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/). Date-based compatibility, partial implementation, polyfills and stubs.
+[^limits]: Cloudflare, [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/). CPU/memory, connection duration, `waitUntil` and Static Assets file limit.
+[^vite-plugin]: Cloudflare, [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/). Local `workerd` runtime, SPA/full-stack/multi-Worker and stable v1/beta v2 distinction.
+[^start-guide]: Cloudflare, [TanStack Start on Workers](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/). Official Vite integration, entrypoints, SSR/server functions, DO and bindings.
+[^ai-overview]: TanStack, [TanStack AI Overview](https://tanstack.com/ai/latest/docs/getting-started/overview). Core, adapters, client/server separation and hosts.
+[^ai-openai]: TanStack, [OpenAI adapter](https://tanstack.com/ai/latest/docs/adapters/openai). Server key/explicit factory, chat calls and SSE transport. The integration is consulted; its model catalog is not adopted.
+[^ai-tools]: TanStack, [Tools](https://tanstack.com/ai/latest/docs/tools/tools). Server/client tools, schemas and execution.
+[^ai-persistence]: TanStack, [Persistence Overview](https://tanstack.com/ai/latest/docs/persistence/overview). Server persistence, adapters and differences between memory, transcript and recoverable log.
+[^openai-sdk]: OpenAI, [openai-node: official README](https://github.com/openai/openai-node#requirements). Workers among supported runtimes, `fetch`, streaming and provider credentials kept out of the browser.
+[^agents]: Cloudflare, [Build Agents on Cloudflare](https://developers.cloudflare.com/agents/). Agents SDK relationship with DO, lifecycle and capabilities.
+[^router]: TanStack, [Router Overview](https://tanstack.com/router/latest/docs/framework/react/overview). Routing, loaders and cache/SSR integration.
+[^query]: TanStack, [Query Overview](https://tanstack.com/query/latest/docs/framework/react/overview). Server-state querying, caching and synchronization.
+[^turbo]: Turborepo, [Structuring a repository](https://turborepo.com/docs/crafting-your-repository/structuring-a-repository). Workspaces, `apps`/`packages`, dependencies and exports; the query redirected to documentation at `turborepo.dev`.
+[^node-releases]: Node.js, [Node.js Releases](https://nodejs.org/en/about/previous-releases). Node 24 LTS status for the toolchain.
+[^vite]: Vite, [Getting Started](https://vite.dev/guide/). Build/dev-server role and Node requirements.
+[^power]: NASA POWER, [API Overview](https://power.larc.nasa.gov/docs/services/api/). REST API, temporal categories, variable response and `429` errors.
+[^hls]: NASA GSFC, [Harmonized Landsat and Sentinel-2](https://hls.gsfc.nasa.gov/). Surface-reflectance product identity and scope; distinct from audiovisual streaming.
+[^ai-source]: TanStack, official `TanStack/ai` repository: [`packages/ai-openai/package.json`](https://github.com/TanStack/ai/blob/main/packages/ai-openai/package.json) and [`src/adapters/text.ts`](https://github.com/TanStack/ai/blob/main/packages/ai-openai/src/adapters/text.ts). OpenAI SDK dependency, Responses adapter and explicit/environment-based factories; live branch consulted at the stated cutoff, not a pinned Agrover version.
+[^cors]: Cloudflare, [CORS header proxy](https://developers.cloudflare.com/workers/examples/cors-header-proxy/). Official example of headers, browser response and preflight; not an authorization model by itself.

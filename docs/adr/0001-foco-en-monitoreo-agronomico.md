@@ -1,15 +1,15 @@
-# Mantener Agrover centrado en el monitoreo agronómico
+# Keep Agrover focused on agronomic monitoring
 
-Estado: aceptado por el usuario en la ronda 1 del grilling.
+Status: accepted by the user in grilling round 1.
 
-Agrover se centra en ampliar la capacidad del ingeniero agrónomo para monitorear tempranamente plagas o sus daños mediante rovers y evidencia visual revisable. Aunque Field Shift propone explorar rotaciones de cultivos, elegimos conservar el problema de monitoreo que sostiene la propuesta de valor y evaluar las integraciones NASA por su contribución a ese objetivo, en lugar de ampliar implícitamente el producto hacia recomendaciones de rotación.
+Agrover focuses on expanding the agronomist's capacity for early monitoring of pests or their damage through rovers and reviewable visual evidence. Although Field Shift proposes exploring crop rotations, we chose to retain the monitoring problem that underpins the value proposition and evaluate NASA integrations by their contribution to that objective, rather than implicitly expanding the product into rotation recommendations.
 
-## Consecuencias
+## Consequences
 
-- El encuadre de la propuesta en la hackathon sigue pendiente de resolver con la organización; usar datos NASA no demuestra por sí solo cumplimiento de la consigna de Field Shift.
-- Posteriormente se aceptó POWER real como contexto de la demo en ADR-0009; HLS queda para una etapa posterior. La necesidad de conservar estas integraciones en el servicio comercial debe justificarse por su valor agronómico.
-- La validación de hallazgos y las decisiones de intervención corresponden al ingeniero agrónomo.
-- El flujo permite al agrónomo revisar un hallazgo con su imagen, ubicación y mediciones asociadas y decidir si requiere seguimiento o una intervención en campo. La propuesta inicial de solicitar observaciones adicionales durante la misión se pospuso en la ronda 5 por su complejidad operativa; el alcance vigente se precisa en ADR-0004.
-- La incorporación de imágenes, sensores o fuentes externas se evalúa por el valor que aporta a una decisión concreta del agrónomo; acumular parámetros o mostrarlos con mayor frecuencia no demuestra por sí solo ese valor. El equipo busca disponer de información útil durante el recorrido, pero las acciones y los plazos de actualización todavía deben definirse.
-- Cambiar el foco hacia recomendaciones de rotación requerirá una decisión explícita que reabra este alcance.
-- El stack tecnológico se elegirá al final del grilling, a partir de las decisiones arquitectónicas derivadas del caso de uso y la operación.
+- How the proposal fits the hackathon remains to be resolved with the organizers; using NASA data does not by itself demonstrate compliance with the Field Shift challenge.
+- Real POWER data was subsequently accepted as demo context in ADR-0009; HLS remains for a later stage. Retaining these integrations in the commercial service must be justified by their agronomic value.
+- The agronomist is responsible for validating findings and making intervention decisions.
+- The workflow allows the agronomist to review a finding with its image, location, and associated measurements and decide whether it requires follow-up or field intervention. The initial proposal to request additional observations during the mission was postponed in round 5 because of its operational complexity; ADR-0004 specifies the current scope.
+- Adding images, sensors, or external sources is evaluated by the value they bring to a specific agronomist decision; accumulating parameters or displaying them more frequently does not by itself demonstrate that value. The team aims to provide useful information during the route, but the actions and update intervals still need to be defined.
+- Shifting the focus to rotation recommendations will require an explicit decision to reopen this scope.
+- The technology stack will be chosen at the end of the grilling, based on architectural decisions derived from the use case and operations.

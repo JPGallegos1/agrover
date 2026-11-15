@@ -1,9 +1,9 @@
 import { defineConfig } from 'drizzle-kit';
 
 /**
- * Generación local de migraciones SQL (dialect SQLite).
- * Para push/migrate remoto vía D1 HTTP hacen falta CLOUDFLARE_ACCOUNT_ID,
- * CLOUDFLARE_DATABASE_ID y CLOUDFLARE_D1_TOKEN (nunca commitear secretos).
+ * Generate SQL migrations locally (SQLite dialect).
+ * Remote push/migrate over D1 HTTP requires CLOUDFLARE_ACCOUNT_ID,
+ * CLOUDFLARE_DATABASE_ID and CLOUDFLARE_D1_TOKEN (never commit secrets).
  */
 export default defineConfig({
   schema: './src/schema.ts',

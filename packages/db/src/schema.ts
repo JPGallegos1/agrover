@@ -1,10 +1,10 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /**
- * Esqueleto mínimo alineado con ADR-0010 / issue #3:
- * D1 guarda registros canónicos de ejecuciones, observaciones, eventos,
- * hallazgos y conversaciones. Columnas detalladas se ampliarán al implementar
- * el dominio; aquí sólo se fijan identidades y vínculos básicos.
+ * Minimal scaffold aligned with ADR-0010 / issue #3:
+ * D1 stores canonical mission runs, observations, events, findings and
+ * conversations. Detailed columns will be added during domain implementation;
+ * this scaffold establishes only identities and basic relationships.
  */
 
 export const missionRuns = sqliteTable('mission_runs', {

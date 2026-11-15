@@ -2,42 +2,42 @@
 status: accepted
 ---
 
-# Cloudflare con monorepo y RoVertito interno a la API
+# Cloudflare with a monorepo and RoVertito internal to the API
 
-Elegimos Cloudflare, Turborepo, Vite y el stack TanStack, en lugar de la propuesta inicial de PostgreSQL y una aplicación Node desplegada. La arquitectura utiliza Workers, D1, un Durable Object por ejecución y R2 para archivos, conservando RoVertito como módulo de servidor dentro de la API, sin un subdominio ni servicio propio inicial.
+We chose Cloudflare, Turborepo, Vite, and the TanStack stack instead of the initial proposal of PostgreSQL and a deployed Node application. The architecture uses Workers, D1, one Durable Object per run, and R2 for files, keeping RoVertito as a server module within the API, initially without its own subdomain or service.
 
-**Aceptación:** confirmada por el usuario en Q1 del cierre ajustado de la ronda 12. Este ADR registra la decisión; la infraestructura todavía no fue provisionada ni desplegada.
+**Acceptance:** confirmed by the user in Q1 of the revised wrap-up of round 12. This ADR records the decision; the infrastructure has not yet been provisioned or deployed.
 
-## Superficies acordadas
+## Agreed application surfaces
 
-| Hostname | Función | Publicación acordada |
+| Hostname | Function | Agreed deployment |
 |---|---|---|
-| `agrover.ar` | Landing y video demostrativo | Worker + Static Assets, contenido estático/prerenderizado |
-| `dash.agrover.ar` | Dashboard y canal WhatsApp simulado | Vite + React + TanStack Router/Query sobre Worker + Static Assets |
-| `api.agrover.ar` | Datos, simulación, conversaciones, IA y POWER | Worker de API que exporta el coordinador Durable Object |
+| `agrover.ar` | Landing page and demonstration video | Worker + Static Assets, static/prerendered content |
+| `dash.agrover.ar` | Dashboard and simulated WhatsApp channel | Vite + React + TanStack Router/Query on Worker + Static Assets |
+| `api.agrover.ar` | Data, simulation, conversations, AI, and POWER | API Worker exporting the Durable Object coordinator |
 
-El dashboard será una SPA porque la API ya tiene una separación explícita y no hay una necesidad actual identificada de SSR para esa interfaz. TanStack Start sigue siendo compatible con Cloudflare y TanStack AI, pero no se adopta inicialmente. El proveedor de la inferencia es OpenAI, con `gpt-6-luna` como modelo inicial configurable según ADR-0007.
+The dashboard will be an SPA because the API already has an explicit separation and there is no currently identified need for SSR in that interface. TanStack Start remains compatible with Cloudflare and TanStack AI, but is not initially adopted. The inference provider is OpenAI, with `gpt-6-luna` as the configurable initial model under ADR-0007.
 
-## Responsabilidades acordadas
+## Agreed responsibilities
 
-- **D1:** registros canónicos de ejecuciones, observaciones, eventos, hallazgos y conversaciones, con esquemas SQLite y Drizzle mediante su adaptador D1. Es la persistencia compartida que respalda la fuente de verdad de la plataforma del dashboard.
-- **Durable Object por ejecución:** coordina el avance del simulador y la difusión de novedades por WebSocket. Su estado operativo no crea otro historial editable independiente de D1; las novedades persistidas se publican después de confirmar su registro y pueden recuperarse desde el historial.
-- **R2:** archivos de evidencia y, cuando corresponda, el video del pitch, con referencias/metadatos en D1. Los recursos pequeños del build pueden seguir en Static Assets.
-- **WebSockets de Workers/DO:** novedades de misión. HTTP/SSE sirve para respuestas de IA en streaming. No se requiere RealtimeKit, SFU ni una integración audiovisual para este alcance.
-- **RoVertito:** paquete privado de servidor, compuesto por la API con TanStack AI, el adaptador OpenAI y herramientas que consulten los mismos datos canónicos. La interfaz del chat está en el frontend; credenciales, acceso a datos y llamadas al proveedor permanecen en servidor.
-- **NASA POWER:** integración real de contexto conforme a ADR-0009.
+- **D1:** canonical records of runs, observations, events, findings, and conversations, using SQLite schemas and Drizzle through its D1 adapter. This is the shared persistence backing the dashboard platform's source of truth.
+- **Durable Object per run:** coordinates simulator progress and broadcasts updates over WebSocket. Its operational state does not create another editable history independent of D1; persisted updates are published after their recording is confirmed and can be retrieved from history.
+- **R2:** evidence files and, where appropriate, the pitch video, with references/metadata in D1. Small build assets can remain in Static Assets.
+- **Workers/DO WebSockets:** mission updates. HTTP/SSE serves streaming AI responses. RealtimeKit, an SFU, and audiovisual integration are not required for this scope.
+- **RoVertito:** private server package integrated by the API, using TanStack AI, the OpenAI adapter, and tools querying the same canonical data. The chat interface is in the frontend; credentials, data access, and provider calls remain on the server.
+- **NASA POWER:** real context integration in accordance with ADR-0009.
 
-Cloudflare Workers no es un servidor Node.js 24 completo; Node 24 se mantiene como herramienta local/CI cuando sea compatible con las versiones fijadas. La combinación concreta debe verificarse en `workerd` al implementar.
+Cloudflare Workers is not a full Node.js 24 server; Node 24 remains a local/CI tool where compatible with the pinned versions. The concrete combination must be verified in `workerd` during implementation.
 
-## Capa agéntica y dominios
+## Agentic layer and domains
 
-Un paquete independiente de código no exige un Worker ni un dominio propio. Inicialmente, la API puede importar RoVertito y exponer una ruta de consulta, por ejemplo `/ai/chat`, sin una llamada HTTP a otro servicio.
+A separate code package does not require its own Worker or domain. Initially, the API can import RoVertito and expose a query route, for example `/ai/chat`, without an HTTP call to another service.
 
-Si aparecen requisitos de despliegue, ciclo de vida o responsabilidad operativa independientes, se puede extraer RoVertito a otro Worker y consumirlo mediante un Service Binding privado; eso tampoco obliga a publicar `agent.agrover.ar`. Un dominio público sólo tendría sentido si la capa se ofrece como superficie accesible por sí misma.
+If independent deployment, lifecycle, or operational responsibility requirements arise, RoVertito can be extracted into another Worker and accessed through a private Service Binding; this does not require publishing `agent.agrover.ar` either. A public domain would only make sense if the layer were offered as an independently accessible surface.
 
-El canal WhatsApp simulado vive en la aplicación de demo y no requiere un dominio, webhook real o proveedor de WhatsApp.
+The simulated WhatsApp channel lives in the demo application and does not require a domain, real webhook, or WhatsApp provider.
 
-## Organización del repositorio
+## Repository structure
 
 ```text
 apps/
@@ -45,18 +45,18 @@ apps/
   dashboard/
   api/
 packages/
-  contracts/     contratos públicos de API/eventos
-  db/            esquema y consultas D1, sólo servidor
-  rovertito/     composición IA y herramientas, sólo servidor
+  contracts/     public API/event contracts
+  db/            D1 schema and queries, server-only
+  rovertito/     AI composition and tools, server-only
 ```
 
-Esta es la organización mínima derivada de la separación aceptada; todavía no es un scaffold creado. Turborepo coordina los paquetes y sus tareas; no transforma cada paquete en un microservicio. El monorepo conserva un único glosario de negocio mientras las aplicaciones compartan el dominio de Agrover; los detalles reversibles de organización pueden ajustarse al implementar.
+This is the minimal structure derived from the accepted separation; it has not yet been scaffolded. Turborepo coordinates packages and their tasks; it does not turn each package into a microservice. The monorepo retains a single business glossary as long as the applications share Agrover's domain; reversible organizational details may be adjusted during implementation.
 
-## Límites relevantes para implementar
+## Relevant implementation constraints
 
-Las alarmas DO no garantizan un tick exacto y pueden repetirse o retrasarse. El progreso simulado debe poder reconstruirse y recuperarse; tampoco hay una transacción única que abarque D1, storage del DO y un envío WebSocket. Estas restricciones se desarrollan en la investigación técnica, sin imponer ahora una plataforma adicional de colas o jobs.
+DO alarms do not guarantee an exact tick and may repeat or be delayed. Simulated progress must be reconstructable and recoverable; there is also no single transaction spanning D1, DO storage, and a WebSocket send. These constraints are developed in the technical research, without imposing an additional queue or job platform at this stage.
 
-## Evidencia
+## Evidence
 
-- [Arquitectura Cloudflare, subdominios y fuentes primarias](../research/arquitectura-cloudflare-y-subdominios.md).
-- [Verificación de gpt-6-luna y compatibilidad documental con TanStack AI](../research/verificacion-gpt-6-luna.md).
+- [Cloudflare architecture, subdomains, and primary sources](../research/arquitectura-cloudflare-y-subdominios.md).
+- [gpt-6-luna verification and documented compatibility with TanStack AI](../research/verificacion-gpt-6-luna.md).

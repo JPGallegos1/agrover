@@ -1,17 +1,17 @@
-# Compartir el estado del dashboard, conservar ejecuciones e invocar IA por necesidad
+# Share dashboard state, retain runs, and invoke AI as needed
 
-Estado: aceptado por el usuario en Q1, Q2 y Q3 de la ronda 11.
+Status: accepted by the user in Q1, Q2, and Q3 of round 11.
 
-La fuente de verdad de la misión vive en la plataforma del dashboard; el agente integrado y el canal WhatsApp simulado consultan esos mismos registros, sin mantener versiones independientes de los datos. Se conservan las ejecuciones, observaciones, eventos y conversaciones para revisar el historial y recuperar el estado al recargar la aplicación, con un reinicio explícito que distinga cada ejecución.
+The mission's source of truth lives in the dashboard platform; the integrated agent and the simulated WhatsApp channel query those same records without maintaining independent versions of the data. Runs, observations, events, and conversations are retained to review history and restore state when the application is reloaded, with an explicit restart that distinguishes each run.
 
-## Invocación de IA
+## AI invocation
 
-La IA se invoca ante consultas del usuario y eventos relevantes, como hallazgos o contingencias del escenario; las actualizaciones rutinarias de posición, batería y sensores se muestran sin una llamada al modelo por cada lectura. Esta decisión concentra el gasto y el análisis en interacciones de valor, conservando el seguimiento temporal de la misión.
+AI is invoked for user queries and relevant events, such as scenario findings or incidents; routine position, battery, and sensor updates are displayed without a model call for each reading. This decision concentrates spending and analysis on valuable interactions while retaining mission tracking over time.
 
-## Consecuencias
+## Consequences
 
-- Las respuestas del asistente y los mensajes del canal simulado deben ser consistentes con la ejecución y los registros que muestra el dashboard.
-- Las conversaciones no reemplazan los registros canónicos de la misión ni se convierten en una fuente alternativa de mediciones.
-- Cada reinicio distingue una ejecución nueva del historial anterior; las consultas deben utilizar el contexto de la ejecución pertinente.
-- El cierre del stack en ADR-0010 establece D1 con Drizzle como persistencia canónica, DO como coordinador y WebSockets para novedades de misión; las respuestas de IA utilizan HTTP/SSE. Las interfaces concretas se implementarán sobre esa separación.
-- El plazo de retención del historial no se ha establecido: persistir no implica conservar indefinidamente.
+- Assistant responses and simulated channel messages must be consistent with the run and records displayed by the dashboard.
+- Conversations do not replace canonical mission records or become an alternative source of measurements.
+- Each restart distinguishes a new run from the previous history; queries must use the context of the relevant run.
+- The stack finalized in ADR-0010 establishes D1 with Drizzle as canonical persistence, a DO as coordinator, and WebSockets for mission updates; AI responses use HTTP/SSE. Concrete interfaces will be implemented along that separation.
+- The history retention period has not been established: persistence does not imply indefinite retention.

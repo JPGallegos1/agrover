@@ -1,4 +1,4 @@
-/** Orígenes permitidos para CORS (dashboard). Configurable por env. */
+/** Allowed CORS origins (dashboard), configurable through the environment. */
 
 export function getAllowedOrigin(env: Env, requestOrigin: string | null): string | null {
   const configured = env.DASHBOARD_ORIGIN?.split(',').map((origin) => origin.trim()) ?? [];

@@ -1,85 +1,85 @@
 # Agrover
 
-Servicio con alcance multicultivo de monitoreo temprano de plagas o sus daños mediante rovers terrestres, orientado a ampliar la capacidad del ingeniero agrónomo. La evidencia recogida sirve de apoyo a su validación y a sus decisiones de intervención.
+A multi-crop service for early monitoring of pests or their damage using ground rovers, designed to expand the agronomist's capacity. The evidence collected supports the agronomist's validation and intervention decisions.
 
-## Lenguaje
+## Language
 
 **Agrover**:
-Servicio de monitoreo que combina una flota de rovers terrestres, asistencia de análisis y evidencia visual georreferenciada para el ingeniero agrónomo.
-_Evitar_: Usar Agrover como nombre de un vehículo individual o de la IA.
+Monitoring service that combines a fleet of ground rovers, analysis assistance, and georeferenced visual evidence for the agronomist.
+_Avoid_: Using Agrover as the name of an individual vehicle or the AI.
 
 **T.A.T.U.**:
-Nombre de cada rover terrestre de la flota de Agrover que recoge muestras visuales en sectores transitables del cultivo.
-_Evitar_: Usar T.A.T.U. para referirse al servicio completo o al asistente de análisis.
+Name of each ground rover in Agrover's fleet that collects visual samples in accessible areas of the crop.
+_Avoid_: Using T.A.T.U. to refer to the entire service or the analysis assistant.
 
 **RoVertito**:
-Nombre de la IA de Agrover que asiste con el análisis de las observaciones y la priorización de alertas para su revisión agronómica.
-_Evitar_: Usar RoVertito como nombre del vehículo o como sinónimo de la decisión del agrónomo.
+Name of Agrover's AI, which assists with observation analysis and alert prioritization for agronomic review.
+_Avoid_: Using RoVertito as the vehicle's name or as a synonym for the agronomist's decision.
 
-**Ingeniero agrónomo**:
-Profesional que define qué observar, supervisa la misión de monitoreo, valida los hallazgos y decide si corresponde intervenir.
-_Evitar_: Confundirlo con el productor comprador o asignarle por defecto la operación técnica de la flota.
+**Agronomist (ingeniero agrónomo)**:
+Professional who defines what to observe, supervises the monitoring mission, validates findings, and decides whether intervention is warranted.
+_Avoid_: Confusing this role with the grower purchasing the service or assigning technical fleet operations to it by default.
 
-**Evidencia visual georreferenciada**:
-Registro visual de una observación del cultivo asociado a su ubicación, disponible para la revisión del ingeniero agrónomo.
-_Evitar_: Usar evidencia como sinónimo de diagnóstico confirmado.
+**Georeferenced visual evidence (evidencia visual georreferenciada)**:
+Visual record of a crop observation linked to its location, available for review by the agronomist.
+_Avoid_: Using evidence as a synonym for a confirmed diagnosis.
 
-**Monitoreo temprano**:
-Observación del cultivo orientada a reconocer indicios de plagas o daños mientras una decisión agronómica todavía puede resultar útil.
-_Evitar_: Usarlo como promesa de detección anterior al daño o de eficacia ya demostrada.
+**Early monitoring (monitoreo temprano)**:
+Crop observation aimed at recognizing signs of pests or damage while an agronomic decision can still be useful.
+_Avoid_: Using it as a promise of detection before damage occurs or of effectiveness already demonstrated.
 
-**Multicultivo**:
-Alcance de Agrover orientado a operar en distintos cultivos, en etapas compatibles con la circulación del rover y el objetivo agronómico de la inspección.
-_Evitar_: Usarlo como garantía de que un protocolo o un detector ya funciona en todos los cultivos.
+**Multi-crop (multicultivo)**:
+Agrover's scope of operating across different crops, at stages compatible with rover movement and the inspection's agronomic objective.
+_Avoid_: Using it as a guarantee that a protocol or detector already works across all crops.
 
-**Escenario de monitoreo**:
-Combinación de cultivo, hallazgo buscado y estadio en la que se evalúa una inspección de Agrover.
-_Evitar_: Usar sólo el nombre de un cultivo como si definiera por sí mismo qué se observa y cuándo.
+**Monitoring scenario (escenario de monitoreo)**:
+Combination of crop, target finding, and growth stage in which an Agrover inspection is evaluated.
+_Avoid_: Using a crop name alone as though it defined what is observed and when.
 
-**Información accionable para el agrónomo**:
-Evidencia visual o mediciones interpretables que aportan a una decisión concreta del ingeniero agrónomo dentro de la ventana en que esa decisión resulta útil.
-_Evitar_: Equiparar cantidad de datos, puntaje automático o actualización frecuente con valor agronómico demostrado.
+**Actionable information for the agronomist (información accionable para el agrónomo)**:
+Visual evidence or interpretable measurements that contribute to a specific agronomist decision within the window in which that decision is useful.
+_Avoid_: Equating data volume, automated scores, or frequent updates with demonstrated agronomic value.
 
-**Solicitud de observación adicional**:
-Pedido del ingeniero agrónomo para completar la evidencia de un hallazgo durante una misión de monitoreo.
-_Evitar_: Equipararla automáticamente con teleoperar el vehículo o aplicar un tratamiento al cultivo.
+**Additional observation request (solicitud de observación adicional)**:
+Request from the agronomist to complete the evidence for a finding during a monitoring mission.
+_Avoid_: Automatically equating it with teleoperating the vehicle or applying a treatment to the crop.
 
-**Operación técnica de la flota**:
-Responsabilidad de Agrover por el despliegue, mantenimiento, recuperación y resolución de contingencias técnicas de los T.A.T.U.
-_Evitar_: Confundirla con la definición de objetivos agronómicos o la validación de hallazgos.
+**Technical fleet operations (operación técnica de la flota)**:
+Agrover's responsibility for deploying, maintaining, and recovering the T.A.T.U. rovers and resolving their technical incidents.
+_Avoid_: Confusing it with defining agronomic objectives or validating findings.
 
-**Contingencia técnica**:
-Situación que requiere atención operativa sobre el vehículo o su capacidad de completar la misión, como un atasco, una falla o un problema de batería.
-_Evitar_: Usarla como sinónimo de hallazgo agronómico.
+**Technical incident (contingencia técnica)**:
+Situation requiring operational attention to the vehicle or its ability to complete the mission, such as getting stuck, a malfunction, or a battery problem.
+_Avoid_: Using it as a synonym for an agronomic finding.
 
-**Hallazgo**:
-Observación de interés agronómico que reúne evidencia visual, ubicación, momento, rover de origen, motivo de alerta y las mediciones asociadas disponibles para revisión.
-_Evitar_: Usarlo como sinónimo de plaga confirmada o asumir que todas sus mediciones son simultáneas y válidas.
+**Finding (hallazgo)**:
+Observation of agronomic interest that brings together visual evidence, location, time, source rover, alert reason, and associated measurements available for review.
+_Avoid_: Using it as a synonym for a confirmed pest or assuming all its measurements are simultaneous and valid.
 
-**Supervisión por excepciones**:
-Modalidad en la que el agrónomo recibe avisos de hallazgos que requieren revisión y puede consultar el estado de la misión sin observar continuamente todo el recorrido.
-_Evitar_: Equipararla con ausencia de supervisión o con diagnóstico automático.
+**Supervision by exception (supervisión por excepciones)**:
+Approach in which the agronomist receives notifications of findings requiring review and can check mission status without continuously watching the entire route.
+_Avoid_: Equating it with an absence of supervision or with automated diagnosis.
 
-**Última ubicación conocida**:
-Posición más reciente recibida de un T.A.T.U., asociada al momento en que se obtuvo.
-_Evitar_: Presentarla como posición actual cuando no se dispone de información reciente que lo respalde.
+**Last known location (última ubicación conocida)**:
+Most recent position received from a T.A.T.U., associated with the time it was obtained.
+_Avoid_: Presenting it as the current position without recent information to support that claim.
 
-**Indicio de daño visible**:
-Alteración observable en la planta que se señala para revisión agronómica, sin atribuir por sí sola una especie causante.
-_Evitar_: Equipararlo con plaga identificada, infestación activa confirmada o diagnóstico de la causa.
+**Sign of visible damage (indicio de daño visible)**:
+Observable change in the plant flagged for agronomic review, which does not by itself identify a causative species.
+_Avoid_: Equating it with an identified pest, a confirmed active infestation, or a diagnosis of the cause.
 
-**Demostración simulada de Agrover**:
-Representación del funcionamiento propuesto mediante un modelo 3D, un video de actuación del rover en el campo y datos de misión que pueden simularse para explorar la interacción con el servicio.
-_Evitar_: Presentarla como una prueba de rover físico, autonomía en campo o eficacia agronómica demostrada.
+**Simulated Agrover demo (demostración simulada de Agrover)**:
+Representation of the proposed operation through a 3D model, a video showing how the rover would act in the field, and mission data that can be simulated to explore interaction with the service.
+_Avoid_: Presenting it as a physical rover test, field autonomy, or demonstrated agronomic effectiveness.
 
-**Simulación de misión**:
-Reproducción temporal, coherente y reiniciable de un recorrido y sus observaciones, estados y eventos para explorar el funcionamiento de Agrover.
-_Evitar_: Confundirla con el video demostrativo del rover o con una misión ejecutada en campo.
+**Mission simulation (simulación de misión)**:
+Coherent, restartable playback over time of a route and its observations, states, and events to explore Agrover's operation.
+_Avoid_: Confusing it with the rover demonstration video or with a mission executed in the field.
 
-**Canal WhatsApp simulado**:
-Representación demostrativa del intercambio de avisos y consultas sobre la misión mediante una experiencia de mensajería tipo WhatsApp.
-_Evitar_: Presentarlo como mensajes recibidos o entregados mediante un número o una integración real de WhatsApp.
+**Simulated WhatsApp channel (canal WhatsApp simulado)**:
+Demonstration of mission-related notifications and queries through a WhatsApp-like messaging experience.
+_Avoid_: Presenting it as messages received or delivered through a real WhatsApp number or integration.
 
-**Ejecución de misión**:
-Instancia concreta de una misión, con su recorrido temporal, observaciones, eventos e historial propios.
-_Evitar_: Mezclar los registros de ejecuciones distintas al reiniciar una simulación o consultar sus resultados.
+**Mission run (ejecución de misión)**:
+Specific instance of a mission, with its own route over time, observations, events, and history.
+_Avoid_: Mixing records from different runs when restarting a simulation or querying its results.

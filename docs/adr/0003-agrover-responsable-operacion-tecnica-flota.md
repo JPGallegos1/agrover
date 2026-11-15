@@ -1,13 +1,13 @@
-# Agrover asume la operación técnica de la flota
+# Agrover takes responsibility for technical fleet operations
 
-Estado: aceptado por el usuario en la ronda 4 del grilling.
+Status: accepted by the user in grilling round 4.
 
-Agrover es responsable del despliegue, mantenimiento, recuperación y resolución de contingencias técnicas de los T.A.T.U., mientras el ingeniero agrónomo define los objetivos de observación y valida los resultados. Elegimos esta distribución para sostener el monitoreo como servicio y evitar trasladar al agrónomo o al productor la obligación de comprar, mantener o resolver técnicamente la flota.
+Agrover is responsible for deploying, maintaining, and recovering the T.A.T.U. rovers and resolving their technical incidents, while the agronomist defines observation objectives and validates results. We chose this allocation to sustain monitoring as a service and avoid passing the obligation to purchase, maintain, or troubleshoot the fleet on to the agronomist or grower.
 
-## Consecuencias
+## Consequences
 
-- Los costos, recursos y tiempos de operación técnica forman parte de la viabilidad del servicio de Agrover.
-- Una solicitud agronómica de observación adicional se distingue de una contingencia técnica del vehículo.
-- Según Q2 de la ronda 7, los hallazgos agronómicos se dirigen al agrónomo y las contingencias técnicas al responsable operativo de Agrover. El agrónomo ve sus efectos sobre el servicio cuando corresponde, como un recorrido incompleto y el sector pendiente de inspección; una persona puede desempeñar ambos roles.
-- La cantidad de operadores, presencia en campo, posibles tercerizaciones y procedimientos de contingencia permanecen abiertos.
-- Esta responsabilidad no determina por sí sola la autonomía del rover, su teleoperación ni las funciones del dashboard. El objetivo de continuar una misión predefinida durante un corte de conectividad se acordó posteriormente en ADR-0005.
+- The costs, resources, and time required for technical operations are part of the viability of Agrover's service.
+- An agronomic request for additional observation is distinct from a vehicle technical incident.
+- Under Q2 of round 7, agronomic findings are directed to the agronomist and technical incidents to Agrover's operations lead. The agronomist sees their effects on the service when relevant, such as an incomplete route and the area still awaiting inspection; one person may fill both roles.
+- The number of operators, field presence, potential outsourcing, and incident procedures remain open.
+- This responsibility does not by itself determine rover autonomy, teleoperation, or dashboard features. The objective of continuing a predefined mission during a connectivity outage was subsequently agreed in ADR-0005.

@@ -1,49 +1,49 @@
-# Verificación técnica para cerrar el stack de Agrover
+# Technical verification to finalize Agrover's stack
 
-Consulta: **2026-11-15 UTC**. Investigación de solo lectura; todavía no hay paquetes instalados ni una aplicación implementada. Este informe sustenta recomendaciones, no registra la aceptación de un stack o de un modelo por el usuario.
+Consulted: **2026-11-15 UTC**. Read-only research; no packages have been installed and no application has been implemented yet. This report supports recommendations; it does not record the user's acceptance of a stack or model.
 
-**Actualización posterior:** el usuario planteó Cloudflare (Workers, Durable Objects, D1 y R2), Turborepo y Vite como infraestructura deseada. La propuesta de PostgreSQL y runtime Node desplegado de este informe no fue aceptada; el ajuste se estudia en [arquitectura-cloudflare-y-subdominios.md](arquitectura-cloudflare-y-subdominios.md). También se verificó [gpt-6-luna](verificacion-gpt-6-luna.md), con menor precio por token que mini; mini deja de ser la recomendación principal de modelo. Se conserva este documento como antecedente, no como stack acordado.
+**Subsequent update:** the user proposed Cloudflare (Workers, Durable Objects, D1 and R2), Turborepo and Vite as the desired infrastructure. This report's proposal for PostgreSQL and a deployed Node runtime was not accepted; the revision is investigated in [arquitectura-cloudflare-y-subdominios.md](arquitectura-cloudflare-y-subdominios.md). [gpt-6-luna](verificacion-gpt-6-luna.md) was also verified, with a lower per-token price than mini; mini is no longer the leading model recommendation. This document is retained as background, not as an agreed stack.
 
-## Restricciones acordadas
+## Agreed constraints
 
-Dashboard con misión simulada temporal y reiniciable, registros y conversaciones persistentes, IA real con TanStack AI y OpenAI, canal WhatsApp simulado y consulta real NASA POWER. La IA se invoca ante consultas y eventos relevantes, no por cada actualización rutinaria. El video 3D del pitch/landing es independiente de la aplicación.
+Dashboard with a time-based, restartable simulated mission, persistent records and conversations, real AI using TanStack AI and OpenAI, a simulated WhatsApp channel and a real NASA POWER query. AI is invoked for queries and relevant events, not for every routine update. The pitch/landing page's 3D video is independent of the application.
 
-## Compatibilidad verificada
+## Verified compatibility
 
-- TanStack AI tiene núcleo `@tanstack/ai` y adaptador oficial `@tanstack/ai-openai`; documenta streaming, herramientas y salidas estructuradas. Su documentación soporta tanto TanStack Start como Next.js. **Elegir TanStack AI no obliga a elegir Start ni React.** [T1–T3]
-- TanStack Start se declara estable y ofrece rutas, parámetros de búsqueda tipados, funciones/rutas de servidor y builds cliente/servidor. Es un candidato razonable para mantener dashboard y servicios de consulta en un proyecto, sin atribuirle una superioridad evaluada en Agrover. [T4]
-- El runtime local consultado mediante `node --version` es **v24.14.1**. El subagente verificó Node 22 mínimo en el SDK OpenAI actual y `>=22.12.0` en el manifiesto actual de React Start. Son referencias de documentación/manifiestos, no una combinación de versiones instalada y probada. [T5–T6]
+- TanStack AI has the `@tanstack/ai` core and official `@tanstack/ai-openai` adapter; it documents streaming, tools and structured outputs. Its documentation supports both TanStack Start and Next.js. **Choosing TanStack AI does not require choosing Start or React.** [T1–T3]
+- TanStack Start describes itself as stable and provides routes, typed search parameters, server functions/routes and client/server builds. It is a reasonable candidate for keeping the dashboard and query services in one project, without claiming superiority evaluated in Agrover. [T4]
+- The local runtime checked with `node --version` is **v24.14.1**. The subagent verified a Node 22 minimum in the current OpenAI SDK and `>=22.12.0` in the current React Start manifest. These are documentation/manifest references, not an installed and tested combination of versions. [T5–T6]
 
-## Modelo candidato: gpt-5.4-mini
+## Candidate model: gpt-5.4-mini
 
-La página oficial de OpenAI identifica `gpt-5.4-mini`, con entrada de texto/imagen, salida de texto, streaming, function calling y salidas estructuradas. Esto lo hace candidato para las consultas y análisis acordados, sin demostrar precisión ni latencia en Agrover. [O1]
+OpenAI's official page identifies `gpt-5.4-mini`, with text/image input, text output, streaming, function calling and structured outputs. This makes it a candidate for the agreed queries and analysis, without demonstrating accuracy or latency in Agrover. [O1]
 
-Precio publicado Standard de texto por millón de tokens: **USD 0,75 de entrada sin caché y USD 4,50 de salida**. [O1]
+Published Standard text price per million tokens: **USD 0.75 for uncached input and USD 4.50 for output**. [O1]
 
-Ejemplo meramente aritmético de 100 consultas de 2.000 tokens de entrada y 500 tokens de salida cada una:
+Purely arithmetic example of 100 queries with 2,000 input tokens and 500 output tokens each:
 
 ```text
-Entrada: 100 × 2.000 / 1.000.000 × 0,75 = USD 0,15
-Salida:  100 ×   500 / 1.000.000 × 4,50 = USD 0,225
-Total: USD 0,375
+Input:  100 × 2,000 / 1,000,000 × 0.75 = USD 0.15
+Output: 100 ×   500 / 1,000,000 × 4.50 = USD 0.225
+Total: USD 0.375
 ```
 
-No es consumo medido, presupuesto garantizado ni costo total del proyecto: historiales, rondas de herramientas, razonamiento, imágenes u otros tokens pueden superar el supuesto. No se ejecutaron llamadas pagas ni benchmarks del modelo. El modelo y los límites siguen sujetos a decisión y evaluación.
+This is not measured usage, a guaranteed budget or the project's total cost: histories, tool rounds, reasoning, images or other tokens may exceed the assumption. No paid calls or model benchmarks were run. The model and limits remain subject to a decision and evaluation.
 
-La misma página oficial compara `gpt-5.4-nano` con menor precio de texto, USD 0,20/1M de entrada y USD 1,25/1M de salida. Mini no es el modelo de menor precio del catálogo: su recomendación inicial prioriza margen de capacidad para análisis y herramientas con un costo absoluto acotado en el ejemplo. No se ha probado si nano resulta suficiente para Agrover. [O1]
+The same official page compares `gpt-5.4-nano` at a lower text price, USD 0.20/1M input and USD 1.25/1M output. Mini is not the catalog's lowest-priced model: the initial recommendation prioritizes capability headroom for analysis and tools with a limited absolute cost in the example. Whether nano is sufficient for Agrover has not been tested. [O1]
 
-## Alcance de la recomendación
+## Scope of the recommendation
 
-Propuesta para discutir: TypeScript y React con TanStack Start en un proyecto full-stack, Node 24, persistencia relacional y TanStack AI/OpenAI. PostgreSQL, ORM, componentes de UI, mapa, mecanismo de actualizaciones y despliegue son elecciones todavía por confirmar; esta investigación no los impone por pertenecer a un ecosistema.
+Proposal for discussion: TypeScript and React with TanStack Start in a full-stack project, Node 24, relational persistence and TanStack AI/OpenAI. PostgreSQL, ORM, UI components, map, update mechanism and deployment remain choices to confirm; this research does not impose them merely because they belong to an ecosystem.
 
-## Fuentes primarias
+## Primary sources
 
 - **T1:** TanStack AI, overview: <https://tanstack.com/ai/latest/docs/getting-started/overview>.
-- **T2:** Quick start y hosts: <https://tanstack.com/ai/latest/docs/getting-started/quick-start>.
-- **T3:** Adaptador OpenAI: <https://tanstack.com/ai/latest/docs/adapters/openai>; metadatos del adaptador: <https://raw.githubusercontent.com/TanStack/ai/main/packages/ai-openai/src/model-meta.ts>.
+- **T2:** Quick start and hosts: <https://tanstack.com/ai/latest/docs/getting-started/quick-start>.
+- **T3:** OpenAI adapter: <https://tanstack.com/ai/latest/docs/adapters/openai>; adapter metadata: <https://raw.githubusercontent.com/TanStack/ai/main/packages/ai-openai/src/model-meta.ts>.
 - **T4:** TanStack Start: <https://tanstack.com/start/latest/docs/framework/react/overview>.
-- **T5:** SDK OpenAI, requisitos: <https://github.com/openai/openai-node#requirements>.
-- **T6:** Manifiesto React Start: <https://raw.githubusercontent.com/TanStack/router/main/packages/react-start/package.json>.
-- **O1:** OpenAI, página del modelo y precio: <https://developers.openai.com/api/docs/models/gpt-5.4-mini>.
+- **T5:** OpenAI SDK, requirements: <https://github.com/openai/openai-node#requirements>.
+- **T6:** React Start manifest: <https://raw.githubusercontent.com/TanStack/router/main/packages/react-start/package.json>.
+- **O1:** OpenAI, model page and price: <https://developers.openai.com/api/docs/models/gpt-5.4-mini>.
 
-Las páginas de overview de AI y Start, y la página del modelo, fueron consultadas también por el agente principal. Las otras comprobaciones las realizó el subagente; las rutas `main` y los alias de modelo pueden cambiar y requieren fijar versiones al implementar.
+The main agent also consulted the AI and Start overview pages and the model page. The subagent performed the other checks; `main` paths and model aliases may change and require version pinning during implementation.

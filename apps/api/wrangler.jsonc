@@ -2,9 +2,9 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "agrover-api",
   "main": "src/index.ts",
-  // Alineado con el workerd embebido en @cloudflare/vitest-pool-workers (máx. 2026-08-22).
+  // Aligned with workerd embedded in @cloudflare/vitest-pool-workers (max. 2026-08-22).
   "compatibility_date": "2026-08-22",
-  // No incluir account_id real en el scaffold.
+  // Keep the real account_id out of the scaffold.
   "vars": {
     "DASHBOARD_ORIGIN": "http://127.0.0.1:5173"
   },
@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "agrover",
-      // Placeholder: reemplazar al provisionar D1 en Cloudflare.
+      // Placeholder: replace when provisioning D1 in Cloudflare.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "../../packages/db/migrations"
     }
@@ -31,8 +31,8 @@
       "new_sqlite_classes": ["MissionRunCoordinator"]
     }
   ]
-  // Secrets (vía `wrangler secret put`, no en este archivo):
+  // Secrets (set with `wrangler secret put`, outside this file):
   //   OPENAI_API_KEY
-  // Custom Domains (aprovisionar después):
+  // Custom Domains (provision later):
   // "routes": [{ "pattern": "api.agrover.ar", "custom_domain": true }]
 }
