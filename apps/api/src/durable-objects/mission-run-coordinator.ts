@@ -165,20 +165,20 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       const run = await findMissionRunById(db, body.runId);
       const confirmed = run?.confirmedSequence ?? existing.localConfirmedSequence;
       existing.localConfirmedSequence = Math.max(existing.localConfirmedSequence, confirmed);
+      if (run?.sourceSequence != null) {
+        existing.sourceSequence = Math.max(existing.sourceSequence, run.sourceSequence);
+      }
+      if (run?.linkStatus === 'disconnected' || run?.linkStatus === 'connected') {
+        existing.linkStatus = run.linkStatus;
+      }
       await this.ctx.storage.put('checkpoint', existing);
       await this.ctx.storage.put('scenarioJson', JSON.stringify(body.scenario));
       await this.ctx.storage.put('roversJson', JSON.stringify(body.rovers));
       if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
         await this.ctx.storage.setAlarm(nowWall);
       }
-      this.broadcast({
-        type: 'status',
-        runId: body.runId,
-        status: 'running',
-        confirmedSequence: existing.localConfirmedSequence,
-        totalSequences: existing.totalSequences,
-        link: this.fallbackLink(existing, existing.localConfirmedSequence),
-      });
+      // Start repetido: no rebroadcast status/link — el estado vivo del cliente ya es la
+      // fuente de verdad; un status con la misma secuencia no debe pisar recepción/ubicación.
       return Response.json({
         ok: true,
         runId: body.runId,
@@ -216,13 +216,18 @@ export class MissionRunCoordinator extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(nowWall);
 
     // Transición canónica running: evita que el cliente conserve pending del snapshot previo.
+    const observationRows = await listObservationsByRun(db, body.runId);
+    const link =
+      run != null
+        ? buildMissionLinkStateFromRows(run, observationRows)
+        : this.fallbackLink(checkpoint, confirmedSequence);
     this.broadcast({
       type: 'status',
       runId: body.runId,
       status: 'running',
       confirmedSequence,
       totalSequences,
-      link: this.fallbackLink(checkpoint, confirmedSequence),
+      link,
     });
 
     return Response.json({
