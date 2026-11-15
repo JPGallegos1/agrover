@@ -3,18 +3,278 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Agrover</title>
+    <title>Agrover · Monitoreo de cultivos con rovers terrestres</title>
+    <meta
+      name="description"
+      content="Agrover amplía la capacidad de monitoreo del ingeniero agrónomo con rovers terrestres T.A.T.U., evidencia visual georreferenciada y la asistencia de RoVertito."
+    />
+    <meta name="agrover:dashboard-url" content="https://dash.agrover.ar" />
+    <meta name="agrover:video-src" content="/media/tatu-demo.mp4" />
     <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <main class="shell">
-      <p class="brand">Agrover</p>
-      <h1>Monitoreo temprano con rovers terrestres</h1>
-      <p class="lede">
-        Landing mínima del monorepo. El contenido de pitch y el video demostrativo se
-        incorporarán en entregas posteriores.
-      </p>
-      <p class="meta">Destino previsto: <code>agrover.ar</code></p>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="logo" href="/" aria-label="Agrover, inicio">Agrover</a>
+        <nav aria-label="Secciones">
+          <ul class="nav">
+            <li><a href="#problema">Problema</a></li>
+            <li><a href="#como-funciona">Cómo funciona</a></li>
+            <li><a href="#demo">La demo</a></li>
+            <li><a href="#video">Video</a></li>
+          </ul>
+        </nav>
+        <a class="btn btn-small" data-dashboard-link href="https://dash.agrover.ar"
+          >Abrir la demo</a
+        >
+      </div>
+    </header>
+
+    <main id="contenido">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap">
+          <p class="eyebrow">Servicio de monitoreo multicultivo</p>
+          <h1 id="hero-title">Más lotes observados, con la decisión en manos del agrónomo.</h1>
+          <p class="lede">
+            Agrover combina una flota de rovers terrestres <strong>T.A.T.U.</strong>, evidencia
+            visual georreferenciada y la asistencia de <strong>RoVertito</strong> para que el
+            ingeniero agrónomo reconozca a tiempo indicios de plagas o daños y decida qué merece su
+            atención.
+          </p>
+          <div class="actions">
+            <a class="btn" id="cta-demo" data-dashboard-link href="https://dash.agrover.ar"
+              >Abrir la demo interactiva</a
+            >
+            <a class="btn btn-ghost" href="#como-funciona">Ver cómo funciona</a>
+          </div>
+          <p class="note">
+            La demo es una <strong>simulación</strong>: no usa un rover físico ni datos de campo.
+            <a href="#demo">Qué es simulado y qué es real</a>.
+          </p>
+        </div>
+      </section>
+
+      <section id="problema" class="band" aria-labelledby="problema-title">
+        <div class="wrap two-col">
+          <div>
+            <p class="eyebrow">El problema</p>
+            <h2 id="problema-title">Recorrer cada lote a tiempo no escala</h2>
+          </div>
+          <div class="prose">
+            <p>
+              Las recorridas manuales consumen tiempo y limitan cuántos lotes se pueden observar y
+              con qué frecuencia. Un indicio de plaga o daño detectado tarde puede llegar cuando la
+              decisión agronómica ya no resulta útil.
+            </p>
+            <p>
+              Recibir más datos no resuelve el problema por sí solo: el agrónomo necesita
+              relacionarlos con una observación concreta, interpretarlos y decidir qué requiere su
+              revisión.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="como-funciona" class="band band-alt" aria-labelledby="roles-title">
+        <div class="wrap">
+          <p class="eyebrow">La propuesta</p>
+          <h2 id="roles-title">Quién observa, quién asiste y quién decide</h2>
+          <ul class="cards" role="list">
+            <li class="card">
+              <p class="card-tag">Observa</p>
+              <h3>T.A.T.U.</h3>
+              <p>
+                Cada rover terrestre de la flota recorre sectores transitables del cultivo y recoge
+                imágenes georreferenciadas con las mediciones disponibles, indicando cuándo y dónde
+                se obtuvieron.
+              </p>
+            </li>
+            <li class="card">
+              <p class="card-tag">Asiste</p>
+              <h3>RoVertito</h3>
+              <p>
+                La IA de Agrover ayuda a analizar las observaciones, priorizar avisos y responder
+                consultas sobre la misión. Su respuesta es una interpretación, no un diagnóstico.
+              </p>
+            </li>
+            <li class="card">
+              <p class="card-tag">Decide</p>
+              <h3>Ingeniero agrónomo</h3>
+              <p>
+                Define qué observar, recibe los hallazgos que requieren revisión, valida la
+                evidencia y decide si corresponde hacer un seguimiento o intervenir en el campo.
+              </p>
+            </li>
+          </ul>
+          <div class="callout">
+            <h3>Supervisión por excepciones</h3>
+            <p>
+              El agrónomo no necesita mirar todo el recorrido. Recibe <strong>hallazgos</strong> con
+              imagen, ubicación, momento, rover de origen y motivo de alerta, y puede consultar el
+              estado de la misión cuando lo necesite. Agrover se ocupa de la
+              <strong>operación técnica de la flota</strong>: despliegue, mantenimiento,
+              recuperación y contingencias de los rovers, que se avisan al responsable operativo.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="multicultivo" class="band" aria-labelledby="multicultivo-title">
+        <div class="wrap two-col">
+          <div>
+            <p class="eyebrow">Alcance</p>
+            <h2 id="multicultivo-title">Pensado para distintos cultivos</h2>
+          </div>
+          <div class="prose">
+            <p>
+              La visión de Agrover es multicultivo: contempla cultivos relevantes en Argentina, como
+              maíz, soja y trigo, en etapas compatibles con la circulación del rover y el objetivo
+              de cada inspección.
+            </p>
+            <p>
+              La demo usa un escenario ilustrativo. Ese escenario no limita el producto a un cultivo
+              ni acredita su desempeño en los demás: cada nuevo escenario requiere su propia
+              evaluación.
+            </p>
+            <p>
+              El primer resultado que se busca es señalar
+              <strong>indicios de daño visible</strong> para que el agrónomo los revise, sin
+              atribuirles por sí solos una especie causante.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="demo" class="band band-alt" aria-labelledby="demo-title">
+        <div class="wrap">
+          <p class="eyebrow">La demo</p>
+          <h2 id="demo-title">Qué vas a ver en el dashboard</h2>
+          <p class="lede lede-narrow">
+            Una misión simulada que avanza en el tiempo: recorrido de los T.A.T.U., batería y
+            lecturas, un indicio de daño visible, una contingencia técnica y un corte de
+            comunicación con la posterior recepción de las observaciones pendientes.
+          </p>
+          <div class="table-scroll">
+            <table class="provenance">
+              <caption>
+                Procedencia de cada parte de la demo
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Parte</th>
+                  <th scope="col">Procedencia</th>
+                  <th scope="col">Qué significa</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Misión, posiciones, batería, mediciones y hallazgos</th>
+                  <td><span class="badge badge-sim">Simulado</span></td>
+                  <td>
+                    Datos sintéticos coherentes y reiniciables; no provienen de sensores ni de
+                    campo.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Consultas y análisis de RoVertito</th>
+                  <td><span class="badge badge-real">IA real</span></td>
+                  <td>
+                    Llamadas reales a un modelo de OpenAI sobre los registros simulados de la
+                    ejecución.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Antecedentes meteorológicos regionales</th>
+                  <td><span class="badge badge-real">Dato real · NASA POWER</span></td>
+                  <td>
+                    Temperatura, humedad, viento y precipitación de la zona y el período del
+                    escenario. Es contexto regional: no es una medición del rover ni un pronóstico.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Avisos por WhatsApp</th>
+                  <td><span class="badge badge-sim">Canal simulado</span></td>
+                  <td>
+                    Representación de la experiencia; no usa un número ni entrega mensajes reales.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="actions">
+            <a class="btn" data-dashboard-link href="https://dash.agrover.ar"
+              >Abrir la demo interactiva</a
+            >
+          </div>
+        </div>
+      </section>
+
+      <section id="video" class="band" aria-labelledby="video-title">
+        <div class="wrap">
+          <p class="eyebrow">Video demostrativo</p>
+          <h2 id="video-title">Cómo actuaría un T.A.T.U. en el campo</h2>
+          <p class="lede lede-narrow">
+            Una animación 3D que ilustra la actuación propuesta del rover. Es una pieza
+            independiente del dashboard: no está sincronizada con la simulación ni es una grabación
+            de un rover operativo.
+          </p>
+          <div class="video-frame" data-video-slot>
+            <div class="video-pending" data-video-pending>
+              <p class="video-pending-title">Video en preparación</p>
+              <p>
+                El equipo está produciendo la animación 3D. Mientras tanto, la demo interactiva
+                muestra el flujo completo con datos simulados.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="limites" class="band band-alt" aria-labelledby="limites-title">
+        <div class="wrap two-col">
+          <div>
+            <p class="eyebrow">Con honestidad</p>
+            <h2 id="limites-title">Qué no demuestra esta demo</h2>
+          </div>
+          <ul class="prose limits">
+            <li>No hay un rover físico, una flota real ni pruebas de campo.</li>
+            <li>
+              No acredita navegación autónoma, calibración de sensores ni precisión de detección.
+            </li>
+            <li>No identifica especies de plagas ni confirma infestaciones.</li>
+            <li>No mide ahorros de insumos ni resultados comerciales.</li>
+            <li>
+              Es una validación funcional del flujo propuesto, distinta de una validación agronómica
+              en el campo.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="band closing" aria-labelledby="cierre-title">
+        <div class="wrap">
+          <h2 id="cierre-title">Probá el flujo completo</h2>
+          <p class="lede lede-narrow">
+            Creá una ejecución, seguí la misión, revisá el hallazgo con su evidencia y consultale a
+            RoVertito qué pasó.
+          </p>
+          <a class="btn" data-dashboard-link href="https://dash.agrover.ar"
+            >Abrir la demo interactiva</a
+          >
+        </div>
+      </section>
     </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <p><strong>Agrover</strong> · Monitoreo de cultivos con rovers terrestres</p>
+        <p class="footer-meta">
+          Demo de hackathon. Datos de misión simulados; contexto meteorológico de NASA POWER.
+        </p>
+      </div>
+    </footer>
   </body>
 </html>
