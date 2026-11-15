@@ -129,6 +129,14 @@ export function RoveritoChat({ runId }: { runId: string }) {
     queryKey: ['runs', runId, 'conversation'],
     queryFn: () => fetchMissionConversation(runId),
     retry: false,
+    // Tras recargar, un asistente puede seguir `streaming` en D1 hasta que
+    // waitUntil cierre o la reconciliación (>90s) lo marque interrupted.
+    // Refetch periódico recupera complete/failed/interrupted y habilita Reintentar.
+    refetchInterval: (query) => {
+      const messages = query.state.data?.conversation.messages ?? [];
+      return messages.some((message) => message.status === 'streaming') ? 2_000 : false;
+    },
+    refetchIntervalInBackground: true,
   });
 
   useEffect(() => {

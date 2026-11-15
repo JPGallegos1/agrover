@@ -1,5 +1,7 @@
 import type {
   GetMissionConversationResponse,
+  GetPowerContextResponse,
+  ListObservationsResponse,
   MissionAvailableContext,
   MissionObservation,
   MissionRunDetail,
@@ -13,7 +15,9 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createMissionDataAccess } from '../src/ai/data-access';
+import { ABANDONED_STREAMING_MS } from '../src/ai/service';
 import { accumulateTokenUsage } from '../src/ai/usage';
+import { advanceWallToStep, listObservations } from './mission-test-helpers';
 import '../src/index';
 
 const origin = 'http://127.0.0.1:5173';
@@ -227,32 +231,29 @@ describe('RoVertito chat (comportamiento público)', () => {
   it('las herramientas respetan available-context canónico (estado, detalle y POWER)', async () => {
     const created = await createRun();
     await startRun(created.runId);
-
-    // Avanza un paso para tener al menos una observación recibida.
-    const { runDurableObjectAlarm, runInDurableObject } = await import('cloudflare:test');
-    const stub = env.MISSION_RUN.get(env.MISSION_RUN.idFromName(created.runId));
-    await runInDurableObject(stub as never, async (_instance, state) => {
-      const checkpoint = await state.storage.get<{
-        startedAtWallMs: number;
-        stepWallMs: number;
-      }>('checkpoint');
-      expect(checkpoint).toBeTruthy();
-      if (!checkpoint) {
-        return;
-      }
-      checkpoint.startedAtWallMs = Date.now() - checkpoint.stepWallMs;
-      await state.storage.put('checkpoint', checkpoint);
-      await state.storage.setAlarm(Date.now() + 20);
-    });
-    await runDurableObjectAlarm(stub as never);
+    await advanceWallToStep(created.runId, 1);
 
     const context = await getAvailableContext(created.runId);
+    const publicObservations = await listObservations(created.runId);
+    const powerResponse = await exports.default.fetch(
+      new Request(
+        `https://example.com/runs/${encodeURIComponent(created.runId)}/power-context`,
+        { headers: { Origin: origin } },
+      ),
+    );
+    expect(powerResponse.status).toBe(200);
+    const publicPower = (await powerResponse.json()) as GetPowerContextResponse;
+
     expect(context.runStatus).toBe('running');
     expect(context.observationIds.length).toBeGreaterThan(0);
+    expect(context.observationIds).toEqual(
+      publicObservations.observations.map((item) => item.observationId),
+    );
     expect(context.power).not.toBeNull();
+    expect(context.power?.contextId).toBe(publicPower.power.contextId);
 
     const tools = createRoveritoTools(createMissionDataAccess(env, created.runId));
-    const [getAvailable, getObservation, getNotice, getPower] = tools;
+    const [getAvailable, getObservation, , getPower] = tools;
 
     const available = await getAvailable.execute!({});
     expect(available.availability).toBe('platform_received_only');
@@ -260,30 +261,32 @@ describe('RoVertito chat (comportamiento público)', () => {
     expect(available.observationIds).toEqual(context.observationIds);
     expect(available.noticeIds).toEqual(context.noticeIds);
     expect(available.pendingCaptureCount).toBe(context.link.pendingCaptureCount);
-    expect(available.powerStatus).toBe(context.power?.status ?? null);
-    expect(available.powerProvenance).toBe(context.power?.provenance ?? null);
+    expect(available.powerStatus).toBe(publicPower.power.status);
+    expect(available.powerProvenance).toBe(publicPower.power.provenance);
 
-    const firstObservationId = context.observationIds[0]!;
-    const found = await getObservation.execute!({ observationId: firstObservationId });
+    const canonical = publicObservations.observations[0]!;
+    const found = await getObservation.execute!({ observationId: canonical.observationId });
     expect(found.found).toBe(true);
-    expect((found.observation as MissionObservation | null)?.observationId).toBe(
-      firstObservationId,
-    );
-
-    const denied = await getObservation.execute!({
-      observationId: 'obs:pending-not-received',
-    });
-    expect(denied.found).toBe(false);
-    expect(denied.reason).toMatch(/no forma parte del contexto disponible/i);
-
-    if (context.noticeIds[0]) {
-      const notice = await getNotice.execute!({ noticeId: context.noticeIds[0] });
-      expect(notice.found).toBe(true);
-    }
+    const toolObservation = found.observation as MissionObservation;
+    expect(toolObservation.observationId).toBe(canonical.observationId);
+    expect(toolObservation.sequence).toBe(canonical.sequence);
+    expect(toolObservation.roverId).toBe(canonical.roverId);
+    expect(toolObservation.capturedAt).toBe(canonical.capturedAt);
+    expect(toolObservation.receivedAt).toBe(canonical.receivedAt);
+    expect(toolObservation.payload).toEqual(canonical.payload);
 
     const power = await getPower.execute!({});
     expect(power.available).toBe(true);
-    expect(power.power).not.toBeNull();
+    const toolPower = power.power as GetPowerContextResponse['power'];
+    expect(toolPower.provenance).toBe('external_power');
+    expect(toolPower.status).toBe(publicPower.power.status);
+    expect(toolPower.contextId).toBe(publicPower.power.contextId);
+    expect(toolPower.series.length).toBe(publicPower.power.series.length);
+    expect(toolPower.parameters.map((item) => item.unit)).toEqual(
+      publicPower.power.parameters.map((item) => item.unit),
+    );
+    expect(toolPower.series[0]?.date).toBe(publicPower.power.series[0]?.date);
+    expect(toolPower.series[0]?.readings).toEqual(publicPower.power.series[0]?.readings);
   });
 
   it('persiste fallo controlado cuando el proveedor HTTP responde error', async () => {
@@ -337,40 +340,42 @@ describe('RoVertito chat (comportamiento público)', () => {
   });
 
   it('durante un corte la respuesta se basa en lo recibido, no en pendientes', async () => {
-    const { runDurableObjectAlarm, runInDurableObject } = await import('cloudflare:test');
     const { DEMO_DISCONNECT_START_STEP_INDEX } = await import('../src/simulation/demo-link');
-
-    type Checkpoint = {
-      startedAtWallMs: number;
-      stepWallMs: number;
-      roverCount: number;
-      localConfirmedSequence: number;
-      sourceSequence: number;
-      totalSequences: number;
-      linkStatus: 'connected' | 'disconnected';
-    };
 
     const created = await createRun();
     await startRun(created.runId);
-    const stub = env.MISSION_RUN.get(env.MISSION_RUN.idFromName(created.runId));
 
     for (let step = 0; step <= DEMO_DISCONNECT_START_STEP_INDEX; step += 1) {
-      await runInDurableObject(stub as never, async (_instance, state) => {
-        const checkpoint = await state.storage.get<Checkpoint>('checkpoint');
-        expect(checkpoint).toBeTruthy();
-        if (!checkpoint) {
-          return;
-        }
-        checkpoint.startedAtWallMs = Date.now() - step * checkpoint.stepWallMs;
-        await state.storage.put('checkpoint', checkpoint);
-        await state.storage.setAlarm(Date.now() + 20);
-      });
-      await runDurableObjectAlarm(stub as never);
+      await advanceWallToStep(created.runId, step);
     }
 
     const context = await getAvailableContext(created.runId);
+    const publicObservations: ListObservationsResponse = await listObservations(created.runId);
     expect(context.link.status).toBe('disconnected');
     expect(context.link.pendingCaptureCount).toBeGreaterThan(0);
+    expect(context.link.sourceSequence).toBeGreaterThan(context.confirmedSequence);
+    expect(context.observationIds).toEqual(
+      publicObservations.observations.map((item) => item.observationId),
+    );
+
+    const pendingSequenceIds: string[] = [];
+    for (
+      let sequence = context.confirmedSequence + 1;
+      sequence <= context.link.sourceSequence;
+      sequence += 1
+    ) {
+      pendingSequenceIds.push(`obs:${created.runId}:${sequence}`);
+    }
+    expect(pendingSequenceIds.length).toBe(context.link.pendingCaptureCount);
+
+    const tools = createRoveritoTools(createMissionDataAccess(env, created.runId));
+    const getObservation = tools[1];
+    for (const pendingId of pendingSequenceIds) {
+      expect(context.observationIds).not.toContain(pendingId);
+      const denied = await getObservation.execute!({ observationId: pendingId });
+      expect(denied.found).toBe(false);
+      expect(denied.reason).toMatch(/no forma parte del contexto disponible/i);
+    }
 
     const post = await exports.default.fetch(
       new Request(
@@ -393,9 +398,62 @@ describe('RoVertito chat (comportamiento público)', () => {
     for (const observationId of context.observationIds) {
       expect(streamed).toContain(observationId);
     }
-    // IDs retenidos en plataforma, no inventados / pendientes.
-    expect(streamed).not.toMatch(/obs:pending/);
-    expect(context.observationIds.every((id) => !id.includes('pending'))).toBe(true);
+    for (const pendingId of pendingSequenceIds) {
+      expect(streamed).not.toContain(pendingId);
+    }
+  });
+
+  it('GET conserva streaming reciente y reconcilia abandonados tras el umbral', async () => {
+    const created = await createRun();
+    const conversation = (await (
+      await exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      )
+    ).json()) as GetMissionConversationResponse;
+    const conversationId = conversation.conversation.conversationId;
+    const messageId = crypto.randomUUID();
+    const now = Date.now();
+
+    await env.DB.prepare(
+      `INSERT INTO conversation_messages (
+        id, conversation_id, role, content, status, provenance, model,
+        usage_json, error_json, created_at, updated_at
+      ) VALUES (?, ?, 'assistant', 'parcial', 'streaming', 'ai_interpretation', 'gpt-6-luna',
+        NULL, NULL, ?, ?)`,
+    )
+      .bind(messageId, conversationId, now, now)
+      .run();
+
+    const fresh = (await (
+      await exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      )
+    ).json()) as GetMissionConversationResponse;
+    expect(fresh.conversation.messages.some((item) => item.messageId === messageId)).toBe(true);
+    expect(fresh.conversation.messages.find((item) => item.messageId === messageId)?.status).toBe(
+      'streaming',
+    );
+
+    const abandonedAt = now - (ABANDONED_STREAMING_MS + 5_000);
+    await env.DB.prepare(`UPDATE conversation_messages SET updated_at = ? WHERE id = ?`)
+      .bind(abandonedAt, messageId)
+      .run();
+
+    const reconciled = (await (
+      await exports.default.fetch(
+        new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/conversation`, {
+          headers: { Origin: origin },
+        }),
+      )
+    ).json()) as GetMissionConversationResponse;
+    const assistant = reconciled.conversation.messages.find((item) => item.messageId === messageId);
+    expect(assistant?.status).toBe('interrupted');
+    expect(assistant?.error?.code).toBe('generation_abandoned');
+    expect(assistant?.content).toBe('parcial');
   });
 });
 
