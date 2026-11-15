@@ -10,6 +10,10 @@
     />
     <meta name="agrover:dashboard-url" content="https://dash.agrover.ar" />
     <meta name="agrover:video-src" content="/media/tatu-demo.mp4" />
+    <link rel="icon" href="assets/logo/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/logo/favicon-512.png" />
+    <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,9 +26,18 @@
   <body>
     <a class="skip" href="#contenido">Saltar al contenido</a>
 
-    <header class="topbar">
+    <header class="topbar" data-header>
       <div class="wrap topbar-inner">
-        <a class="logo" href="/" aria-label="Agrover, inicio">Agrover</a>
+        <a class="logo" href="/">
+          <img
+            class="logo-img"
+            src="assets/logo/agrover-logo.png"
+            alt="Agrover"
+            width="579"
+            height="411"
+          />
+          <span class="logo-text" aria-hidden="true">Agrover</span>
+        </a>
         <nav aria-label="Secciones">
           <ul class="nav">
             <li><a href="#problema">Problema</a></li>
@@ -76,9 +89,6 @@
             <a href="#demo">Qué es simulado y qué es real</a>.
           </p>
         </div>
-        <p class="hero-caption">
-          Animación 3D ilustrativa de un T.A.T.U. en un lote de soja. No es una grabación de campo.
-        </p>
       </section>
 
       <section id="problema" class="band" aria-labelledby="problema-title">
@@ -102,7 +112,7 @@
         </div>
       </section>
 
-      <section id="como-funciona" class="band band-alt" aria-labelledby="roles-title">
+      <section id="como-funciona" class="band band-noche" aria-labelledby="roles-title">
         <div class="wrap">
           <p class="eyebrow">La propuesta</p>
           <h2 id="roles-title">Quién observa, quién asiste y quién decide</h2>
@@ -172,7 +182,7 @@
         </div>
       </section>
 
-      <section id="demo" class="band band-alt" aria-labelledby="demo-title">
+      <section id="demo" class="band band-noche" aria-labelledby="demo-title">
         <div class="wrap">
           <p class="eyebrow">La demo</p>
           <h2 id="demo-title">Qué vas a ver en el dashboard</h2>
@@ -258,7 +268,7 @@
         </div>
       </section>
 
-      <section id="limites" class="band band-alt" aria-labelledby="limites-title">
+      <section id="limites" class="band band-noche" aria-labelledby="limites-title">
         <div class="wrap two-col">
           <div>
             <p class="eyebrow">Con honestidad</p>
@@ -291,11 +301,136 @@
           >
         </div>
       </section>
+
+      <section id="contacto" class="band contact" aria-labelledby="contacto-title">
+        <div class="wrap">
+          <div class="contact-card">
+            <div class="contact-intro">
+              <h2 id="contacto-title">¿Querés ver a Agrover en acción?</h2>
+              <p class="contact-lede">
+                Dejanos tus datos y te mostramos cómo el rover registra indicios de plagas y daños
+                en el lote, con contexto meteorológico de NASA POWER.
+              </p>
+              <ul class="contact-checks">
+                <li>Monitoreo de plagas y daños durante el recorrido</li>
+                <li>Contexto meteorológico de NASA POWER</li>
+                <li>Hallazgos con evidencia, listos para revisar</li>
+              </ul>
+              <p class="contact-direct" data-contact-direct hidden></p>
+            </div>
+
+            <div class="contact-body">
+              <form class="contact-form" data-contact-form method="post">
+                <div class="contact-fields">
+                  <div class="field">
+                    <label class="visually-hidden" for="contacto-nombre"
+                      >Nombre (obligatorio)</label
+                    >
+                    <input
+                      id="contacto-nombre"
+                      name="nombre"
+                      type="text"
+                      autocomplete="name"
+                      placeholder="Nombre *"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="visually-hidden" for="contacto-empresa"
+                      >Campo o empresa (obligatorio)</label
+                    >
+                    <input
+                      id="contacto-empresa"
+                      name="empresa"
+                      type="text"
+                      autocomplete="organization"
+                      placeholder="Campo o empresa *"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="visually-hidden" for="contacto-email">Email (obligatorio)</label>
+                    <input
+                      id="contacto-email"
+                      name="email"
+                      type="email"
+                      autocomplete="email"
+                      inputmode="email"
+                      placeholder="Email *"
+                      required
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="visually-hidden" for="contacto-telefono">Teléfono</label>
+                    <input
+                      id="contacto-telefono"
+                      name="telefono"
+                      type="tel"
+                      autocomplete="tel"
+                      placeholder="Teléfono"
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="visually-hidden" for="contacto-localidad">Localidad</label>
+                    <input
+                      id="contacto-localidad"
+                      name="localidad"
+                      type="text"
+                      autocomplete="address-level2"
+                      placeholder="Localidad"
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="visually-hidden" for="contacto-hectareas"
+                      >Hectáreas aproximadas</label
+                    >
+                    <input
+                      id="contacto-hectareas"
+                      name="hectareas"
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputmode="decimal"
+                      placeholder="Hectáreas aproximadas"
+                    />
+                  </div>
+                </div>
+                <div class="contact-actions">
+                  <button class="btn contact-submit" type="submit" disabled>
+                    Quiero ver la demo →
+                  </button>
+                </div>
+                <p class="contact-note">
+                  Agrover es un prototipo con rover simulado, presentado en NASA Space Apps
+                  Challenge 2026 – Rosario.
+                </p>
+              </form>
+
+              <div class="contact-success" data-contact-success role="status" tabindex="-1" hidden>
+                <p>¡Gracias! Te vamos a contactar pronto.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="footer">
       <div class="wrap footer-inner">
-        <p><strong>Agrover</strong> · Monitoreo de cultivos con rovers terrestres</p>
+        <div class="footer-brand">
+          <a class="logo logo-footer" href="/">
+            <img
+              class="logo-img"
+              src="assets/logo/agrover-logo.png"
+              alt="Agrover"
+              width="579"
+              height="411"
+              loading="lazy"
+            />
+            <span class="logo-text" aria-hidden="true">Agrover</span>
+          </a>
+          <p>Monitoreo de cultivos con rovers terrestres</p>
+        </div>
         <p class="footer-meta">
           Demo de hackathon. Datos de misión simulados; contexto meteorológico de NASA POWER.
         </p>

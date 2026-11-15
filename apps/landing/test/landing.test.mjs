@@ -12,7 +12,12 @@ import {
   DEFAULT_DASHBOARD_URL,
   LOCAL_DASHBOARD_URL,
   resolveDashboardUrl,
+  HEADER_GLASS_THRESHOLD,
+  isHeaderAtTop,
   shouldPlayHeroVideo,
+  CONTACT_EMAIL,
+  REQUIRED_CONTACT_FIELDS,
+  validateContact,
 } from '../public/app.js';
 
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -144,9 +149,9 @@ describe('hero con video de fondo', () => {
     assert.ok(statSync(join(publicDir, 'assets', 'hero-rover-campo-poster.jpg')).size > 0);
   });
 
-  it('aclara que es una animación 3D y no una grabación de campo', () => {
-    assert.match(hero, /Animación 3D ilustrativa/);
-    assert.match(hero, /No es una grabación de campo/);
+  it('el video va sin leyenda encima; la aclaración queda en la sección de video', () => {
+    assert.doesNotMatch(hero, /hero-caption|Animación 3D ilustrativa/);
+    assert.match(sectionText('video'), /fondo de la portada es un fragmento ilustrativo/);
   });
 
   it('muestra el nombre Agrover en crema sobre el degradé verde profundo', () => {
@@ -167,6 +172,7 @@ describe('hero con video de fondo', () => {
 describe('paleta y tipografía', () => {
   const palette = {
     'verde-profundo': '#19382b',
+    'verde-noche': '#0f2a1f',
     salvia: '#c8d8aa',
     crema: '#f5f1e7',
     terracota: '#a84b30',
@@ -211,11 +217,163 @@ describe('paleta y tipografía', () => {
       ['casi-negro', 'crema'],
       ['casi-negro', 'salvia'],
       ['terracota', 'crema'],
+      ['crema', 'verde-noche'],
+      ['salvia', 'verde-noche'],
     ];
     for (const [fg, bg] of pairs) {
       const ratio = contrast(palette[fg], palette[bg]);
       assert.ok(ratio >= 4.5, `${fg} sobre ${bg}: ${ratio.toFixed(2)}`);
     }
+  });
+
+  it('en verde noche la terracota no se usa como color de texto', () => {
+    assert.ok(contrast(palette.terracota, palette['verde-noche']) < 4.5);
+    const rules = [...css.matchAll(/([^{}]*\.band-noche[^{}]*){([^}]*)}/g)];
+    assert.ok(rules.length > 0);
+    for (const [, selector, body] of rules) {
+      if (/::marker|::before|\.btn|badge/.test(selector)) continue;
+      assert.doesNotMatch(body, /(^|[^-])color:\s*var\(--terracota\)/, selector.trim());
+    }
+  });
+});
+
+describe('header transparente y vidrio', () => {
+  it('es transparente arriba de todo y pasa a vidrio al hacer scroll', () => {
+    assert.equal(isHeaderAtTop(0), true);
+    assert.equal(isHeaderAtTop(HEADER_GLASS_THRESHOLD), true);
+    assert.equal(isHeaderAtTop(HEADER_GLASS_THRESHOLD + 1), false);
+    assert.match(html, /<header class="topbar" data-header>/);
+  });
+
+  it('usa los valores de vidrio pedidos con transición de 200 ms', () => {
+    const topbar = css.match(/\n\.topbar\s*{([^}]*)}/)?.[1] ?? '';
+    assert.match(topbar, /background:\s*rgba\(25, 56, 43, 0\.75\)/);
+    assert.match(topbar, /backdrop-filter:\s*blur\(14px\) saturate\(140%\)/);
+    assert.match(topbar, /border-bottom:\s*1px solid rgba\(245, 241, 231, 0\.15\)/);
+    assert.match(topbar, /200ms/);
+    const top = css.match(/\.topbar\.is-top\s*{([^}]*)}/)?.[1] ?? '';
+    assert.match(top, /background:\s*transparent/);
+    assert.match(top, /border-bottom-color:\s*transparent/);
+    assert.match(css, /\.logo\s*{[^}]*color:\s*var\(--crema\)/);
+  });
+
+  it('en vidrio, el texto crema cumple AA sobre cualquier fondo de sección', () => {
+    const alpha = Number(
+      css.match(/\n\.topbar\s*{[^}]*background:\s*rgba\(25, 56, 43, ([\d.]+)\)/)[1],
+    );
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const lum = ([r, g, b]) => {
+      const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    const crema = hex('#f5f1e7');
+    for (const section of ['#f5f1e7', '#c8d8aa', '#0f2a1f', '#19382b']) {
+      const bg = hex('#19382b').map((c, i) => c * alpha + hex(section)[i] * (1 - alpha));
+      const ratio = (lum(crema) + 0.05) / (lum(bg) + 0.05);
+      assert.ok(ratio >= 4.5, `header sobre ${section}: ${ratio.toFixed(2)}`);
+    }
+  });
+});
+
+describe('logo y favicon', () => {
+  const logoDir = join(publicDir, 'assets', 'logo');
+  const files = [
+    'agrover-logo.png',
+    'favicon.ico',
+    'favicon-32.png',
+    'favicon-512.png',
+    'apple-touch-icon.png',
+  ];
+
+  it('incluye los archivos del logo', () => {
+    for (const file of files) {
+      assert.ok(statSync(join(logoDir, file)).size > 0, `falta ${file}`);
+    }
+  });
+
+  it('declara los favicons en la landing y en la 404', () => {
+    const notFound = readFileSync(join(publicDir, '404.html'), 'utf8');
+    for (const [page, prefix] of [
+      [html, ''],
+      [notFound, '/'],
+    ]) {
+      const p = prefix.replace('/', '\\/');
+      assert.match(
+        page,
+        new RegExp(`<link rel="icon" href="${p}assets/logo/favicon\\.ico" sizes="any"`),
+      );
+      assert.match(
+        page,
+        new RegExp(
+          `<link rel="icon" type="image/png" sizes="32x32" href="${p}assets/logo/favicon-32\\.png"`,
+        ),
+      );
+      assert.match(
+        page,
+        new RegExp(
+          `<link rel="icon" type="image/png" sizes="512x512" href="${p}assets/logo/favicon-512\\.png"`,
+        ),
+      );
+      assert.match(
+        page,
+        new RegExp(`<link rel="apple-touch-icon" href="${p}assets/logo/apple-touch-icon\\.png"`),
+      );
+      assert.equal(page.match(/rel="(?:shortcut )?icon"/g)?.length, 3, 'favicons duplicados');
+    }
+    for (const ref of [...notFound.matchAll(/href="(\/assets\/[^"]+)"/g)].map((m) => m[1])) {
+      assert.ok(existsSync(join(publicDir, ref)), `activo inexistente en la 404: ${ref}`);
+    }
+  });
+
+  it('el header y el pie muestran el logo con alt y enlace al inicio', () => {
+    const header = html.match(/<header[\s\S]*?<\/header>/)[0];
+    const footer = html.match(/<footer[\s\S]*?<\/footer>/)[0];
+    for (const block of [header, footer]) {
+      assert.match(
+        block,
+        /<a class="logo[^"]*" href="\/">\s*<img[^>]*src="assets\/logo\/agrover-logo\.png"[^>]*alt="Agrover"[\s\S]*?<span class="logo-text" aria-hidden="true">Agrover<\/span>/,
+      );
+    }
+    assert.match(css, /\.logo-img\s*{[^}]*height:\s*36px/);
+    assert.match(css, /\.topbar \.logo-img\s*{[^}]*height:\s*30px/);
+    assert.match(css, /\.logo-footer \.logo-img\s*{[^}]*height:\s*56px/);
+  });
+
+  it('el logo sólo aparece sobre fondos oscuros (header y pie)', () => {
+    const outside = html
+      .replace(/<header[\s\S]*?<\/header>/, '')
+      .replace(/<footer[\s\S]*?<\/footer>/, '');
+    assert.doesNotMatch(outside, /agrover-logo\.png/);
+    assert.match(css, /\.footer\s*{[^}]*background:\s*var\(--verde-profundo\)/);
+  });
+});
+
+describe('secciones verde noche con liquid glass', () => {
+  it('La propuesta, La demo y Con honestidad usan el fondo verde noche', () => {
+    for (const id of ['como-funciona', 'demo', 'limites']) {
+      assert.match(html, new RegExp(`<section id="${id}" class="band band-noche"`));
+    }
+    assert.match(css, /\.band-noche\s*{[^}]*background:\s*var\(--verde-noche\)/);
+  });
+
+  it('las tarjetas y bloques tienen estilo liquid glass con fallback', () => {
+    const glass = css.match(/\.band-noche \.card,[^{]*{([^}]*)}/)?.[1] ?? '';
+    assert.match(glass, /border-radius:\s*24px/);
+    assert.match(
+      glass,
+      /linear-gradient\(135deg, rgba\(245, 241, 231, 0\.1\), rgba\(245, 241, 231, 0\.03\)\)/,
+    );
+    assert.match(glass, /-webkit-backdrop-filter:\s*blur\(16px\) saturate\(150%\)/);
+    assert.match(glass, /\n\s*backdrop-filter:\s*blur\(16px\) saturate\(150%\)/);
+    assert.match(glass, /border:\s*1px solid rgba\(245, 241, 231, 0\.18\)/);
+    assert.match(glass, /inset 0 1px 0 rgba\(255, 255, 255, 0\.15\)/);
+    assert.match(glass, /0 10px 30px rgba\(0, 0, 0, 0\.25\)/);
+    assert.match(css, /\.band-noche \.card::before[^{]*{[^}]*radial-gradient/);
+    assert.match(
+      css,
+      /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)\s*{[\s\S]*?\.band-noche \.card[\s\S]*?background:\s*rgba\(25, 56, 43, 0\.9\)/,
+    );
+    assert.match(css, /\.btn\s*{[^}]*border-radius:\s*999px/);
   });
 
   it('usa Plus Jakarta Sans 400/600/800 con fallback system-ui', () => {
@@ -225,6 +383,63 @@ describe('paleta y tipografía', () => {
       css,
       /h1,\s*h2,\s*h3\s*{[^}]*font-weight:\s*800;[^}]*letter-spacing:\s*-0\.0\d+em/,
     );
+  });
+});
+
+describe('contacto', () => {
+  const section = html.match(/<section id="contacto"[\s\S]*?<\/section>/)?.[0] ?? '';
+  const form = section.match(/<form\b[\s\S]*?<\/form>/)?.[0] ?? '';
+
+  it('existe la sección de contacto antes del pie, con su formulario', () => {
+    assert.ok(section, 'falta la sección #contacto');
+    assert.ok(html.indexOf('id="contacto"') < html.indexOf('<footer'));
+    assert.match(section, /¿Querés ver a Agrover en acción\?/);
+    assert.match(form, /data-contact-form/);
+    assert.match(
+      form,
+      /<button class="btn contact-submit" type="submit"[^>]*>\s*Quiero ver la demo →/,
+    );
+    assert.match(section, /¡Gracias! Te vamos a contactar pronto\./);
+  });
+
+  it('respeta el foco del ADR-0001 y los límites de la demo', () => {
+    const copy = section.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.doesNotMatch(copy, /rota(r|ción|ciones)|suelo|satelit/i);
+    assert.match(copy, /indicios de plagas y daños/);
+    assert.match(copy, /NASA POWER/);
+    assert.match(copy, /prototipo con rover simulado/);
+  });
+
+  it('cada campo tiene label y los tipos y obligatorios correctos', () => {
+    const inputs = [...form.matchAll(/<input\b[^>]*>/g)].map((m) => attributesOf(m[0]));
+    assert.deepEqual(
+      inputs.map((i) => i.name),
+      ['nombre', 'empresa', 'email', 'telefono', 'localidad', 'hectareas'],
+    );
+    for (const input of inputs) {
+      assert.match(form, new RegExp(`<label[^>]*for="${input.id}"`), `sin label: ${input.name}`);
+      assert.equal('required' in input, REQUIRED_CONTACT_FIELDS.includes(input.name), input.name);
+    }
+    assert.equal(inputs.find((i) => i.name === 'email').type, 'email');
+    assert.equal(inputs.find((i) => i.name === 'telefono').type, 'tel');
+  });
+
+  it('valida sin enviar a un servidor', () => {
+    assert.doesNotMatch(form, /action=/);
+    assert.deepEqual(
+      validateContact({ nombre: 'Ana', empresa: 'La Esperanza', email: 'ana@campo.ar' }),
+      {},
+    );
+    const errors = validateContact({ nombre: '  ', empresa: '', email: 'ana@', hectareas: '-3' });
+    assert.deepEqual(Object.keys(errors).sort(), ['email', 'empresa', 'hectareas', 'nombre']);
+    assert.ok(
+      validateContact({ nombre: 'A', empresa: 'B', email: 'a@b.ar', telefono: 'abc' }).telefono,
+    );
+  });
+
+  it('no inventa datos de contacto', () => {
+    assert.equal(CONTACT_EMAIL, '');
+    assert.doesNotMatch(section, /mailto:|tel:|@[\w-]+\.[a-z]{2,}/i);
   });
 });
 
