@@ -60,17 +60,25 @@ function MissionRunPage() {
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
 
+  // Reiniciar aísla el estado vivo al cambiar de ejecución (p. ej. «Reiniciar» sin remount).
+  useEffect(() => {
+    setLiveStatus(null);
+    setLiveObservations([]);
+    setLiveNotices([]);
+    setSelectedNoticeId(null);
+    setSocketConnected(false);
+  }, [runId]);
+
   useEffect(() => {
     const session = connectMissionSocket(runId, (state) => {
       setSocketConnected(state.connected);
       if (state.status) {
         setLiveStatus(state.status);
       }
-      if (state.observations.length > 0) {
-        setLiveObservations(state.observations);
-      }
+      // El snapshot puede llegar vacío: sustituye el estado vivo de esta ejecución.
+      setLiveObservations(state.observations);
+      setLiveNotices(state.notices);
       if (state.notices.length > 0) {
-        setLiveNotices(state.notices);
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'notices'] });
       }
       if (state.confirmedSequence > 0 || state.status === 'completed') {
@@ -112,7 +120,10 @@ function MissionRunPage() {
 
   const selectedNotice = useMemo(() => {
     if (selectedNoticeId) {
-      return notices.find((notice) => notice.noticeId === selectedNoticeId) ?? null;
+      const match = notices.find((notice) => notice.noticeId === selectedNoticeId);
+      if (match) {
+        return match;
+      }
     }
     return notices[0] ?? null;
   }, [notices, selectedNoticeId]);
