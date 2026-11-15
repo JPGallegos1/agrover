@@ -137,9 +137,9 @@ function MissionRunPage() {
       // Aplicar también snapshots vacíos: aísla ejecuciones sin mezclar historiales.
       setLiveObservations(state.observations.filter((item) => item.runId === runId));
       setLiveNotices(state.notices.filter((item) => item.runId === runId));
-      const analysesForRun = state.analyses.filter((item) => item.runId === runId);
-      if (analysesForRun.length > 0) {
-        setLiveAnalyses(analysesForRun);
+      // Incluye snapshot (también vacío) para no conservar analyses de otra ejecución/reconexión.
+      setLiveAnalyses(state.analyses.filter((item) => item.runId === runId));
+      if (state.analyses.some((item) => item.runId === runId)) {
         void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'analyses'] });
       }
       if (state.link) {
@@ -223,10 +223,16 @@ function MissionRunPage() {
   }, [liveNotices, noticesQuery.data]);
 
   const analyses = useMemo(() => {
-    if (liveAnalyses.length > 0) {
-      return liveAnalyses;
+    // Fusionar REST + WS por noticeId y updatedAt: un pending vivo no debe ocultar
+    // un complete recuperado por polling tras reconexión.
+    const byNotice = new Map<string, EventAnalysis>();
+    for (const item of [...(analysesQuery.data?.analyses ?? []), ...liveAnalyses]) {
+      const previous = byNotice.get(item.noticeId);
+      if (!previous || previous.updatedAt <= item.updatedAt) {
+        byNotice.set(item.noticeId, item);
+      }
     }
-    return analysesQuery.data?.analyses ?? [];
+    return [...byNotice.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }, [liveAnalyses, analysesQuery.data]);
 
   const selectedNotice = useMemo(() => {

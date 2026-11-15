@@ -132,6 +132,11 @@ export const eventAnalyses = sqliteTable(
     model: text('model'),
     usageJson: text('usage_json'),
     errorJson: text('error_json'),
+    /**
+     * Identidad del intento que posee el claim `running`.
+     * Los writes terminales deben coincidir con este attempt_id.
+     */
+    attemptId: text('attempt_id'),
     /** Referencia al contexto POWER de la ejecución al encolar, si existía. */
     powerContextId: text('power_context_id'),
     /** Observación asociada al aviso (si la había al encolar). */

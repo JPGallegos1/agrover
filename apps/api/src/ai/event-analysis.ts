@@ -7,15 +7,17 @@ import type {
 } from '@agrover/contracts';
 import {
   claimEventAnalysis,
+  completeEventAnalysisAttempt,
   createDb,
   findEventAnalysisById,
   findEventAnalysisByNotice,
   findFindingById,
   findMissionRunById,
   insertEventAnalysisIfAbsent,
+  isEventAnalysisLeaseExpired,
   listEventAnalysesByRun,
+  listFindingsByRun,
   requeueEventAnalysis,
-  updateEventAnalysis,
 } from '@agrover/db';
 import {
   createRoveritoChatStream,
@@ -24,9 +26,16 @@ import {
 } from '@agrover/rovertito';
 
 import { getAttachedPowerContext } from '../power/service';
+import { rowToMissionNotice } from '../runs/serialize';
 import { RunServiceError } from '../runs/service';
 import { createMissionDataAccess } from './data-access';
 import { isOpenAiConfigured } from './service';
+import {
+  readChunkDelta,
+  readChunkError,
+  readChunkType,
+  readChunkUsage,
+} from './stream-chunks';
 import { normalizeTokenUsage } from './usage';
 
 export function analysisIdForNotice(noticeId: string): string {
@@ -115,56 +124,6 @@ function buildAnalysisPrompt(notice: MissionNotice): string {
   ].join('\n');
 }
 
-function readChunkType(chunk: unknown): string | null {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return null;
-  }
-  const type = (chunk as { type?: unknown }).type;
-  return typeof type === 'string' ? type : null;
-}
-
-function readChunkDelta(chunk: unknown): string {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return '';
-  }
-  const delta = (chunk as { delta?: unknown }).delta;
-  return typeof delta === 'string' ? delta : '';
-}
-
-function readChunkUsage(chunk: unknown): AiTokenUsage | null {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return null;
-  }
-  return normalizeTokenUsage((chunk as { usage?: unknown }).usage);
-}
-
-function readChunkError(chunk: unknown): { code: string; message: string } {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return { code: 'provider_error', message: 'Error desconocido del proveedor' };
-  }
-  const record = chunk as { error?: unknown; message?: unknown; code?: unknown };
-  if (typeof record.message === 'string' && record.message.length > 0) {
-    return {
-      code: typeof record.code === 'string' ? record.code : 'provider_error',
-      message: record.message,
-    };
-  }
-  if (typeof record.error === 'string') {
-    return { code: 'provider_error', message: record.error };
-  }
-  if (typeof record.error === 'object' && record.error !== null) {
-    const nested = record.error as { message?: unknown; code?: unknown };
-    return {
-      code: typeof nested.code === 'string' ? nested.code : 'provider_error',
-      message:
-        typeof nested.message === 'string'
-          ? nested.message
-          : 'Error del proveedor de IA',
-    };
-  }
-  return { code: 'provider_error', message: 'Error del proveedor de IA' };
-}
-
 /**
  * Encola un análisis pendiente para un aviso recién disponible en la plataforma.
  * Idempotente por notice_id: reentregas no crean filas nuevas.
@@ -199,6 +158,7 @@ export async function enqueueEventAnalysis(
     model: modelFromEnv(env),
     usageJson: null,
     errorJson: null,
+    attemptId: null,
     powerContextId: power?.contextId ?? null,
     observationId: args.notice.observationId,
     createdAt: now,
@@ -221,8 +181,39 @@ export async function enqueueEventAnalysis(
 }
 
 /**
- * Ejecuta (o reanuda) la generación del análisis. No debe invocarse dentro de la
- * sección crítica de avance del simulador: usar waitUntil / retry HTTP.
+ * Reencola avisos recibidos que aún no tienen fila de análisis (fallo transitorio de enqueue).
+ */
+export async function reconcileMissingEventAnalyses(
+  env: Env,
+  runId: string,
+): Promise<EventAnalysis[]> {
+  const db = createDb(env.DB);
+  const findings = await listFindingsByRun(db, runId);
+  if (findings.length === 0) {
+    return [];
+  }
+  const existing = await listEventAnalysesByRun(db, runId);
+  const known = new Set(existing.map((row) => row.noticeId));
+  const enqueued: EventAnalysis[] = [];
+
+  for (const finding of findings) {
+    if (known.has(finding.id)) {
+      continue;
+    }
+    try {
+      const notice = rowToMissionNotice(finding);
+      const analysis = await enqueueEventAnalysis(env, { runId, notice });
+      enqueued.push(analysis);
+    } catch (error) {
+      console.error('No se pudo reconciliar el análisis del aviso', finding.id, error);
+    }
+  }
+  return enqueued;
+}
+
+/**
+ * Ejecuta (o reanuda) la generación del análisis bajo un attemptId.
+ * No debe invocarse dentro de la sección crítica de avance del simulador.
  */
 export async function processEventAnalysis(
   env: Env,
@@ -237,61 +228,107 @@ export async function processEventAnalysis(
     return rowToEventAnalysis(current);
   }
 
-  const claimed = await claimEventAnalysis(db, analysisId, new Date());
-  if (!claimed) {
+  const now = new Date();
+  if (
+    current.status === 'running' &&
+    !isEventAnalysisLeaseExpired(current, now)
+  ) {
+    // Claim activo: no competir; devolver el estado en curso.
+    return rowToEventAnalysis(current);
+  }
+
+  const attemptId = crypto.randomUUID();
+  const claimedRow = await claimEventAnalysis(db, analysisId, attemptId, now);
+  if (!claimedRow) {
     const latest = await findEventAnalysisById(db, analysisId);
     if (latest) {
       return rowToEventAnalysis(latest);
     }
     throw new RunServiceError('Análisis no encontrado', 404, 'analysis_not_found');
   }
+  const claimed = claimedRow;
+
+  async function finish(
+    terminalStatus: 'complete' | 'failed',
+    assembled: string,
+    lastUsage: AiTokenUsage | null,
+    terminalError: { code: string; message: string } | null,
+    model: string,
+  ): Promise<EventAnalysis> {
+    const finishedAt = new Date();
+    const updated = await completeEventAnalysisAttempt(db, analysisId, attemptId, {
+      status: terminalStatus,
+      content: assembled,
+      provenance: terminalStatus === 'complete' ? 'ai_interpretation' : null,
+      model,
+      usageJson: lastUsage ? JSON.stringify(lastUsage) : null,
+      errorJson: terminalError ? JSON.stringify(terminalError) : null,
+      updatedAt: finishedAt,
+    });
+    if (!updated) {
+      // Otro intento ganó el claim; no sobrescribir su resultado.
+      const latest = await findEventAnalysisById(db, analysisId);
+      return rowToEventAnalysis(latest ?? claimed);
+    }
+    if (lastUsage) {
+      console.info(
+        JSON.stringify({
+          type: 'rovertito.event_analysis.usage',
+          runId: claimed.runId,
+          noticeId: claimed.noticeId,
+          analysisId,
+          attemptId,
+          model,
+          usage: lastUsage,
+          status: terminalStatus,
+        }),
+      );
+    }
+    return rowToEventAnalysis(updated);
+  }
 
   if (!isOpenAiConfigured(env)) {
-    const failedAt = new Date();
-    const updated = await updateEventAnalysis(db, analysisId, {
-      status: 'failed',
-      content: '',
-      provenance: null,
-      model: modelFromEnv(env),
-      usageJson: null,
-      errorJson: JSON.stringify({
+    return finish(
+      'failed',
+      '',
+      null,
+      {
         code: 'openai_not_configured',
         message:
           'OPENAI_API_KEY no está configurada en el Worker. El análisis automático queda fallido; la misión y el tablero siguen disponibles. Configurá el secret para reintentar.',
-      }),
-      updatedAt: failedAt,
-    });
-    return rowToEventAnalysis(updated ?? claimed);
+      },
+      modelFromEnv(env),
+    );
   }
 
   const noticeRow = await findFindingById(db, claimed.runId, claimed.noticeId);
   if (!noticeRow) {
-    const failedAt = new Date();
-    const updated = await updateEventAnalysis(db, analysisId, {
-      status: 'failed',
-      errorJson: JSON.stringify({
+    return finish(
+      'failed',
+      '',
+      null,
+      {
         code: 'notice_not_found',
         message: 'El aviso asociado ya no está disponible para análisis',
-      }),
-      updatedAt: failedAt,
-    });
-    return rowToEventAnalysis(updated ?? claimed);
+      },
+      modelFromEnv(env),
+    );
   }
 
   let notice: MissionNotice;
   try {
     notice = JSON.parse(noticeRow.payloadJson) as MissionNotice;
   } catch {
-    const failedAt = new Date();
-    const updated = await updateEventAnalysis(db, analysisId, {
-      status: 'failed',
-      errorJson: JSON.stringify({
+    return finish(
+      'failed',
+      '',
+      null,
+      {
         code: 'notice_payload_invalid',
         message: 'No se pudo leer el aviso asociado',
-      }),
-      updatedAt: failedAt,
-    });
-    return rowToEventAnalysis(updated ?? claimed);
+      },
+      modelFromEnv(env),
+    );
   }
 
   const model = modelFromEnv(env);
@@ -310,7 +347,7 @@ export async function processEventAnalysis(
       dataAccess,
       history: [],
       userMessage: prompt,
-      threadId: analysisId,
+      threadId: `${analysisId}:${attemptId}`,
       config,
     });
 
@@ -341,32 +378,7 @@ export async function processEventAnalysis(
     };
   }
 
-  const finishedAt = new Date();
-  const updated = await updateEventAnalysis(db, analysisId, {
-    status: terminalStatus,
-    content: assembled,
-    provenance: terminalStatus === 'complete' ? 'ai_interpretation' : null,
-    model,
-    usageJson: lastUsage ? JSON.stringify(lastUsage) : null,
-    errorJson: terminalError ? JSON.stringify(terminalError) : null,
-    updatedAt: finishedAt,
-  });
-
-  if (lastUsage) {
-    console.info(
-      JSON.stringify({
-        type: 'rovertito.event_analysis.usage',
-        runId: claimed.runId,
-        noticeId: claimed.noticeId,
-        analysisId,
-        model,
-        usage: lastUsage,
-        status: terminalStatus,
-      }),
-    );
-  }
-
-  return rowToEventAnalysis(updated ?? claimed);
+  return finish(terminalStatus, assembled, lastUsage, terminalError, model);
 }
 
 export async function listEventAnalysesForRun(
@@ -411,7 +423,11 @@ export async function getEventAnalysisForNotice(
 }
 
 /**
- * Reintenta un análisis failed/pending/running. Un complete se recupera sin nueva invocación.
+ * Recupera o reintenta según estado.
+ * - complete: sin nueva invocación
+ * - running con lease activo: no libera el claim; devuelve el estado
+ * - pending/failed o running expirado: reencola y procesa
+ * - sin fila: encola (recuperación de enqueue fallido) y procesa
  */
 export async function retryEventAnalysisForNotice(
   env: Env,
@@ -451,7 +467,15 @@ export async function retryEventAnalysisForNotice(
     };
   }
 
-  await requeueEventAnalysis(db, row.id, new Date());
+  const now = new Date();
+  if (row.status === 'running' && !isEventAnalysisLeaseExpired(row, now)) {
+    return {
+      analysis: rowToEventAnalysis(row),
+      openaiConfigured: isOpenAiConfigured(env),
+    };
+  }
+
+  await requeueEventAnalysis(db, row.id, now);
   const processed = await processEventAnalysis(env, row.id);
   return {
     analysis: processed,
