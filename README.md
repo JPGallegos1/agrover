@@ -94,7 +94,7 @@ El monorepo incluye la entrega T1: crear y recuperar una ejecución de misión d
 
 ### Probar creación/recuperación (T1)
 
-1. Aplicar migraciones D1 locales:  
+1. Aplicar migraciones D1 locales (conserva `0000` de main y aplica el upgrade `0001`):  
    `pnpm --filter @agrover/api db:migrate:local`
 2. En una terminal: `pnpm --filter @agrover/api dev`.
 3. En otra: `pnpm --filter @agrover/dashboard dev`.
