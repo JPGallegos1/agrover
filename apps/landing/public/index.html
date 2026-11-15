@@ -245,50 +245,22 @@
         </div>
       </section>
 
-      <section id="video" class="video-bleed" aria-labelledby="video-title">
-        <video
-          class="video-bleed-bg"
-          data-ambient-video
-          autoplay
-          muted
-          loop
-          playsinline
-          preload="metadata"
-          poster="/assets/video-rover-poster.jpg"
-          aria-hidden="true"
-          tabindex="-1"
-        >
-          <source src="/assets/video-rover.mp4" type="video/mp4" />
-        </video>
-        <div class="video-bleed-shade" aria-hidden="true"></div>
-        <div class="wrap video-bleed-content">
+      <section id="video" class="band" aria-labelledby="video-title">
+        <div class="wrap">
           <p class="eyebrow">Video demostrativo</p>
           <h2 id="video-title">Un recorrido por la demo</h2>
-          <p class="video-bleed-text">
+          <p class="lede lede-narrow">
             Una grabación del dashboard durante una misión simulada: el recorrido de los T.A.T.U.,
             el contexto meteorológico de NASA POWER y las consultas a RoVertito. Los datos de la
             misión son simulados; no es una grabación de un rover operativo. El fondo de la portada
             es un fragmento ilustrativo hecho con el modelo 3D del T.A.T.U.
           </p>
-          <button class="btn-glass" type="button" data-video-open aria-haspopup="dialog">
-            Ver el video completo <span aria-hidden="true">▶</span>
-          </button>
+          <div class="video-frame">
+            <video controls preload="metadata" playsinline poster="/assets/video-rover-poster.jpg">
+              <source src="/assets/video-rover.mp4" type="video/mp4" />
+            </video>
+          </div>
         </div>
-
-        <dialog class="video-modal" data-video-modal aria-label="Video: un recorrido por la demo">
-          <button class="video-modal-close" type="button" data-video-close>
-            Cerrar <span aria-hidden="true">✕</span>
-          </button>
-          <video
-            class="video-modal-player"
-            controls
-            playsinline
-            preload="none"
-            poster="/assets/video-rover-poster.jpg"
-          >
-            <source src="/assets/video-rover.mp4" type="video/mp4" />
-          </video>
-        </dialog>
       </section>
 
       <section id="limites" class="band band-noche" aria-labelledby="limites-title">

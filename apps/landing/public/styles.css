@@ -499,181 +499,49 @@ strong {
 }
 
 /* ---------- Video ---------- */
-/* Sección a sangre completa con el video de fondo. */
-.video-bleed {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  max-width: none;
-  /* El alto lo define el video (1920×1080): sin zoom ni recorte. */
-  aspect-ratio: 16 / 9;
-  margin: 0;
-  padding: 2.5rem 0;
-  overflow: hidden;
-  background: var(--verde-noche);
-  color: var(--crema);
-}
-
-.video-bleed-bg {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border: 0;
-  border-radius: 0;
-}
-
 /*
- * El video es casi todo blanco (la interfaz del dashboard). Con fondo blanco, el texto crema
- * necesita ≥0,70 de verde noche y la etiqueta salvia ≥0,75: el degradé sostiene 0,82 o más
- * hasta pasar el ancho del texto y recién después baja a 0,35 a la derecha.
+ * Marco liquid glass, igual que las tarjetas; ocupa todo el ancho del contenedor.
+ * Sin altura fija: toma la proporción del video (1920×1080) y overflow: hidden sólo respeta
+ * el border-radius, sin zoom ni recorte. content-box hace que la proporción sea la del área
+ * interior (sin el borde de 1px), así el video entra justo y el borde no le come un píxel.
  */
-.video-bleed-shade {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    90deg,
-    rgba(15, 42, 31, 0.88) 0%,
-    rgba(15, 42, 31, 0.82) 55%,
-    rgba(15, 42, 31, 0.35) 100%
-  );
-}
-
-.video-bleed-content {
-  width: 100%;
-}
-
-.video-bleed-content > * {
-  max-width: 560px;
-}
-
-.video-bleed .eyebrow {
-  color: var(--salvia);
-}
-
-.video-bleed h2 {
-  color: var(--crema);
-}
-
-.video-bleed-text {
-  margin: 0 0 2rem;
-  font-size: 1.1rem;
-  color: var(--crema);
-}
-
-/* Botón liquid glass */
-.btn-glass {
+.video-frame {
   position: relative;
   isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
+  box-sizing: content-box;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  padding: 0.85rem 1.5rem;
   border: 1px solid rgba(245, 241, 231, 0.18);
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(245, 241, 231, 0.1), rgba(245, 241, 231, 0.03));
+  border-radius: 24px;
+  background:
+    linear-gradient(135deg, rgba(245, 241, 231, 0.1), rgba(245, 241, 231, 0.03)), var(--verde-noche);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.15),
     0 10px 30px rgba(0, 0, 0, 0.25);
-  color: var(--crema);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
 }
 
-.btn-glass::before {
+.video-frame::before {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   border-radius: inherit;
   background: radial-gradient(
-    120% 80% at 0% 0%,
-    rgba(245, 241, 231, 0.14) 0%,
-    rgba(245, 241, 231, 0) 55%
+    80% 60% at 0% 0%,
+    rgba(245, 241, 231, 0.08) 0%,
+    rgba(245, 241, 231, 0) 50%
   );
   content: '';
   pointer-events: none;
 }
 
-.btn-glass:hover {
-  border-color: rgba(245, 241, 231, 0.35);
-  background: linear-gradient(135deg, rgba(245, 241, 231, 0.18), rgba(245, 241, 231, 0.06));
-}
-
-.btn-glass:focus-visible,
-.video-modal-close:focus-visible {
-  outline: 3px solid var(--salvia);
-  outline-offset: 3px;
-}
-
-/* Modal del video completo */
-.video-modal {
-  width: 100vw;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 4rem 1.5rem 1.5rem;
-  border: 0;
-  background: transparent;
-  color: var(--crema);
-}
-
-.video-modal[open] {
-  display: grid;
-  place-items: center;
-}
-
-.video-modal::backdrop {
-  background: rgba(15, 42, 31, 0.94);
-}
-
-.video-modal-player {
+.video-frame video {
   display: block;
   width: 100%;
-  max-width: 1600px;
-  max-height: calc(100dvh - 6rem);
-  border-radius: 16px;
-  background: #000;
+  height: auto;
   object-fit: contain;
-}
-
-.video-modal-close {
-  position: absolute;
-  top: 1rem;
-  right: 1.5rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.55rem 1.1rem;
-  border: 1px solid rgba(245, 241, 231, 0.3);
-  border-radius: 999px;
-  background: rgba(245, 241, 231, 0.08);
-  color: var(--crema);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.video-modal-close:hover {
-  background: rgba(245, 241, 231, 0.18);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .btn-glass {
-    background: rgba(25, 56, 43, 0.9);
-  }
+  background: var(--verde-noche);
 }
 
 /* ---------- Límites y cierre ---------- */
@@ -1116,38 +984,6 @@ strong {
 
   .band {
     padding: 3.5rem 0;
-  }
-
-  /*
-   * En móvil el texto no entra sobre un video 16:9 de 390 px de ancho: va arriba, sobre verde
-   * noche, y el video queda debajo, completo y sin overlay.
-   */
-  .video-bleed {
-    flex-direction: column;
-    align-items: stretch;
-    aspect-ratio: auto;
-    padding: 3.5rem 0 0;
-  }
-
-  .video-bleed-content {
-    order: 0;
-    padding-bottom: 2rem;
-  }
-
-  .video-bleed-bg {
-    position: static;
-    order: 1;
-    z-index: auto;
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
-
-  .video-bleed-shade {
-    display: none;
-  }
-
-  .video-modal {
-    padding: 4rem 0.75rem 0.75rem;
   }
 
   /* La tabla de procedencia se apila para leerse sin desplazamiento lateral. */

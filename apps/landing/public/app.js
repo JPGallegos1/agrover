@@ -43,82 +43,25 @@ export function shouldPlayHeroVideo(prefersReducedMotion) {
   return !prefersReducedMotion;
 }
 
-const reducedMotion =
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)')
-    : undefined;
-
-function playAmbient(video) {
-  video.autoplay = true;
-  // El navegador puede rechazar la reproducción (ahorro de datos, etc.): queda el poster.
-  video.play?.()?.catch?.(() => {});
-}
-
-/** Videos de fondo (hero y recorrido): en pausa y con su poster si se pide menos movimiento. */
-function wireAmbientVideos() {
-  const videos = [...document.querySelectorAll('[data-hero-video], [data-ambient-video]')];
-  if (videos.length === 0 || !reducedMotion) {
+function wireHeroVideo() {
+  const video = document.querySelector('[data-hero-video]');
+  if (!video || typeof window.matchMedia !== 'function') {
     return;
   }
+  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
   const apply = () => {
-    for (const video of videos) {
-      if (shouldPlayHeroVideo(reducedMotion.matches)) {
-        playAmbient(video);
-      } else {
-        video.autoplay = false;
-        video.pause();
-        // Volver a cargar sin autoplay muestra otra vez el poster en lugar del último cuadro.
-        video.load();
-      }
+    if (shouldPlayHeroVideo(query.matches)) {
+      video.autoplay = true;
+      // El navegador puede rechazar la reproducción (ahorro de datos, etc.): queda el poster.
+      video.play?.()?.catch?.(() => {});
+    } else {
+      video.autoplay = false;
+      video.pause();
+      video.currentTime = 0;
     }
   };
   apply();
-  reducedMotion.addEventListener?.('change', apply);
-}
-
-/** Abre el video completo con controles en un modal a pantalla completa (Esc o "Cerrar"). */
-function wireVideoModal() {
-  const opener = document.querySelector('[data-video-open]');
-  const modal = document.querySelector('[data-video-modal]');
-  const player = modal?.querySelector('video');
-  if (!opener || !modal || !player) {
-    return;
-  }
-  const ambient = document.querySelector('[data-ambient-video]');
-
-  if (typeof modal.showModal !== 'function') {
-    // Sin <dialog>: pantalla completa nativa del navegador.
-    opener.addEventListener('click', () => {
-      modal.hidden = false;
-      player.requestFullscreen?.()?.catch?.(() => {});
-      player.play?.()?.catch?.(() => {});
-    });
-    return;
-  }
-
-  opener.addEventListener('click', () => {
-    modal.showModal();
-    ambient?.pause();
-    player.muted = false;
-    player.currentTime = 0;
-    player.play?.()?.catch?.(() => {});
-    modal.querySelector('[data-video-close]')?.focus();
-  });
-  modal.querySelector('[data-video-close]')?.addEventListener('click', () => modal.close());
-  // Clic fuera del video (sobre el fondo del modal) también cierra.
-  modal.addEventListener('click', (event) => {
-    if (event.target === modal) {
-      modal.close();
-    }
-  });
-  // Esc cierra el <dialog> de forma nativa; en todos los casos se detiene el video.
-  modal.addEventListener('close', () => {
-    player.pause();
-    if (ambient && reducedMotion && shouldPlayHeroVideo(reducedMotion.matches)) {
-      playAmbient(ambient);
-    }
-    opener.focus();
-  });
+  query.addEventListener?.('change', apply);
 }
 
 /** Umbral de scroll (px) a partir del cual el header pasa de transparente a vidrio. */
@@ -233,7 +176,6 @@ function wireContactForm() {
 if (typeof document !== 'undefined') {
   wireHeader();
   wireDashboardLinks();
-  wireAmbientVideos();
-  wireVideoModal();
+  wireHeroVideo();
   wireContactForm();
 }
