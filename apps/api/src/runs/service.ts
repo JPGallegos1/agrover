@@ -138,11 +138,11 @@ export async function startMissionRun(env: Env, runId: string): Promise<MissionR
     throw new RunServiceError('Ejecución no encontrada', 404, 'run_not_found');
   }
 
-  if (row.status === 'running' || row.status === 'completed') {
+  if (row.status === 'completed') {
     return detailForRow(env, row);
   }
 
-  if (row.status !== 'pending' && row.status !== 'paused') {
+  if (row.status !== 'pending' && row.status !== 'paused' && row.status !== 'running') {
     throw new RunServiceError('La ejecución no puede iniciarse', 409, 'run_not_startable');
   }
 
@@ -156,6 +156,19 @@ export async function startMissionRun(env: Env, runId: string): Promise<MissionR
     throw new RunServiceError('La ejecución no tiene rovers', 500, 'run_missing_rovers');
   }
 
+  // Si ya está running, reintentar el handoff al coordinador sin resetear el cursor D1
+  // (arrastre D1 confirmado / DO sin checkpoint tras un fallo transitorio).
+  if (row.status === 'running') {
+    await notifyCoordinatorStart(env, {
+      runId,
+      seed: row.seed,
+      scenarioJson: row.scenarioJson,
+      roversJson: row.roversJson,
+    });
+    const refreshed = await findMissionRunById(db, runId);
+    return detailForRow(env, refreshed ?? row);
+  }
+
   // Confirmar estado canónico en D1 antes de presentar el arranque como listo.
   const updated = await updateMissionRunLifecycle(db, runId, {
     status: 'running',
@@ -167,6 +180,7 @@ export async function startMissionRun(env: Env, runId: string): Promise<MissionR
     throw new RunServiceError('No se pudo actualizar la ejecución', 500, 'run_update_failed');
   }
 
+  // Si el handoff al DO falla, D1 ya está en running: un nuevo POST /start lo rearma.
   await notifyCoordinatorStart(env, {
     runId,
     seed: row.seed,
