@@ -61,7 +61,37 @@ async function mountVideoIfAvailable() {
   slot.append(video);
 }
 
+/**
+ * Decide si el video de fondo debe reproducirse. Con `prefers-reduced-motion: reduce`
+ * queda en pausa y se ve el poster (primer cuadro).
+ */
+export function shouldPlayHeroVideo(prefersReducedMotion) {
+  return !prefersReducedMotion;
+}
+
+function wireHeroVideo() {
+  const video = document.querySelector('[data-hero-video]');
+  if (!video || typeof window.matchMedia !== 'function') {
+    return;
+  }
+  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const apply = () => {
+    if (shouldPlayHeroVideo(query.matches)) {
+      video.autoplay = true;
+      // El navegador puede rechazar la reproducción (ahorro de datos, etc.): queda el poster.
+      video.play?.()?.catch?.(() => {});
+    } else {
+      video.autoplay = false;
+      video.pause();
+      video.currentTime = 0;
+    }
+  };
+  apply();
+  query.addEventListener?.('change', apply);
+}
+
 if (typeof document !== 'undefined') {
   wireDashboardLinks();
+  wireHeroVideo();
   void mountVideoIfAvailable();
 }

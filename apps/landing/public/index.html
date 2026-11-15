@@ -10,6 +10,12 @@
     />
     <meta name="agrover:dashboard-url" content="https://dash.agrover.ar" />
     <meta name="agrover:video-src" content="/media/tatu-demo.mp4" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap"
+    />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -35,8 +41,23 @@
 
     <main id="contenido">
       <section class="hero" aria-labelledby="hero-title">
-        <div class="wrap">
-          <p class="eyebrow">Servicio de monitoreo multicultivo</p>
+        <video
+          class="hero-video"
+          data-hero-video
+          autoplay
+          muted
+          loop
+          playsinline
+          preload="auto"
+          poster="assets/hero-rover-campo-poster.jpg"
+          aria-hidden="true"
+        >
+          <source src="assets/hero-rover-campo.mp4" type="video/mp4" />
+        </video>
+        <div class="hero-shade" aria-hidden="true"></div>
+        <div class="wrap hero-content">
+          <p class="hero-brand">Agrover</p>
+          <p class="eyebrow eyebrow-hero">Servicio de monitoreo multicultivo</p>
           <h1 id="hero-title">Más lotes observados, con la decisión en manos del agrónomo.</h1>
           <p class="lede">
             Agrover combina una flota de rovers terrestres <strong>T.A.T.U.</strong>, evidencia
@@ -55,6 +76,9 @@
             <a href="#demo">Qué es simulado y qué es real</a>.
           </p>
         </div>
+        <p class="hero-caption">
+          Animación 3D ilustrativa de un T.A.T.U. en un lote de soja. No es una grabación de campo.
+        </p>
       </section>
 
       <section id="problema" class="band" aria-labelledby="problema-title">
@@ -219,14 +243,15 @@
           <p class="lede lede-narrow">
             Una animación 3D que ilustra la actuación propuesta del rover. Es una pieza
             independiente del dashboard: no está sincronizada con la simulación ni es una grabación
-            de un rover operativo.
+            de un rover operativo. El fondo de la portada es un fragmento ilustrativo hecho con el
+            modelo 3D del T.A.T.U.
           </p>
           <div class="video-frame" data-video-slot>
             <div class="video-pending" data-video-pending>
               <p class="video-pending-title">Video en preparación</p>
               <p>
-                El equipo está produciendo la animación 3D. Mientras tanto, la demo interactiva
-                muestra el flujo completo con datos simulados.
+                El equipo está produciendo el video completo del pitch. Mientras tanto, la demo
+                interactiva muestra el flujo completo con datos simulados.
               </p>
             </div>
           </div>
