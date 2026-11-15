@@ -10,6 +10,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
  * T4 (#7): enlace rover↔plataforma (link_status / last_received_at / source_sequence).
  * T5 (#8): power_contexts reutiliza antecedentes POWER por zona/período; mission_run_power_contexts los asocia a la ejecución.
  * T6 (#9): conversation_messages conserva consultas/respuestas y estado de generación por conversación.
+ * T7 (#10): event_analyses asocia interpretaciones de RoVertito a avisos relevantes (no a telemetría rutinaria).
  */
 
 export const missionRuns = sqliteTable('mission_runs', {
@@ -103,6 +104,42 @@ export const conversationMessages = sqliteTable('conversation_messages', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
+
+/**
+ * Análisis de RoVertito ligado a un aviso relevante (hallazgo/contingencia).
+ * Una fila por notice_id: reentregas/reintentos no crean análisis terminales duplicados.
+ * Distinto de la evidencia original (findings) y del chat conversacional.
+ */
+export const eventAnalyses = sqliteTable(
+  'event_analyses',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => missionRuns.id),
+    noticeId: text('notice_id')
+      .notNull()
+      .references(() => findings.id),
+    /** pending | running | complete | failed */
+    status: text('status').notNull().default('pending'),
+    content: text('content').notNull().default(''),
+    /** ai_interpretation cuando hay resultado del modelo. */
+    provenance: text('provenance'),
+    model: text('model'),
+    usageJson: text('usage_json'),
+    errorJson: text('error_json'),
+    /** Referencia al contexto POWER de la ejecución al encolar, si existía. */
+    powerContextId: text('power_context_id'),
+    /** Observación asociada al aviso (si la había al encolar). */
+    observationId: text('observation_id'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('event_analyses_notice_uidx').on(table.noticeId),
+    index('event_analyses_run_created_idx').on(table.runId, table.createdAt),
+  ],
+);
 
 /**
  * Snapshots inmutables de contexto NASA POWER por zona/período/parámetros.

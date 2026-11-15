@@ -4,6 +4,11 @@ import {
   ROVERTITO_PACKAGE,
 } from '@agrover/rovertito';
 
+import {
+  handleGetEventAnalysis,
+  handleListEventAnalyses,
+  handleRetryEventAnalysis,
+} from './ai/event-analysis-http';
 import { handleGetConversation, handlePostConversationMessage } from './ai/http';
 import { isOpenAiConfigured } from './ai/service';
 import { corsHeaders, withCors } from './cors';
@@ -93,6 +98,30 @@ export default {
     if (runPowerContextMatch && request.method === 'GET') {
       const runId = decodeURIComponent(runPowerContextMatch[1] ?? '');
       return handleGetPowerContext(request, env, runId);
+    }
+
+    const runNoticeAnalysisRetryMatch = url.pathname.match(
+      /^\/runs\/([^/]+)\/notices\/([^/]+)\/analysis\/retry$/,
+    );
+    if (runNoticeAnalysisRetryMatch && request.method === 'POST') {
+      const runId = decodeURIComponent(runNoticeAnalysisRetryMatch[1] ?? '');
+      const noticeId = decodeURIComponent(runNoticeAnalysisRetryMatch[2] ?? '');
+      return handleRetryEventAnalysis(request, env, runId, noticeId);
+    }
+
+    const runNoticeAnalysisMatch = url.pathname.match(
+      /^\/runs\/([^/]+)\/notices\/([^/]+)\/analysis$/,
+    );
+    if (runNoticeAnalysisMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runNoticeAnalysisMatch[1] ?? '');
+      const noticeId = decodeURIComponent(runNoticeAnalysisMatch[2] ?? '');
+      return handleGetEventAnalysis(request, env, runId, noticeId);
+    }
+
+    const runAnalysesMatch = url.pathname.match(/^\/runs\/([^/]+)\/analyses$/);
+    if (runAnalysesMatch && request.method === 'GET') {
+      const runId = decodeURIComponent(runAnalysesMatch[1] ?? '');
+      return handleListEventAnalyses(request, env, runId);
     }
 
     const runNoticeGetMatch = url.pathname.match(/^\/runs\/([^/]+)\/notices\/([^/]+)$/);

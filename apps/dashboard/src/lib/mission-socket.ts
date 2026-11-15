@@ -1,4 +1,5 @@
 import type {
+  EventAnalysis,
   MissionLinkState,
   MissionNotice,
   MissionObservation,
@@ -14,6 +15,7 @@ export interface MissionLiveState {
   totalSequences: number | null;
   observations: MissionObservation[];
   notices: MissionNotice[];
+  analyses: EventAnalysis[];
   link: MissionLinkState | null;
   connected: boolean;
 }
@@ -45,6 +47,17 @@ function mergeNotices(current: MissionNotice[], incoming: MissionNotice[]): Miss
   return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 }
 
+function mergeAnalyses(current: EventAnalysis[], incoming: EventAnalysis[]): EventAnalysis[] {
+  const byNotice = new Map<string, EventAnalysis>();
+  for (const analysis of current) {
+    byNotice.set(analysis.noticeId, analysis);
+  }
+  for (const analysis of incoming) {
+    byNotice.set(analysis.noticeId, analysis);
+  }
+  return [...byNotice.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 /**
  * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades.
  * No inventa observaciones ni avisos: sólo refleja lo que el coordinador ya persistió.
@@ -63,6 +76,7 @@ export function connectMissionSocket(
     totalSequences: null,
     observations: [],
     notices: [],
+    analyses: [],
     link: null,
     connected: false,
   };
@@ -72,6 +86,7 @@ export function connectMissionSocket(
       ...state,
       observations: [...state.observations],
       notices: [...state.notices],
+      analyses: [...state.analyses],
       link: state.link ? { ...state.link, lastKnownByRover: [...state.link.lastKnownByRover] } : null,
     });
 
@@ -94,6 +109,11 @@ export function connectMissionSocket(
     }
     if (message.type === 'notice') {
       state.notices = mergeNotices(state.notices, [message.notice]);
+      emit();
+      return;
+    }
+    if (message.type === 'analysis') {
+      state.analyses = mergeAnalyses(state.analyses, [message.analysis]);
       emit();
       return;
     }

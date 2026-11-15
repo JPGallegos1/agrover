@@ -1,0 +1,387 @@
+import type {
+  GetEventAnalysisResponse,
+  ListEventAnalysesResponse,
+  ListNoticesResponse,
+  ListObservationsResponse,
+  MissionRunDetail,
+} from '@agrover/contracts';
+import {
+  createControlledOpenAiFetch,
+  installOpenAiHttpFetch,
+  type OpenAiHttpFetch,
+} from '@agrover/rovertito';
+import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { env, exports } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import '../src/index';
+
+const origin = 'http://127.0.0.1:5173';
+
+type CoordinatorStorage = {
+  get: <T>(key: string) => Promise<T | undefined>;
+  put: (key: string, value: unknown) => Promise<void>;
+  getAlarm: () => Promise<number | null>;
+  setAlarm: (due: number) => Promise<void>;
+};
+
+beforeEach(() => {
+  installOpenAiHttpFetch(createControlledOpenAiFetch());
+  env.OPENAI_API_KEY = 'sk-test-controlled';
+});
+
+async function createRun(): Promise<MissionRunDetail> {
+  const response = await exports.default.fetch(
+    new Request('https://example.com/runs', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ scenarioKey: 'demo-default' }),
+    }),
+  );
+  expect(response.status).toBe(201);
+  return (await response.json()) as MissionRunDetail;
+}
+
+async function startRun(runId: string): Promise<MissionRunDetail> {
+  const response = await exports.default.fetch(
+    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/start`, {
+      method: 'POST',
+      headers: { Origin: origin },
+    }),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as MissionRunDetail;
+}
+
+async function getRun(runId: string): Promise<MissionRunDetail> {
+  const response = await exports.default.fetch(
+    new Request(`https://example.com/runs/${encodeURIComponent(runId)}`, {
+      headers: { Origin: origin },
+    }),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as MissionRunDetail;
+}
+
+async function listNotices(runId: string): Promise<ListNoticesResponse> {
+  const response = await exports.default.fetch(
+    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/notices`, {
+      headers: { Origin: origin },
+    }),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as ListNoticesResponse;
+}
+
+async function listObservations(runId: string): Promise<ListObservationsResponse> {
+  const response = await exports.default.fetch(
+    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/observations`, {
+      headers: { Origin: origin },
+    }),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as ListObservationsResponse;
+}
+
+async function listAnalyses(runId: string): Promise<ListEventAnalysesResponse> {
+  const response = await exports.default.fetch(
+    new Request(`https://example.com/runs/${encodeURIComponent(runId)}/analyses`, {
+      headers: { Origin: origin },
+    }),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as ListEventAnalysesResponse;
+}
+
+async function getAnalysis(runId: string, noticeId: string): Promise<GetEventAnalysisResponse> {
+  const response = await exports.default.fetch(
+    new Request(
+      `https://example.com/runs/${encodeURIComponent(runId)}/notices/${encodeURIComponent(noticeId)}/analysis`,
+      { headers: { Origin: origin } },
+    ),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as GetEventAnalysisResponse;
+}
+
+async function retryAnalysis(runId: string, noticeId: string): Promise<GetEventAnalysisResponse> {
+  const response = await exports.default.fetch(
+    new Request(
+      `https://example.com/runs/${encodeURIComponent(runId)}/notices/${encodeURIComponent(noticeId)}/analysis/retry`,
+      { method: 'POST', headers: { Origin: origin } },
+    ),
+  );
+  expect(response.status).toBe(200);
+  return (await response.json()) as GetEventAnalysisResponse;
+}
+
+function stubFor(runId: string) {
+  return env.MISSION_RUN.get(env.MISSION_RUN.idFromName(runId));
+}
+
+async function withCoordinatorStorage(
+  runId: string,
+  fn: (storage: CoordinatorStorage) => Promise<void>,
+): Promise<void> {
+  const stub = stubFor(runId);
+  await runInDurableObject(stub as never, async (_instance, state) => {
+    await fn(state.storage as unknown as CoordinatorStorage);
+  });
+}
+
+async function drainAlarms(runId: string, max = 40): Promise<number> {
+  const stub = stubFor(runId);
+  let ran = 0;
+  for (let i = 0; i < max; i += 1) {
+    await withCoordinatorStorage(runId, async (storage) => {
+      const checkpoint = await storage.get<{
+        startedAtWallMs: number;
+        stepWallMs: number;
+        roverCount: number;
+        localConfirmedSequence: number;
+        sourceSequence?: number;
+        totalSequences: number;
+      }>('checkpoint');
+      if (!checkpoint) {
+        return;
+      }
+      const source = checkpoint.sourceSequence ?? checkpoint.localConfirmedSequence;
+      const stepsDone = Math.floor(source / checkpoint.roverCount);
+      checkpoint.startedAtWallMs = Date.now() - stepsDone * checkpoint.stepWallMs;
+      await storage.put('checkpoint', checkpoint);
+      if ((await storage.getAlarm()) == null) {
+        await storage.setAlarm(Date.now() + 25);
+      }
+    });
+
+    const didRun = await runDurableObjectAlarm(stub as never);
+    if (!didRun) {
+      break;
+    }
+    ran += 1;
+
+    const detail = await getRun(runId);
+    if (detail.status === 'completed') {
+      break;
+    }
+  }
+  return ran;
+}
+
+/** Completa análisis pendientes/fallidos vía frontera pública de reintento. */
+async function settleAnalyses(runId: string): Promise<ListEventAnalysesResponse> {
+  let listed = await listAnalyses(runId);
+  for (const analysis of listed.analyses) {
+    if (analysis.status === 'complete') {
+      continue;
+    }
+    await retryAnalysis(runId, analysis.noticeId);
+  }
+  listed = await listAnalyses(runId);
+  return listed;
+}
+
+describe('Análisis de eventos con RoVertito (comportamiento público T7)', () => {
+  it('analiza avisos relevantes y no invoca el modelo por telemetría rutinaria', async () => {
+    let openaiCalls = 0;
+    const controlled = createControlledOpenAiFetch();
+    const counting: OpenAiHttpFetch = async (input, init) => {
+      openaiCalls += 1;
+      return controlled(input, init);
+    };
+    installOpenAiHttpFetch(counting);
+
+    const created = await createRun();
+    await startRun(created.runId);
+
+    // Avanzar sólo pasos con telemetría (antes del aviso de daño en el paso 3).
+    for (let i = 0; i < 6; i += 1) {
+      await drainAlarms(created.runId, 1);
+      const notices = await listNotices(created.runId);
+      if (notices.notices.length > 0) {
+        break;
+      }
+      const observations = await listObservations(created.runId);
+      if (observations.observations.length > 0) {
+        expect(observations.link.pendingCaptureCount).toBeGreaterThanOrEqual(0);
+      }
+    }
+
+    const beforeNoticeCalls = openaiCalls;
+    const earlyNotices = await listNotices(created.runId);
+    if (earlyNotices.notices.length === 0) {
+      // Todavía en telemetría / corte: no debe haber llamadas ni análisis.
+      expect(openaiCalls).toBe(0);
+      const earlyAnalyses = await listAnalyses(created.runId);
+      expect(earlyAnalyses.analyses).toEqual([]);
+    } else {
+      // Si el aviso ya está (recuperación temprana), las llamadas deben corresponder al análisis.
+      expect(beforeNoticeCalls).toBeGreaterThanOrEqual(0);
+    }
+
+    await drainAlarms(created.runId);
+    const notices = await listNotices(created.runId);
+    expect(notices.notices.length).toBeGreaterThanOrEqual(2);
+
+    const analyses = await settleAnalyses(created.runId);
+    expect(analyses.analyses.length).toBe(notices.notices.length);
+    expect(analyses.openaiConfigured).toBe(true);
+
+    for (const notice of notices.notices) {
+      const match = analyses.analyses.find((item) => item.noticeId === notice.noticeId);
+      expect(match).toBeTruthy();
+      if (!match) {
+        continue;
+      }
+      expect(match.status).toBe('complete');
+      expect(match.provenance).toBe('ai_interpretation');
+      expect(match.content.length).toBeGreaterThan(0);
+      expect(match.usage?.totalTokens).toBeTypeOf('number');
+      expect(match.analysisId).toBe(`analysis:${notice.noticeId}`);
+      // Distinto de la evidencia original.
+      expect(match.content).not.toBe(notice.alertReason);
+    }
+
+    // Hay invocaciones atribuibles a los avisos; no una por cada observación.
+    const observations = await listObservations(created.runId);
+    expect(observations.observations.length).toBeGreaterThan(analyses.analyses.length);
+    expect(openaiCalls).toBeGreaterThan(0);
+    expect(openaiCalls).toBeLessThan(observations.observations.length);
+  });
+
+  it('no analiza eventos aún pendientes por el corte de comunicación', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+
+    // Avanzar hasta estar en ventana de corte con capturas pendientes.
+    for (let i = 0; i < 20; i += 1) {
+      await drainAlarms(created.runId, 1);
+      const detail = await getRun(created.runId);
+      if (detail.link.status === 'disconnected' && detail.link.pendingCaptureCount > 0) {
+        break;
+      }
+      if (detail.status === 'completed') {
+        break;
+      }
+    }
+
+    const duringCut = await getRun(created.runId);
+    expect(duringCut.link.status).toBe('disconnected');
+    expect(duringCut.link.pendingCaptureCount).toBeGreaterThan(0);
+
+    const noticesDuringCut = await listNotices(created.runId);
+    const analysesDuringCut = await listAnalyses(created.runId);
+    // El hallazgo del paso 3 se captura en fuente durante el corte: no debe figurar aún.
+    expect(
+      noticesDuringCut.notices.some((notice) => notice.kind === 'visible_damage_indication'),
+    ).toBe(false);
+    expect(analysesDuringCut.analyses).toEqual([]);
+  });
+
+  it('deduplica análisis terminales ante reentrega y permite reintento de fallos', async () => {
+    const created = await createRun();
+    await startRun(created.runId);
+    await drainAlarms(created.runId);
+
+    const notices = await listNotices(created.runId);
+    const damage = notices.notices.find((notice) => notice.kind === 'visible_damage_indication');
+    expect(damage).toBeTruthy();
+    if (!damage) {
+      return;
+    }
+
+    const first = await settleAnalyses(created.runId);
+    const firstDamage = first.analyses.find((item) => item.noticeId === damage.noticeId);
+    expect(firstDamage?.status).toBe('complete');
+
+    // Reintento de un complete no crea otra fila ni otra generación distinta.
+    const retryComplete = await retryAnalysis(created.runId, damage.noticeId);
+    expect(retryComplete.analysis.analysisId).toBe(firstDamage?.analysisId);
+    expect(retryComplete.analysis.status).toBe('complete');
+    expect(retryComplete.analysis.content).toBe(firstDamage?.content);
+
+    const listed = await listAnalyses(created.runId);
+    const damageRows = listed.analyses.filter((item) => item.noticeId === damage.noticeId);
+    expect(damageRows).toHaveLength(1);
+
+    // Fallo controlado + reintento.
+    env.OPENAI_API_KEY = '';
+    const failingRun = await createRun();
+    await startRun(failingRun.runId);
+    await drainAlarms(failingRun.runId);
+    const failingNotices = await listNotices(failingRun.runId);
+    const failingDamage = failingNotices.notices.find(
+      (notice) => notice.kind === 'visible_damage_indication',
+    );
+    expect(failingDamage).toBeTruthy();
+    if (!failingDamage) {
+      return;
+    }
+
+    const failed = await retryAnalysis(failingRun.runId, failingDamage.noticeId);
+    expect(failed.analysis.status).toBe('failed');
+    expect(failed.analysis.error?.code).toBe('openai_not_configured');
+    expect(failed.openaiConfigured).toBe(false);
+
+    env.OPENAI_API_KEY = 'sk-test-controlled';
+    installOpenAiHttpFetch(createControlledOpenAiFetch());
+    const recovered = await retryAnalysis(failingRun.runId, failingDamage.noticeId);
+    expect(recovered.analysis.status).toBe('complete');
+    expect(recovered.analysis.provenance).toBe('ai_interpretation');
+    expect(recovered.analysis.analysisId).toBe(`analysis:${failingDamage.noticeId}`);
+
+    const after = await listAnalyses(failingRun.runId);
+    expect(after.analyses.filter((item) => item.noticeId === failingDamage.noticeId)).toHaveLength(
+      1,
+    );
+  });
+
+  it('la espera del proveedor no bloquea el avance de la simulación', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const controlled = createControlledOpenAiFetch();
+    const delayed: OpenAiHttpFetch = async (input, init) => {
+      await gate;
+      return controlled(input, init);
+    };
+    installOpenAiHttpFetch(delayed);
+
+    const created = await createRun();
+    await startRun(created.runId);
+
+    // Avanzar hasta que exista al menos un aviso (y por tanto un análisis pendiente/en curso).
+    for (let i = 0; i < 40; i += 1) {
+      await drainAlarms(created.runId, 1);
+      const notices = await listNotices(created.runId);
+      if (notices.notices.length > 0) {
+        break;
+      }
+    }
+
+    const notices = await listNotices(created.runId);
+    expect(notices.notices.length).toBeGreaterThan(0);
+    const sequenceWhenNotice = (await getRun(created.runId)).confirmedSequence;
+
+    // Mientras el proveedor está bloqueado, la misión sigue confirmando secuencias.
+    await drainAlarms(created.runId, 8);
+    const mid = await getRun(created.runId);
+    expect(mid.confirmedSequence).toBeGreaterThan(sequenceWhenNotice);
+
+    const pending = await listAnalyses(created.runId);
+    expect(pending.analyses.length).toBeGreaterThan(0);
+    expect(pending.analyses.every((item) => item.status !== 'complete')).toBe(true);
+
+    release();
+    const settled = await settleAnalyses(created.runId);
+    expect(settled.analyses.some((item) => item.status === 'complete')).toBe(true);
+
+    const detail = await getAnalysis(created.runId, settled.analyses[0]!.noticeId);
+    expect(detail.analysis.noticeId).toBe(settled.analyses[0]!.noticeId);
+  });
+});

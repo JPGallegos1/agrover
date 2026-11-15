@@ -33,6 +33,37 @@ function toolNames(body: JsonRecord): string[] {
     .filter((name): name is string => Boolean(name));
 }
 
+/** Extrae NOTICE_ID=... del prompt de análisis de eventos (T7). */
+function extractNoticeIdFromInput(body: JsonRecord): string | null {
+  const input = body.input;
+  if (!Array.isArray(input)) {
+    return null;
+  }
+  for (const item of input) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const content = item.content;
+    const texts: string[] = [];
+    if (typeof content === 'string') {
+      texts.push(content);
+    } else if (Array.isArray(content)) {
+      for (const part of content) {
+        if (isRecord(part) && typeof part.text === 'string') {
+          texts.push(part.text);
+        }
+      }
+    }
+    for (const text of texts) {
+      const match = text.match(/NOTICE_ID=([^\s]+)/);
+      if (match?.[1]) {
+        return match[1];
+      }
+    }
+  }
+  return null;
+}
+
 function inputHasFunctionOutput(body: JsonRecord): boolean {
   const input = body.input;
   if (!Array.isArray(input)) {
@@ -300,6 +331,14 @@ export function createControlledOpenAiFetch(): OpenAiHttpFetch {
 
     if (!inputHasFunctionOutput(body)) {
       const names = toolNames(body);
+      const noticeId = extractNoticeIdFromInput(body);
+      if (noticeId && names.includes('get_notice')) {
+        return functionCallSse(
+          'get_notice',
+          'call_ctrl_1',
+          JSON.stringify({ noticeId }),
+        );
+      }
       const preferred = names.includes('get_available_context')
         ? 'get_available_context'
         : (names[0] ?? 'get_available_context');

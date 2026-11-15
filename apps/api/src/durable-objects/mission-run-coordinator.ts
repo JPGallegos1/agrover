@@ -1,4 +1,5 @@
 import type {
+  EventAnalysis,
   MissionLinkState,
   MissionNotice,
   MissionObservation,
@@ -20,6 +21,7 @@ import {
 } from '@agrover/db';
 import { DurableObject } from 'cloudflare:workers';
 
+import { enqueueEventAnalysis, processEventAnalysis } from '../ai/event-analysis';
 import { buildMissionLinkStateFromRows } from '../runs/link-state';
 import { rowToMissionNotice, rowToMissionObservation } from '../runs/serialize';
 import { isDisconnectedStep } from '../simulation/demo-link';
@@ -391,6 +393,24 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       this.broadcast({ type: 'notice', notice });
     }
 
+    // Análisis de avisos relevantes: encolar en D1 y procesar fuera de la sección crítica
+    // (waitUntil). La espera de OpenAI no debe frenar el tick ni el tablero (ADR-0008 / T7).
+    const analysesToProcess: EventAnalysis[] = [];
+    for (const notice of newlyPersistedNotices) {
+      try {
+        const analysis = await enqueueEventAnalysis(this.env, {
+          runId: checkpoint.runId,
+          notice,
+        });
+        this.broadcast({ type: 'analysis', analysis });
+        if (analysis.status === 'pending' || analysis.status === 'failed') {
+          analysesToProcess.push(analysis);
+        }
+      } catch (error) {
+        console.error('No se pudo encolar el análisis del aviso', notice.noticeId, error);
+      }
+    }
+
     if (completed) {
       this.broadcast({
         type: 'status',
@@ -401,6 +421,7 @@ export class MissionRunCoordinator extends DurableObject<Env> {
         link,
       });
       await this.ctx.storage.deleteAlarm();
+      this.scheduleAnalysisWork(analysesToProcess);
       return;
     }
 
@@ -410,6 +431,25 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       checkpoint.startedAtWallMs + nextStepIndex * (checkpoint.stepWallMs || DEMO_STEP_WALL_MS);
     const delay = Math.max(50, nextDueWall - Date.now());
     await this.ctx.storage.setAlarm(Date.now() + delay);
+    this.scheduleAnalysisWork(analysesToProcess);
+  }
+
+  /**
+   * Dispara el trabajo de IA tras programar la siguiente alarma (o al completar).
+   * Un solo calendario de alarmas del DO; la inferencia no bloquea el avance.
+   */
+  private scheduleAnalysisWork(analyses: EventAnalysis[]): void {
+    for (const analysis of analyses) {
+      this.ctx.waitUntil(
+        processEventAnalysis(this.env, analysis.analysisId)
+          .then((result) => {
+            this.broadcast({ type: 'analysis', analysis: result });
+          })
+          .catch((error: unknown) => {
+            console.error('Fallo al procesar análisis de evento', analysis.analysisId, error);
+          }),
+      );
+    }
   }
 
   private fallbackLink(

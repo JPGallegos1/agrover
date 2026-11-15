@@ -1,4 +1,5 @@
 import type {
+  EventAnalysis,
   MissionLinkState,
   MissionNotice,
   MissionObservation,
@@ -15,10 +16,12 @@ import { RoveritoChat } from '../components/RoveritoChat';
 import {
   ApiClientError,
   createMissionRun,
+  fetchEventAnalyses,
   fetchMissionNotices,
   fetchMissionObservations,
   fetchMissionPowerContext,
   fetchMissionRun,
+  retryEventAnalysis,
   startMissionRun,
 } from '../lib/api';
 import { connectMissionSocket } from '../lib/mission-socket';
@@ -79,6 +82,19 @@ function MissionRunPage() {
     enabled: Boolean(runQuery.data),
   });
 
+  const analysesQuery = useQuery({
+    queryKey: ['runs', runId, 'analyses'],
+    queryFn: () => fetchEventAnalyses(runId),
+    retry: false,
+    enabled: Boolean(runQuery.data),
+    refetchInterval: (query) => {
+      const rows = query.state.data?.analyses ?? [];
+      return rows.some((row) => row.status === 'pending' || row.status === 'running')
+        ? 2_000
+        : false;
+    },
+  });
+
   const powerQuery = useQuery({
     queryKey: ['runs', runId, 'power-context'],
     queryFn: () => fetchMissionPowerContext(runId),
@@ -89,6 +105,7 @@ function MissionRunPage() {
   const [liveStatus, setLiveStatus] = useState<MissionRunStatus | null>(null);
   const [liveObservations, setLiveObservations] = useState<MissionObservation[]>([]);
   const [liveNotices, setLiveNotices] = useState<MissionNotice[]>([]);
+  const [liveAnalyses, setLiveAnalyses] = useState<EventAnalysis[]>([]);
   const [liveLink, setLiveLink] = useState<MissionLinkState | null>(null);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
@@ -99,6 +116,7 @@ function MissionRunPage() {
     setLiveStatus(null);
     setLiveObservations([]);
     setLiveNotices([]);
+    setLiveAnalyses([]);
     setLiveLink(null);
     setSelectedNoticeId(null);
     setSocketConnected(false);
@@ -118,6 +136,10 @@ function MissionRunPage() {
       // El snapshot puede llegar vacío: sustituye el estado vivo de esta ejecución.
       setLiveObservations(state.observations);
       setLiveNotices(state.notices);
+      if (state.analyses.length > 0) {
+        setLiveAnalyses(state.analyses);
+        void queryClient.invalidateQueries({ queryKey: ['runs', runId, 'analyses'] });
+      }
       if (state.link) {
         setLiveLink(state.link);
       }
@@ -152,6 +174,38 @@ function MissionRunPage() {
     },
   });
 
+  const retryAnalysis = useMutation({
+    mutationFn: (noticeId: string) => retryEventAnalysis(runId, noticeId),
+    onSuccess: (body) => {
+      setLiveAnalyses((current) => {
+        const byNotice = new Map(current.map((item) => [item.noticeId, item]));
+        byNotice.set(body.analysis.noticeId, body.analysis);
+        return [...byNotice.values()];
+      });
+      void queryClient.setQueryData(['runs', runId, 'analyses'], (previous) => {
+        if (!previous || typeof previous !== 'object') {
+          return {
+            runId,
+            openaiConfigured: body.openaiConfigured,
+            analyses: [body.analysis],
+          };
+        }
+        const prior = previous as {
+          runId: string;
+          openaiConfigured: boolean;
+          analyses: EventAnalysis[];
+        };
+        const byNotice = new Map(prior.analyses.map((item) => [item.noticeId, item]));
+        byNotice.set(body.analysis.noticeId, body.analysis);
+        return {
+          ...prior,
+          openaiConfigured: body.openaiConfigured,
+          analyses: [...byNotice.values()],
+        };
+      });
+    },
+  });
+
   const observations = useMemo(() => {
     if (liveObservations.length > 0) {
       return liveObservations;
@@ -166,6 +220,13 @@ function MissionRunPage() {
     return noticesQuery.data?.notices ?? [];
   }, [liveNotices, noticesQuery.data]);
 
+  const analyses = useMemo(() => {
+    if (liveAnalyses.length > 0) {
+      return liveAnalyses;
+    }
+    return analysesQuery.data?.analyses ?? [];
+  }, [liveAnalyses, analysesQuery.data]);
+
   const selectedNotice = useMemo(() => {
     if (selectedNoticeId) {
       const match = notices.find((notice) => notice.noticeId === selectedNoticeId);
@@ -175,6 +236,13 @@ function MissionRunPage() {
     }
     return notices[0] ?? null;
   }, [notices, selectedNoticeId]);
+
+  const selectedAnalysis = useMemo(() => {
+    if (!selectedNotice) {
+      return null;
+    }
+    return analyses.find((item) => item.noticeId === selectedNotice.noticeId) ?? null;
+  }, [analyses, selectedNotice]);
 
   const status = liveStatus ?? runQuery.data?.status ?? null;
   const link = liveLink ?? runQuery.data?.link ?? observationsQuery.data?.link ?? null;
@@ -468,7 +536,15 @@ function MissionRunPage() {
                     );
                   })}
                 </ul>
-                {selectedNotice && <NoticeReview notice={selectedNotice} />}
+                {selectedNotice && (
+                  <NoticeReview
+                    notice={selectedNotice}
+                    analysis={selectedAnalysis}
+                    openaiConfigured={analysesQuery.data?.openaiConfigured}
+                    onRetryAnalysis={() => retryAnalysis.mutate(selectedNotice.noticeId)}
+                    retryPending={retryAnalysis.isPending}
+                  />
+                )}
               </>
             )}
           </section>

@@ -399,6 +399,52 @@ export interface ListNoticesResponse {
   notices: MissionNotice[];
 }
 
+/** Consumo de tokens registrado para evaluar costo/calidad (ADR-0007). */
+export interface AiTokenUsage {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+}
+
+/**
+ * Estado de un análisis automático de evento (T7 / #10).
+ * Distinto del chat: se dispara ante avisos relevantes, no ante telemetría rutinaria.
+ */
+export type EventAnalysisStatus = 'pending' | 'running' | 'complete' | 'failed';
+
+/**
+ * Interpretación de RoVertito asociada a un aviso (hallazgo/contingencia).
+ * No sustituye la evidencia original ni crea mediciones nuevas.
+ */
+export interface EventAnalysis {
+  analysisId: string;
+  runId: RunId;
+  noticeId: string;
+  status: EventAnalysisStatus;
+  content: string;
+  provenance: Extract<DataProvenance, 'ai_interpretation'> | null;
+  model: string | null;
+  usage: AiTokenUsage | null;
+  error: { code: string; message: string } | null;
+  /** Contexto POWER referenciado al encolar (si la ejecución lo tenía). */
+  powerContextId: string | null;
+  /** Observación del aviso al encolar. */
+  observationId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListEventAnalysesResponse {
+  runId: RunId;
+  openaiConfigured: boolean;
+  analyses: EventAnalysis[];
+}
+
+export interface GetEventAnalysisResponse {
+  analysis: EventAnalysis;
+  openaiConfigured: boolean;
+}
+
 /**
  * Mensajes del coordinador hacia el dashboard (WebSocket).
  * Las novedades históricas se emiten sólo después de persistirlas en D1.
@@ -421,6 +467,10 @@ export type MissionWsServerMessage =
   | {
       type: 'notice';
       notice: MissionNotice;
+    }
+  | {
+      type: 'analysis';
+      analysis: EventAnalysis;
     }
   | {
       type: 'link';
@@ -464,13 +514,6 @@ export type ConversationMessageStatus =
   | 'interrupted';
 
 export type ConversationMessageRole = 'user' | 'assistant' | 'system';
-
-/** Consumo de tokens registrado para evaluar costo/calidad (ADR-0007). */
-export interface AiTokenUsage {
-  inputTokens: number | null;
-  outputTokens: number | null;
-  totalTokens: number | null;
-}
 
 export interface ConversationMessage {
   messageId: string;

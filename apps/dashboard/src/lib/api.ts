@@ -2,8 +2,10 @@ import type {
   ApiErrorBody,
   CreateMissionRunRequest,
   CreateMissionRunResponse,
+  GetEventAnalysisResponse,
   GetMissionConversationResponse,
   GetPowerContextResponse,
+  ListEventAnalysesResponse,
   ListNoticesResponse,
   ListObservationsResponse,
   MissionAvailableContext,
@@ -99,6 +101,41 @@ export async function fetchMissionNotice(
     throw await readError(response);
   }
   return (await response.json()) as MissionNotice;
+}
+
+export async function fetchEventAnalyses(runId: string): Promise<ListEventAnalysesResponse> {
+  const response = await fetch(`${apiBase}/runs/${encodeURIComponent(runId)}/analyses`);
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as ListEventAnalysesResponse;
+}
+
+export async function fetchEventAnalysis(
+  runId: string,
+  noticeId: string,
+): Promise<GetEventAnalysisResponse> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/notices/${encodeURIComponent(noticeId)}/analysis`,
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as GetEventAnalysisResponse;
+}
+
+export async function retryEventAnalysis(
+  runId: string,
+  noticeId: string,
+): Promise<GetEventAnalysisResponse> {
+  const response = await fetch(
+    `${apiBase}/runs/${encodeURIComponent(runId)}/notices/${encodeURIComponent(noticeId)}/analysis/retry`,
+    { method: 'POST' },
+  );
+  if (!response.ok) {
+    throw await readError(response);
+  }
+  return (await response.json()) as GetEventAnalysisResponse;
 }
 
 export async function fetchMissionAvailableContext(
