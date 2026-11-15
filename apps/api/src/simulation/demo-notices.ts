@@ -84,6 +84,8 @@ export function scriptedNoticeForSequence(args: {
     return null;
   }
 
+  const delayedDelivery = args.payload.delayedDelivery === true;
+
   if (stepIndex === DEMO_DAMAGE_STEP_INDEX) {
     const evidence = visibleDamageEvidenceReference();
     return {
@@ -101,6 +103,7 @@ export function scriptedNoticeForSequence(args: {
       position: { ...args.payload.position },
       occurredAt: args.payload.simulatedAt,
       createdAt: args.createdAtIso,
+      delayedDelivery,
       observationId: args.observationId,
       evidence,
       associatedMeasurements: associatedFromSample(
@@ -129,6 +132,7 @@ export function scriptedNoticeForSequence(args: {
       position: { ...args.payload.position },
       occurredAt: args.payload.simulatedAt,
       createdAt: args.createdAtIso,
+      delayedDelivery,
       observationId: args.observationId,
       evidence: null,
       associatedMeasurements: associatedFromSample(
