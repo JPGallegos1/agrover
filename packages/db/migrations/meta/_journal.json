@@ -57,6 +57,20 @@
       "when": 1795000000007,
       "tag": "0007_t6_conversations_run_channel_uidx",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795000000008,
+      "tag": "0008_t7_event_analyses",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795000000009,
+      "tag": "0009_t7_event_analysis_attempt",
+      "breakpoints": true
     }
   ]
 }

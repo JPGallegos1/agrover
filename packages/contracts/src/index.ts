@@ -422,6 +422,52 @@ export interface ListNoticesResponse {
   notices: MissionNotice[];
 }
 
+/** Consumo de tokens registrado para evaluar costo/calidad (ADR-0007). */
+export interface AiTokenUsage {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
+}
+
+/**
+ * Estado de un análisis automático de evento (T7 / #10).
+ * Distinto del chat: se dispara ante avisos relevantes, no ante telemetría rutinaria.
+ */
+export type EventAnalysisStatus = 'pending' | 'running' | 'complete' | 'failed';
+
+/**
+ * Interpretación de RoVertito asociada a un aviso (hallazgo/contingencia).
+ * No sustituye la evidencia original ni crea mediciones nuevas.
+ */
+export interface EventAnalysis {
+  analysisId: string;
+  runId: RunId;
+  noticeId: string;
+  status: EventAnalysisStatus;
+  content: string;
+  provenance: Extract<DataProvenance, 'ai_interpretation'> | null;
+  model: string | null;
+  usage: AiTokenUsage | null;
+  error: { code: string; message: string } | null;
+  /** Contexto POWER referenciado al encolar (si la ejecución lo tenía). */
+  powerContextId: string | null;
+  /** Observación del aviso al encolar. */
+  observationId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListEventAnalysesResponse {
+  runId: RunId;
+  openaiConfigured: boolean;
+  analyses: EventAnalysis[];
+}
+
+export interface GetEventAnalysisResponse {
+  analysis: EventAnalysis;
+  openaiConfigured: boolean;
+}
+
 /**
  * Mensajes del coordinador hacia el dashboard (WebSocket).
  * Las novedades históricas se emiten sólo después de persistirlas en D1.
@@ -436,6 +482,8 @@ export type MissionWsServerMessage =
       link: MissionLinkState;
       observations: MissionObservation[];
       notices: MissionNotice[];
+      /** Análisis asociados a avisos ya recibidos (recuperación al reconectar). */
+      analyses?: EventAnalysis[];
     }
   | {
       type: 'observation';
@@ -444,6 +492,10 @@ export type MissionWsServerMessage =
   | {
       type: 'notice';
       notice: MissionNotice;
+    }
+  | {
+      type: 'analysis';
+      analysis: EventAnalysis;
     }
   | {
       type: 'link';
@@ -487,13 +539,6 @@ export type ConversationMessageStatus =
   | 'interrupted';
 
 export type ConversationMessageRole = 'user' | 'assistant' | 'system';
-
-/** Consumo de tokens registrado para evaluar costo/calidad (ADR-0007). */
-export interface AiTokenUsage {
-  inputTokens: number | null;
-  outputTokens: number | null;
-  totalTokens: number | null;
-}
 
 export interface ConversationMessage {
   messageId: string;
@@ -659,6 +704,7 @@ export interface MissionLiveReduceState {
   totalSequences: number | null;
   observations: MissionObservation[];
   notices: MissionNotice[];
+  analyses: EventAnalysis[];
   link: MissionLinkState | null;
 }
 
@@ -690,6 +736,20 @@ function mergeLiveNotices(
   return [...byId.values()].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
 }
 
+function mergeLiveAnalyses(
+  current: EventAnalysis[],
+  incoming: EventAnalysis[],
+): EventAnalysis[] {
+  const byNotice = new Map<string, EventAnalysis>();
+  for (const analysis of [...current, ...incoming]) {
+    const previous = byNotice.get(analysis.noticeId);
+    if (!previous || previous.updatedAt <= analysis.updatedAt) {
+      byNotice.set(analysis.noticeId, analysis);
+    }
+  }
+  return [...byNotice.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 export function createEmptyMissionLiveState(): MissionLiveReduceState {
   return {
     status: null,
@@ -697,13 +757,14 @@ export function createEmptyMissionLiveState(): MissionLiveReduceState {
     totalSequences: null,
     observations: [],
     notices: [],
+    analyses: [],
     link: null,
   };
 }
 
 /**
  * Aplica un mensaje WS al estado vivo.
- * - Observaciones/avisos: merge por identidad (filtrados por runId).
+ * - Observaciones/avisos/análisis: merge por identidad (filtrados por runId).
  * - Link/status: watermark por secuencia; start repetido o snapshot viejo no pisan.
  */
 export function reduceMissionLiveMessage(
@@ -721,6 +782,10 @@ export function reduceMissionLiveMessage(
       notices: mergeLiveNotices(
         state.notices,
         (message.notices ?? []).filter((item) => item.runId === runId),
+      ),
+      analyses: mergeLiveAnalyses(
+        state.analyses,
+        (message.analyses ?? []).filter((item) => item.runId === runId),
       ),
       confirmedSequence: Math.max(state.confirmedSequence, message.confirmedSequence),
       totalSequences: message.totalSequences ?? state.totalSequences,
@@ -768,6 +833,16 @@ export function reduceMissionLiveMessage(
     return {
       ...state,
       notices: mergeLiveNotices(state.notices, [message.notice]),
+    };
+  }
+
+  if (message.type === 'analysis') {
+    if (message.analysis.runId !== runId) {
+      return state;
+    }
+    return {
+      ...state,
+      analyses: mergeLiveAnalyses(state.analyses, [message.analysis]),
     };
   }
 

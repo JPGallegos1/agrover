@@ -14,15 +14,21 @@ import {
 } from '@agrover/db';
 import {
   createRoveritoChatStream,
-  DEFAULT_ROVERTITO_MODEL,
   resolveRoveritoConfig,
   type ChatTurnMessage,
 } from '@agrover/rovertito';
 
 import { RunServiceError } from '../runs/service';
 import { createMissionDataAccess } from './data-access';
+import { modelFromEnv } from './model';
 import { rowToMissionConversation } from './serialize';
-import { accumulateTokenUsage, normalizeTokenUsage } from './usage';
+import {
+  readChunkDelta,
+  readChunkError,
+  readChunkType,
+  readChunkUsage,
+} from './stream-chunks';
+import { accumulateTokenUsage } from './usage';
 
 const DASHBOARD_CHANNEL = 'dashboard';
 
@@ -37,11 +43,6 @@ const CLIENT_DISCONNECTED_ERROR = {
   message:
     'La generación se interrumpió porque el cliente cerró el stream. El contenido parcial queda guardado; no se reanuda cada chunk.',
 } as const;
-
-function modelFromEnv(env: Env): string {
-  const configured = env.ROVERTITO_MODEL?.trim();
-  return configured && configured.length > 0 ? configured : DEFAULT_ROVERTITO_MODEL;
-}
 
 export function isOpenAiConfigured(env: Env): boolean {
   return Boolean(env.OPENAI_API_KEY && env.OPENAI_API_KEY.trim().length > 0);
@@ -141,56 +142,6 @@ function isClientDisconnectError(error: unknown): boolean {
     message.includes('networkerror') ||
     message.includes('aborted')
   );
-}
-
-function readChunkType(chunk: unknown): string | null {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return null;
-  }
-  const type = (chunk as { type?: unknown }).type;
-  return typeof type === 'string' ? type : null;
-}
-
-function readChunkDelta(chunk: unknown): string {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return '';
-  }
-  const delta = (chunk as { delta?: unknown }).delta;
-  return typeof delta === 'string' ? delta : '';
-}
-
-function readChunkUsage(chunk: unknown): AiTokenUsage | null {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return null;
-  }
-  return normalizeTokenUsage((chunk as { usage?: unknown }).usage);
-}
-
-function readChunkError(chunk: unknown): { code: string; message: string } {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return { code: 'provider_error', message: 'Error desconocido del proveedor' };
-  }
-  const record = chunk as { error?: unknown; message?: unknown; code?: unknown };
-  if (typeof record.message === 'string' && record.message.length > 0) {
-    return {
-      code: typeof record.code === 'string' ? record.code : 'provider_error',
-      message: record.message,
-    };
-  }
-  if (typeof record.error === 'string') {
-    return { code: 'provider_error', message: record.error };
-  }
-  if (typeof record.error === 'object' && record.error !== null) {
-    const nested = record.error as { message?: unknown; code?: unknown };
-    return {
-      code: typeof nested.code === 'string' ? nested.code : 'provider_error',
-      message:
-        typeof nested.message === 'string'
-          ? nested.message
-          : 'Error del proveedor de IA',
-    };
-  }
-  return { code: 'provider_error', message: 'Error del proveedor de IA' };
 }
 
 /**
