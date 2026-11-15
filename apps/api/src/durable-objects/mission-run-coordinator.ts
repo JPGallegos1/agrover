@@ -156,6 +156,13 @@ export class MissionRunCoordinator extends DurableObject<Env> {
       if (run?.status === 'running' && (await this.ctx.storage.getAlarm()) == null) {
         await this.ctx.storage.setAlarm(nowWall);
       }
+      this.broadcast({
+        type: 'status',
+        runId: body.runId,
+        status: 'running',
+        confirmedSequence: existing.localConfirmedSequence,
+        totalSequences: existing.totalSequences,
+      });
       return Response.json({
         ok: true,
         runId: body.runId,
@@ -189,6 +196,15 @@ export class MissionRunCoordinator extends DurableObject<Env> {
 
     // Primera alarma inmediata: el handler calcula el atraso y emite el siguiente paso.
     await this.ctx.storage.setAlarm(nowWall);
+
+    // Transición canónica running: evita que el cliente conserve pending del snapshot previo.
+    this.broadcast({
+      type: 'status',
+      runId: body.runId,
+      status: 'running',
+      confirmedSequence,
+      totalSequences,
+    });
 
     return Response.json({
       ok: true,

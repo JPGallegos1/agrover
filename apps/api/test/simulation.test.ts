@@ -2,6 +2,7 @@ import type {
   ListObservationsResponse,
   MissionObservation,
   MissionRunDetail,
+  MissionWsServerMessage,
 } from '@agrover/contracts';
 import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
 import { env, exports } from 'cloudflare:workers';
@@ -369,5 +370,120 @@ describe('Simulación viva (comportamiento público T2)', () => {
     await drainAlarms(created.runId, 3);
     const history = await listObservations(created.runId);
     expect(history.observations.length).toBeGreaterThan(0);
+  });
+
+  it('publica novedades WebSocket tras persistir y no duplica al reconectar', async () => {
+    const created = await createRun();
+
+    const upgrade = await exports.default.fetch(
+      new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/ws`, {
+        headers: {
+          Upgrade: 'websocket',
+          Origin: origin,
+        },
+      }),
+    );
+    expect(upgrade.status).toBe(101);
+    const socket = upgrade.webSocket;
+    expect(socket).toBeTruthy();
+    if (!socket) {
+      return;
+    }
+    socket.accept();
+
+    const messages: MissionWsServerMessage[] = [];
+    const waitFor = async (
+      predicate: (message: MissionWsServerMessage) => boolean,
+    ): Promise<MissionWsServerMessage> => {
+      const existing = messages.find(predicate);
+      if (existing) {
+        return existing;
+      }
+      return new Promise<MissionWsServerMessage>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          socket.removeEventListener('message', onMessage);
+          reject(new Error('Timeout esperando mensaje WebSocket'));
+        }, 2_000);
+        const onMessage = (event: MessageEvent) => {
+          if (typeof event.data !== 'string') {
+            return;
+          }
+          const parsed = JSON.parse(event.data) as MissionWsServerMessage;
+          if (predicate(parsed)) {
+            clearTimeout(timer);
+            socket.removeEventListener('message', onMessage);
+            resolve(parsed);
+          }
+        };
+        socket.addEventListener('message', onMessage);
+      });
+    };
+
+    socket.addEventListener('message', (event) => {
+      if (typeof event.data === 'string') {
+        messages.push(JSON.parse(event.data) as MissionWsServerMessage);
+      }
+    });
+
+    await waitFor((item) => item.type === 'snapshot');
+
+    await startRun(created.runId);
+    await waitFor((item) => item.type === 'status' && item.status === 'running');
+
+    await drainAlarms(created.runId, 3);
+    await waitFor((item) => item.type === 'observation');
+
+    const wsObservations = messages.filter((item) => item.type === 'observation');
+    expect(wsObservations.length).toBeGreaterThan(0);
+
+    const history = await listObservations(created.runId);
+    const httpIds = new Set(history.observations.map((item) => item.observationId));
+    for (const message of wsObservations) {
+      if (message.type !== 'observation') {
+        continue;
+      }
+      // Toda novedad WS ya es consultable por HTTP (persistida antes de publicar).
+      expect(httpIds.has(message.observation.observationId)).toBe(true);
+      expect(message.observation.runId).toBe(created.runId);
+    }
+
+    // Reconexión: snapshot sin duplicar identidades.
+    socket.close(1000, 'reconnect-test');
+    const upgrade2 = await exports.default.fetch(
+      new Request(`https://example.com/runs/${encodeURIComponent(created.runId)}/ws`, {
+        headers: {
+          Upgrade: 'websocket',
+          Origin: origin,
+        },
+      }),
+    );
+    const socket2 = upgrade2.webSocket;
+    expect(socket2).toBeTruthy();
+    if (!socket2) {
+      return;
+    }
+    socket2.accept();
+    const snapshot = await new Promise<MissionWsServerMessage>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timeout snapshot reconexión')), 2_000);
+      socket2.addEventListener('message', (event) => {
+        if (typeof event.data !== 'string') {
+          return;
+        }
+        const parsed = JSON.parse(event.data) as MissionWsServerMessage;
+        if (parsed.type === 'snapshot') {
+          clearTimeout(timer);
+          resolve(parsed);
+        }
+      });
+    });
+    expect(snapshot.type).toBe('snapshot');
+    if (snapshot.type !== 'snapshot') {
+      return;
+    }
+    expect(snapshot.status === 'running' || snapshot.status === 'completed').toBe(true);
+    const snapIds = snapshot.observations.map((item) => item.observationId);
+    expect(new Set(snapIds).size).toBe(snapIds.length);
+    expect(snapIds.length).toBe(history.observations.length);
+    socket2.close(1000, 'done');
   });
 });
