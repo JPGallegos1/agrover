@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, or } from 'drizzle-orm';
 
 import type { Db } from './index';
 import { eventAnalyses } from './schema';
@@ -103,6 +103,7 @@ export async function claimEventAnalysis(
     return undefined;
   }
 
+  // `lte` alinea el predicado SQL con isEventAnalysisLeaseExpired (`>= leaseMs`).
   const leaseCutoff = new Date(updatedAt.getTime() - leaseMs);
   return db
     .update(eventAnalyses)
@@ -119,7 +120,7 @@ export async function claimEventAnalysis(
         eq(eventAnalyses.id, analysisId),
         or(
           inArray(eventAnalyses.status, ['pending', 'failed']),
-          and(eq(eventAnalyses.status, 'running'), lt(eventAnalyses.updatedAt, leaseCutoff)),
+          and(eq(eventAnalyses.status, 'running'), lte(eventAnalyses.updatedAt, leaseCutoff)),
         ),
       ),
     )
@@ -153,7 +154,7 @@ export async function requeueEventAnalysis(
         eq(eventAnalyses.id, analysisId),
         or(
           inArray(eventAnalyses.status, ['pending', 'failed']),
-          and(eq(eventAnalyses.status, 'running'), lt(eventAnalyses.updatedAt, leaseCutoff)),
+          and(eq(eventAnalyses.status, 'running'), lte(eventAnalyses.updatedAt, leaseCutoff)),
         ),
       ),
     )

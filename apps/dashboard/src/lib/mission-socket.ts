@@ -49,11 +49,11 @@ function mergeNotices(current: MissionNotice[], incoming: MissionNotice[]): Miss
 
 function mergeAnalyses(current: EventAnalysis[], incoming: EventAnalysis[]): EventAnalysis[] {
   const byNotice = new Map<string, EventAnalysis>();
-  for (const analysis of current) {
-    byNotice.set(analysis.noticeId, analysis);
-  }
-  for (const analysis of incoming) {
-    byNotice.set(analysis.noticeId, analysis);
+  for (const analysis of [...current, ...incoming]) {
+    const previous = byNotice.get(analysis.noticeId);
+    if (!previous || previous.updatedAt <= analysis.updatedAt) {
+      byNotice.set(analysis.noticeId, analysis);
+    }
   }
   return [...byNotice.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
@@ -93,12 +93,14 @@ export function connectMissionSocket(
   const applyMessage = (message: MissionWsServerMessage) => {
     if (message.type === 'snapshot') {
       state.status = message.status;
-      state.confirmedSequence = message.confirmedSequence;
-      state.totalSequences = message.totalSequences;
+      // Conservar novedades más nuevas que un snapshot atrasado (merge por identidad).
+      state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
+      state.totalSequences = message.totalSequences ?? state.totalSequences;
       state.link = message.link;
-      state.observations = mergeObservations([], message.observations);
-      state.notices = mergeNotices([], message.notices ?? []);
-      state.analyses = mergeAnalyses([], message.analyses ?? []);
+      // Fusionar con el estado vivo: un snapshot atrasado no debe borrar novedades.
+      state.observations = mergeObservations(state.observations, message.observations);
+      state.notices = mergeNotices(state.notices, message.notices ?? []);
+      state.analyses = mergeAnalyses(state.analyses, message.analyses ?? []);
       emit();
       return;
     }

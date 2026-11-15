@@ -33,7 +33,7 @@ import { accumulateTokenUsage } from './usage';
 const DASHBOARD_CHANNEL = 'dashboard';
 
 /** Mensajes `streaming` sin actualización reciente se marcan interrupted al recargar. */
-const ABANDONED_STREAMING_MS = 90_000;
+export const ABANDONED_STREAMING_MS = 90_000;
 
 const CLIENT_DISCONNECTED_ERROR = {
   code: 'client_disconnected',

@@ -536,9 +536,18 @@ function MissionRunPage() {
                           <strong>{notice.title}</strong>
                           <span className="meta">
                             {' '}
-                            · {new Date(notice.occurredAt).toLocaleTimeString()} ·{' '}
-                            {notice.roverLabel}
+                            · captura {new Date(notice.occurredAt).toLocaleTimeString()}
+                            {notice.delayedDelivery
+                              ? ` · recepción ${new Date(notice.createdAt).toLocaleTimeString()}`
+                              : ''}{' '}
+                            · {notice.roverLabel}
                           </span>
+                          {notice.delayedDelivery ? (
+                            <>
+                              {' '}
+                              <span className="badge badge-delayed">entrega tardía</span>
+                            </>
+                          ) : null}
                         </button>
                       </li>
                     );
