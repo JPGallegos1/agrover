@@ -2,6 +2,7 @@ import { drizzle } from 'drizzle-orm/d1';
 
 import * as schema from './schema';
 
+export * from './mission-runs';
 export * from './schema';
 
 /** Crea el cliente Drizzle sobre el binding D1 del Worker. */

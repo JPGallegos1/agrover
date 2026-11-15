@@ -6,7 +6,8 @@
   "compatibility_date": "2026-08-22",
   // No incluir account_id real en el scaffold.
   "vars": {
-    "DASHBOARD_ORIGIN": "http://127.0.0.1:5173"
+    // Ambos orígenes locales: Vite puede servir como 127.0.0.1 o localhost.
+    "DASHBOARD_ORIGIN": "http://127.0.0.1:5173,http://localhost:5173"
   },
   "d1_databases": [
     {

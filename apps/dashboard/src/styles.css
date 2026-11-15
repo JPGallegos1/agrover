@@ -5,6 +5,8 @@
   --muted: #516057;
   --panel: rgba(255, 255, 255, 0.72);
   --accent: #1f6b3a;
+  --accent-ink: #0f3d22;
+  --danger: #8a2f2f;
   --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-body: "Segoe UI", "Helvetica Neue", sans-serif;
 }
@@ -46,6 +48,17 @@ h1 {
   font-size: clamp(1.35rem, 3.5vw, 1.85rem);
 }
 
+h2 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.subheading {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
 .lede,
 .meta {
   color: var(--muted);
@@ -59,6 +72,85 @@ h1 {
   border: 1px solid rgba(20, 32, 24, 0.08);
 }
 
+.button {
+  margin-top: 0.85rem;
+  appearance: none;
+  border: 1px solid var(--accent-ink);
+  background: var(--accent);
+  color: #f7fbf7;
+  font: inherit;
+  padding: 0.55rem 0.95rem;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.error {
+  margin-top: 0.75rem;
+  color: var(--danger);
+}
+
+.crumb {
+  margin: 0 0 0.75rem;
+}
+
+.crumb a {
+  color: var(--accent);
+}
+
+.facts {
+  display: grid;
+  gap: 0.65rem 1rem;
+  margin: 0;
+}
+
+.facts > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.list {
+  margin: 0.4rem 0 0;
+  padding-left: 1.15rem;
+  line-height: 1.45;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid rgba(20, 32, 24, 0.16);
+  background: rgba(255, 255, 255, 0.65);
+  font-size: 0.85rem;
+}
+
+.badge-synthetic {
+  border-color: rgba(31, 107, 58, 0.35);
+  color: var(--accent-ink);
+}
+
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (min-width: 640px) {
+  .facts {
+    grid-template-columns: 1fr 1fr;
+  }
 }

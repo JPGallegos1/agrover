@@ -54,7 +54,7 @@ pnpm --filter @agrover/landing dev
 
 Secretos locales de la API: copiar `apps/api/.dev.vars.example` a `apps/api/.dev.vars` y completar `OPENAI_API_KEY` si hace falta. Nunca commitear `.dev.vars`.
 
-La variable `DASHBOARD_ORIGIN` (por defecto `http://127.0.0.1:5173`) controla CORS y la comprobación de origen WebSocket. En el dashboard, `VITE_API_BASE_URL` apunta a la API (por defecto `http://127.0.0.1:8787`).
+La variable `DASHBOARD_ORIGIN` (por defecto `http://127.0.0.1:5173,http://localhost:5173`) controla CORS y la comprobación de origen WebSocket. En el dashboard, `VITE_API_BASE_URL` apunta a la API (por defecto `http://127.0.0.1:8787`).
 
 ## Cloudflare por aprovisionar
 
@@ -90,4 +90,13 @@ Los informes de investigación reflejan su fecha y pueden incluir recomendacione
 
 ## Estado del trabajo
 
-Hay scaffold de monorepo (apps + packages + CI) listo para implementar el MVP. La [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3) está publicada con `ready-for-agent`. El siguiente paso de producto sigue siendo desglosar entregas verticales (`/to-tickets`) sobre este código base. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
+El monorepo incluye la entrega T1: crear y recuperar una ejecución de misión desde el dashboard ([issue #4](https://github.com/JPGallegos1/agrover/issues/4)). La [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3) guía el resto de tickets. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
+
+### Probar creación/recuperación (T1)
+
+1. Aplicar migraciones D1 locales (conserva `0000` de main y aplica el upgrade `0001`):  
+   `pnpm --filter @agrover/api db:migrate:local`
+2. En una terminal: `pnpm --filter @agrover/api dev`.
+3. En otra: `pnpm --filter @agrover/dashboard dev`.
+4. Abrir `http://127.0.0.1:5173`, pulsar **Crear ejecución de demostración** y comprobar identidad, escenario sintético y rovers.
+5. Recargar la URL `/runs/<runId>`: los datos vuelven desde la API/D1 (no hay fuente de verdad en el navegador).

@@ -1,41 +1,51 @@
-import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import type { HealthResponse } from '@agrover/contracts';
+import { useMutation } from '@tanstack/react-query';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+
+import { ApiClientError, apiBase, createMissionRun } from '../lib/api';
 
 export const Route = createFileRoute('/')({
   component: DashboardHome,
 });
 
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787';
-
 function DashboardHome() {
-  const health = useQuery({
-    queryKey: ['health'],
-    queryFn: async (): Promise<HealthResponse> => {
-      const response = await fetch(`${apiBase}/health`);
-      if (!response.ok) {
-        throw new Error(`Health falló con ${response.status}`);
-      }
-      return (await response.json()) as HealthResponse;
+  const navigate = useNavigate();
+  const createRun = useMutation({
+    mutationFn: () => createMissionRun(),
+    onSuccess: (run) => {
+      void navigate({ to: '/runs/$runId', params: { runId: run.runId } });
     },
-    retry: false,
   });
 
   return (
     <>
       <h1>Dashboard</h1>
       <p className="lede">
-        SPA Vite + React + TanStack Router/Query. Destino previsto:{' '}
-        <code>dash.agrover.ar</code>
+        Supervisión de ejecuciones de misión simulada. La fuente de verdad es la API (
+        <code>{apiBase}</code>); recargar recupera el estado desde el servidor.
       </p>
-      <div className="panel">
-        <p className="meta" style={{ margin: 0 }}>
-          Estado de la API ({apiBase}/health):{' '}
-          {health.isPending && 'consultando…'}
-          {health.isError && 'no disponible (esperado si la API no está en marcha)'}
-          {health.isSuccess && <strong>{health.data.status}</strong>}
+
+      <section className="panel" aria-labelledby="start-run-heading">
+        <h2 id="start-run-heading">Nueva ejecución</h2>
+        <p className="meta">
+          Crea una ejecución del escenario de demostración (datos sintéticos, visión multicultivo).
+          Todavía no avanza en el tiempo: eso corresponde a entregas posteriores.
         </p>
-      </div>
+        <button
+          type="button"
+          className="button"
+          disabled={createRun.isPending}
+          onClick={() => createRun.mutate()}
+        >
+          {createRun.isPending ? 'Creando…' : 'Crear ejecución de demostración'}
+        </button>
+        {createRun.isError && (
+          <p className="error" role="alert">
+            {createRun.error instanceof ApiClientError
+              ? createRun.error.message
+              : 'No se pudo crear la ejecución. ¿Está la API en marcha?'}
+          </p>
+        )}
+      </section>
     </>
   );
 }
