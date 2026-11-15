@@ -61,6 +61,7 @@ function mergeAnalyses(current: EventAnalysis[], incoming: EventAnalysis[]): Eve
 /**
  * Cliente WebSocket de misión: recupera snapshot al conectar y acumula novedades.
  * No inventa observaciones ni avisos: sólo refleja lo que el coordinador ya persistió.
+ * Tras `close()`, ignora open/message/close encolados para no mezclar ejecuciones.
  */
 export function connectMissionSocket(
   runId: string,
@@ -81,7 +82,10 @@ export function connectMissionSocket(
     connected: false,
   };
 
-  const emit = () =>
+  const emit = () => {
+    if (closed) {
+      return;
+    }
     onChange({
       ...state,
       observations: [...state.observations],
@@ -89,33 +93,49 @@ export function connectMissionSocket(
       analyses: [...state.analyses],
       link: state.link ? { ...state.link, lastKnownByRover: [...state.link.lastKnownByRover] } : null,
     });
+  };
 
   const applyMessage = (message: MissionWsServerMessage) => {
+    if (closed) {
+      return;
+    }
     if (message.type === 'snapshot') {
       state.status = message.status;
       // Conservar novedades más nuevas que un snapshot atrasado (merge por identidad).
       state.confirmedSequence = Math.max(state.confirmedSequence, message.confirmedSequence);
       state.totalSequences = message.totalSequences ?? state.totalSequences;
-      state.link = message.link;
-      // Fusionar con el estado vivo: un snapshot atrasado no debe borrar novedades.
-      state.observations = mergeObservations(state.observations, message.observations);
-      state.notices = mergeNotices(state.notices, message.notices ?? []);
-      state.analyses = mergeAnalyses(state.analyses, message.analyses ?? []);
+      state.link = message.link ?? state.link;
+      // Fusionar con el estado vivo (filtrado por runId): un snapshot atrasado no borra novedades.
+      const snapshotObservations = message.observations.filter((item) => item.runId === runId);
+      const snapshotNotices = (message.notices ?? []).filter((item) => item.runId === runId);
+      const snapshotAnalyses = (message.analyses ?? []).filter((item) => item.runId === runId);
+      state.observations = mergeObservations(state.observations, snapshotObservations);
+      state.notices = mergeNotices(state.notices, snapshotNotices);
+      state.analyses = mergeAnalyses(state.analyses, snapshotAnalyses);
       emit();
       return;
     }
     if (message.type === 'observation') {
+      if (message.observation.runId !== runId) {
+        return;
+      }
       state.observations = mergeObservations(state.observations, [message.observation]);
       state.confirmedSequence = Math.max(state.confirmedSequence, message.observation.sequence);
       emit();
       return;
     }
     if (message.type === 'notice') {
+      if (message.notice.runId !== runId) {
+        return;
+      }
       state.notices = mergeNotices(state.notices, [message.notice]);
       emit();
       return;
     }
     if (message.type === 'analysis') {
+      if (message.analysis.runId !== runId) {
+        return;
+      }
       state.analyses = mergeAnalyses(state.analyses, [message.analysis]);
       emit();
       return;
@@ -140,12 +160,15 @@ export function connectMissionSocket(
     }
     socket = new WebSocket(missionWebSocketUrl(runId));
     socket.addEventListener('open', () => {
+      if (closed) {
+        return;
+      }
       state.connected = true;
       emit();
       socket?.send(JSON.stringify({ type: 'hello', afterSequence: 0 }));
     });
     socket.addEventListener('message', (event) => {
-      if (typeof event.data !== 'string') {
+      if (closed || typeof event.data !== 'string') {
         return;
       }
       try {
@@ -155,13 +178,17 @@ export function connectMissionSocket(
       }
     });
     socket.addEventListener('close', () => {
+      if (closed) {
+        return;
+      }
       state.connected = false;
       emit();
-      if (!closed) {
-        reconnectTimer = setTimeout(connect, 1_200);
-      }
+      reconnectTimer = setTimeout(connect, 1_200);
     });
     socket.addEventListener('error', () => {
+      if (closed) {
+        return;
+      }
       socket?.close();
     });
   };
@@ -173,8 +200,15 @@ export function connectMissionSocket(
       closed = true;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
       }
-      socket?.close();
+      const active = socket;
+      socket = null;
+      try {
+        active?.close();
+      } catch {
+        // ya cerrado
+      }
     },
   };
 }

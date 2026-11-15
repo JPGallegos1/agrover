@@ -85,14 +85,12 @@ function measurementFor(
     };
   }
 
-  const base =
-    parameter.key === 'soil_moisture'
-      ? 28
-      : parameter.key === 'soil_temperature'
-        ? 22
-        : 0.45;
-  const span =
-    parameter.key === 'soil_moisture' ? 8 : parameter.key === 'soil_temperature' ? 4 : 0.2;
+  const ranges: Record<string, { base: number; span: number }> = {
+    soil_moisture: { base: 28, span: 8 },
+    soil_temperature: { base: 22, span: 4 },
+    soil_ec: { base: 0.45, span: 0.2 },
+  };
+  const { base, span } = ranges[parameter.key] ?? { base: 1, span: 0.2 };
   const value = Number((base + (rng() - 0.5) * span + stepIndex * 0.05).toFixed(2));
 
   return {

@@ -68,6 +68,12 @@ export function fixturePowerDailyOk(args?: {
       start: '20251201',
       end: '20251215',
     },
+    parameters: {
+      T2M: { units: 'C', longname: 'Temperature at 2 Meters' },
+      RH2M: { units: '%', longname: 'Relative Humidity at 2 Meters' },
+      WS2M: { units: 'm/s', longname: 'Wind Speed at 2 Meters' },
+      PRECTOTCORR: { units: 'mm/day', longname: 'Precipitation Corrected' },
+    },
     messages: [],
   };
 }
@@ -99,11 +105,12 @@ export function createPowerFixtureFetch(options?: {
     }
 
     const body =
-      options?.body ??
-      fixturePowerDailyOk({
-        missingDateKey: options?.includeMissingDay ? '20251208' : undefined,
-        omitFromDateKey: options?.omitTrailingDays ? '20251208' : undefined,
-      });
+      options && 'body' in options
+        ? options.body
+        : fixturePowerDailyOk({
+            missingDateKey: options?.includeMissingDay ? '20251208' : undefined,
+            omitFromDateKey: options?.omitTrailingDays ? '20251208' : undefined,
+          });
     return Response.json(body, { status: 200 });
   };
 }
