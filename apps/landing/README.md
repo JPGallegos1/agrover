@@ -51,9 +51,9 @@ Si `TURNSTILE_SECRET_KEY` está seteado, el Worker exige y verifica el token `cf
 
 Dominio de envío: el From usa `contacto@agrover.lat`; el dominio tiene que estar verificado en Resend antes del deploy productivo.
 
-## Acceso a la demo
+## CTAs y dashboard
 
-Los enlaces marcados con `data-dashboard-link` apuntan a `https://dash.agrover.lat`, el valor de `<meta name="agrover:dashboard-url">`. Funcionan sin JavaScript. En `localhost` o `127.0.0.1`, `public/app.js` los dirige a `http://127.0.0.1:5173` (`vite dev` del dashboard). Para publicar la landing en otro destino, cambiar ese meta y el `href` por defecto de los enlaces.
+Los CTAs visibles dicen «Contactanos» y apuntan a `#contacto` (scroll suave vía CSS). La URL del dashboard queda sólo como config no-CTA en `<meta name="agrover:dashboard-url" content="https://dash.agrover.lat">` y en `DEFAULT_DASHBOARD_URL` / `resolveDashboardUrl` de `public/app.js` (útil en local para `vite dev` del dashboard).
 
 ## Video de fondo del hero
 
