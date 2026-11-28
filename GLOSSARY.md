@@ -83,3 +83,15 @@ _Evitar_: Presentarlo como mensajes recibidos o entregados mediante un número o
 **Ejecución de misión**:
 Instancia concreta de una misión, con su recorrido temporal, observaciones, eventos e historial propios.
 _Evitar_: Mezclar los registros de ejecuciones distintas al reiniciar una simulación o consultar sus resultados.
+
+**Profundidad nominal de muestreo**:
+Distancia bajo la superficie del suelo a la que se atribuye una lectura. Sin profundidad registrada, la lectura no pertenece a una capa conocida.
+_Evitar_: Confundirla con una profundidad estimada desde la superficie o con la profundidad de aplicación de un insumo.
+
+**Mapa de humedad del suelo por profundidad**:
+Vista de las lecturas georreferenciadas de humedad de una ejecución de misión, agrupadas por profundidad nominal de muestreo para comparar puntos del lote.
+_Evitar_: Usar «mapa de calor» como sinónimo de cobertura continua, diagnóstico de plaga o prescripción de aplicación.
+
+**Punto de contraste**:
+Ubicación muestreada que el ingeniero agrónomo elige para comparar una lectura con la de un punto de referencia a la misma profundidad nominal.
+_Evitar_: Tratarlo como un control experimental o como evidencia de que las lecturas se tomaron al mismo tiempo.

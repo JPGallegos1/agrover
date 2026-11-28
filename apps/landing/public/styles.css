@@ -544,6 +544,20 @@ strong {
   background: var(--verde-noche);
 }
 
+.map-preview {
+  background: var(--salvia);
+}
+
+.map-demo-video {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  margin-bottom: 2rem;
+  border-radius: var(--radius);
+  background: var(--verde-noche);
+}
+
 /* ---------- Límites y cierre ---------- */
 .limits {
   margin: 0;

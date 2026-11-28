@@ -120,6 +120,36 @@ function positionFor(
   };
 }
 
+function moistureAtDepth(
+  parameter: ScenarioContext['parameters'][number],
+  depthCm: number,
+  stepIndex: number,
+  roverIndex: number,
+  stepCount: number,
+  rng: () => number,
+): MeasurementReading {
+  const identity = {
+    key: parameter.key,
+    label: parameter.label,
+    unit: parameter.unit,
+    depthCm,
+  };
+
+  // El hallazgo del paso 4 coincide con un punto sin lectura válida a ambas profundidades.
+  if (stepIndex === 4 || (depthCm === 10 && stepIndex % 5 === 4)) {
+    return { ...identity, value: null, validity: 'missing' };
+  }
+  if (depthCm === 20 && stepIndex === 7) {
+    return { ...identity, value: null, validity: 'invalid' };
+  }
+
+  // Perfiles ilustrativos por posición en el recorrido y carril, con ruido reproducible.
+  const progress = stepIndex / Math.max(1, stepCount - 1);
+  const profile = depthCm === 10 ? 14 + 28 * progress : 38 - 16 * progress;
+  const value = Number((profile + roverIndex * 4 + (rng() - 0.5) * 2).toFixed(2));
+  return { ...identity, value, validity: 'valid' };
+}
+
 /**
  * Genera la muestra canónica para una secuencia (1-based).
  * Misma semilla + secuencia ⇒ mismo resultado (reproducible).
@@ -141,9 +171,13 @@ export function generateRoverSample(args: {
   const rng = createRng(`${args.seed}:${args.sequence}`);
   const position = positionFor(args.scenario.zone, roverIndex, stepIndex, stepCount, rng);
   const batteryPercent = Math.max(12, Math.round(96 - stepIndex * 5 - roverIndex * 2 - rng() * 2));
-  const measurements = args.scenario.parameters.map((parameter) =>
-    measurementFor(parameter, stepIndex, rng),
-  );
+  const measurements = args.scenario.parameters.map((parameter) => {
+    // El formato de las lecturas lo decide el escenario persistido de la ejecución.
+    if (parameter.key === 'soil_moisture' && parameter.depthCm !== undefined) {
+      return moistureAtDepth(parameter, parameter.depthCm, stepIndex, roverIndex, stepCount, rng);
+    }
+    return measurementFor(parameter, stepIndex, rng);
+  });
 
   const simulatedAt = new Date(Date.UTC(2025, 11, 1, 9, 0, 0) + stepIndex * 60_000).toISOString();
 

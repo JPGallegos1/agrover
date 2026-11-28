@@ -41,12 +41,14 @@ export function NoticeReview({
   notice,
   analysis,
   openaiConfigured,
+  onLocateFinding,
   onRetryAnalysis,
   retryPending,
 }: {
   notice: MissionNotice;
   analysis?: EventAnalysis | null;
   openaiConfigured?: boolean;
+  onLocateFinding?: () => void;
   onRetryAnalysis?: () => void;
   retryPending?: boolean;
 }) {
@@ -106,6 +108,12 @@ export function NoticeReview({
         </div>
       </dl>
 
+      {onLocateFinding && (
+        <button type="button" className="button button-secondary" onClick={onLocateFinding}>
+          Ver en el mapa
+        </button>
+      )}
+
       {notice.evidence && (
         <section aria-labelledby={`notice-${notice.noticeId}-evidence`}>
           <h4 id={`notice-${notice.noticeId}-evidence`} className="subheading">
@@ -141,8 +149,11 @@ export function NoticeReview({
         ) : (
           <ul className="list">
             {notice.associatedMeasurements.map((reading) => (
-              <li key={`${reading.observationId}:${reading.measurementKey}`}>
-                <strong>{reading.label}</strong>
+              <li key={`${reading.observationId}:${reading.measurementKey}:${reading.depthCm ?? ''}`}>
+                <strong>
+                  {reading.label}
+                  {reading.depthCm !== undefined ? ` · ${reading.depthCm} cm` : ''}
+                </strong>
                 {reading.unit ? ` (${reading.unit})` : ''}:{' '}
                 {reading.validity === 'valid' ? reading.value : '—'}{' '}
                 <span className={`badge badge-${reading.validity}`}>

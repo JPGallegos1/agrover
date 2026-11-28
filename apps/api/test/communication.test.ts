@@ -152,6 +152,11 @@ describe('Corte de comunicación y recuperación (comportamiento público T4)', 
     expect(delayed.every((item) => item.sequence > confirmedDuring)).toBe(true);
 
     for (const observation of delayed) {
+      expect(
+        observation.payload.measurements
+          .filter((reading) => reading.key === 'soil_moisture')
+          .map((reading) => reading.depthCm),
+      ).toEqual([10, 20]);
       const expected = generateRoverSample({
         seed: runSeed,
         sequence: observation.sequence,

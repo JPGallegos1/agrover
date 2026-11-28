@@ -27,6 +27,14 @@ export const DEMO_SCENARIO: ScenarioContext = {
       key: 'soil_moisture',
       label: 'Humedad del suelo',
       unit: '% vol',
+      depthCm: 10,
+      description: 'Lectura sintética a profundidad nominal; no es umbral de intervención.',
+    },
+    {
+      key: 'soil_moisture',
+      label: 'Humedad del suelo',
+      unit: '% vol',
+      depthCm: 20,
       description: 'Contexto medido sintético; no es umbral de intervención.',
     },
     {

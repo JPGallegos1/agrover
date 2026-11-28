@@ -130,7 +130,19 @@ h2 {
 }
 
 .map-shell {
+  --map-unsampled: #eef5ea;
   margin-top: 0.35rem;
+}
+
+.map-controls {
+  margin-bottom: 0.75rem;
+}
+
+.map-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.9rem 1.1rem;
 }
 
 .map-svg {
@@ -142,8 +154,51 @@ h2 {
   background: linear-gradient(160deg, #eef5ea, #d7e4d2 55%, #c5d6bf);
 }
 
-.map-bg {
-  fill: transparent;
+.map-svg-moisture {
+  background: var(--map-unsampled);
+}
+
+.map-legend {
+  flex: 1 0 11rem;
+  font-size: 0.875rem;
+}
+
+.map-legend .subheading {
+  margin: 0 0 0.25rem;
+}
+
+.map-legend p {
+  margin: 0;
+}
+
+.map-scale,
+.map-coverage {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  line-height: 1.5;
+}
+
+.map-scale li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid #334c40;
+  border-radius: 50%;
+}
+
+.map-swatch-missing {
+  margin-right: 0.35rem;
+  background: var(--map-unsampled);
+  border-style: dashed;
+  vertical-align: -0.1rem;
 }
 
 .map-tip {
@@ -153,6 +208,71 @@ h2 {
 
 .map-caption {
   margin: 0.55rem 0 0;
+}
+
+.map-point-label {
+  fill: var(--ink);
+  stroke: var(--map-unsampled);
+  stroke-width: 1.2;
+  paint-order: stroke;
+  font-size: 4px;
+  font-weight: 700;
+}
+
+.map-comparison {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(20, 32, 24, 0.12);
+}
+
+.map-comparison > .subheading {
+  margin: 0;
+}
+
+.map-comparison-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+}
+
+.map-comparison-points fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(20, 32, 24, 0.2);
+}
+
+.map-comparison-points legend {
+  padding: 0 0.25rem;
+  font-weight: 650;
+}
+
+.map-comparison-points label {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.map-comparison-points select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.45rem;
+  font-family: inherit;
+  font-size: 1rem;
+  color: inherit;
+}
+
+.map-point-reading {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+.map-point-reading dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .rover-cards {

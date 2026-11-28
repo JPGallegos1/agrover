@@ -7,7 +7,7 @@ import type {
 } from '@agrover/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
@@ -61,6 +61,10 @@ function isDelayedDelivery(observation: MissionObservation): boolean {
 
 function MissionRunPage() {
   const { runId } = Route.useParams();
+  return <MissionRun key={runId} runId={runId} />;
+}
+
+function MissionRun({ runId }: { runId: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -110,6 +114,10 @@ function MissionRunPage() {
   const [liveAnalyses, setLiveAnalyses] = useState<EventAnalysis[]>([]);
   const [liveLink, setLiveLink] = useState<MissionLinkState | null>(null);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
+  const [depthCm, setDepthCm] = useState<number | null>(null);
+  const [preferredDepthCm, setPreferredDepthCm] = useState<number | null>(null);
+  const [mapFinding, setMapFinding] = useState<MissionNotice | null>(null);
+  const mapHeading = useRef<HTMLHeadingElement>(null);
   const [socketConnected, setSocketConnected] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -216,10 +224,11 @@ function MissionRunPage() {
   });
 
   const observations = useMemo(() => {
-    if (liveObservations.length > 0) {
-      return liveObservations;
+    const confirmed = new Map<string, MissionObservation>();
+    for (const observation of [...(observationsQuery.data?.observations ?? []), ...liveObservations]) {
+      confirmed.set(observation.observationId, observation);
     }
-    return observationsQuery.data?.observations ?? [];
+    return [...confirmed.values()].sort((a, b) => a.sequence - b.sequence);
   }, [liveObservations, observationsQuery.data]);
 
   const notices = useMemo(() => {
@@ -278,6 +287,19 @@ function MissionRunPage() {
     return [...map.values()];
   }, [observations]);
 
+  const moistureDepths = (runQuery.data?.scenario.parameters ?? []).flatMap((parameter) =>
+    parameter.key === 'soil_moisture' && parameter.depthCm !== undefined
+      ? [parameter.depthCm]
+      : [],
+  );
+
+  function showFindingOnMap(notice: MissionNotice) {
+    setMapFinding(notice);
+    setDepthCm(preferredDepthCm ?? moistureDepths.find((depth) => depth === 10) ?? null);
+    mapHeading.current?.focus({ preventScroll: true });
+    mapHeading.current?.scrollIntoView?.({ block: 'start' });
+  }
+
   return (
     <>
       <p className="crumb">
@@ -304,10 +326,10 @@ function MissionRunPage() {
       {runQuery.data && (
         <>
           <nav className="run-jump-nav" aria-label="Secciones de la ejecución">
+            <a href="#map-heading">Recorrido</a>
             <a href="#hallazgos-contingencias">Hallazgos</a>
             <a href="#whatsapp-simulado">WhatsApp simulado</a>
             <a href="#rovertito-heading">RoVertito</a>
-            <a href="#map-heading">Recorrido</a>
           </nav>
 
           <section className="panel" aria-labelledby="run-controls-heading">
@@ -353,6 +375,25 @@ function MissionRunPage() {
             <p className="meta">
               Reiniciar crea un <code>runId</code> distinto y conserva el historial de esta ejecución.
             </p>
+          </section>
+
+          <section className="panel" aria-labelledby="map-heading">
+            <h2 id="map-heading" ref={mapHeading} tabIndex={-1}>
+              Recorrido
+            </h2>
+            <MissionMap
+              observations={observations}
+              zoneCenter={runQuery.data.scenario.zone}
+              moistureDepths={moistureDepths}
+              depthCm={depthCm}
+              onDepthChange={(depth) => {
+                setDepthCm(depth);
+                if (depth !== null) {
+                  setPreferredDepthCm(depth);
+                }
+              }}
+              finding={mapFinding}
+            />
           </section>
 
           <section className="panel" aria-labelledby="run-identity-heading">
@@ -514,17 +555,6 @@ function MissionRunPage() {
             link={link}
           />
 
-          <section className="panel" aria-labelledby="map-heading">
-            <h2 id="map-heading">Recorrido</h2>
-            <MissionMap
-              observations={observations}
-              zoneCenter={{
-                latitude: runQuery.data.scenario.zone.latitude,
-                longitude: runQuery.data.scenario.zone.longitude,
-              }}
-            />
-          </section>
-
           <section
             id="hallazgos-contingencias"
             className="panel"
@@ -584,6 +614,11 @@ function MissionRunPage() {
                     notice={selectedNotice}
                     analysis={selectedAnalysis}
                     openaiConfigured={analysesQuery.data?.openaiConfigured}
+                    onLocateFinding={
+                      selectedNotice.kind === 'visible_damage_indication'
+                        ? () => showFindingOnMap(selectedNotice)
+                        : undefined
+                    }
                     onRetryAnalysis={() => retryAnalysis.mutate(selectedNotice.noticeId)}
                     retryPending={retryAnalysis.isPending}
                   />
@@ -642,8 +677,11 @@ function MissionRunPage() {
                     <h4 className="subheading">Lecturas</h4>
                     <ul className="list">
                       {observation.payload.measurements.map((reading) => (
-                        <li key={reading.key}>
-                          <strong>{reading.label}</strong>
+                        <li key={`${reading.key}:${reading.depthCm ?? ''}`}>
+                          <strong>
+                            {reading.label}
+                            {reading.depthCm !== undefined ? ` · ${reading.depthCm} cm` : ''}
+                          </strong>
                           {reading.unit ? ` (${reading.unit})` : ''}:{' '}
                           {reading.validity === 'valid' ? reading.value : '—'}{' '}
                           <span className={`badge badge-${reading.validity}`}>
