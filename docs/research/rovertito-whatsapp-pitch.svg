@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="360" viewBox="0 0 560 360" role="img" aria-labelledby="title description" xml:lang="es-AR">
+  <title id="title">RoVertito en WhatsApp: conversación ilustrativa</title>
+  <desc id="description">Ingeniero agrónomo: ¿Qué observó el T.A.T.U. en la misión? RoVertito: Registró un indicio de daño visible en hojas, en el sector noroeste del lote. Falta confirmar la causa al revisar las plantas en campo.</desc>
+  <defs>
+    <clipPath id="frame"><rect x="1" y="1" width="558" height="358" rx="15"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="560" height="360" fill="#19382b"/>
+    <path d="M0 72H560" stroke="#56665a"/>
+    <g fill="none" stroke="#c8d8aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M39 19a17 17 0 0 0-14.8 25.3L22 53l8.9-2.3A17 17 0 1 0 39 19Z"/>
+      <path d="M34 29c-3 0-3.8 3-2.1 6.1 1.7 3.2 4.4 5.8 7.5 7.3 3.1 1.5 5.6.5 5.8-2.3l-4.2-2.4-1.7 1.5a12.1 12.1 0 0 1-5-5l1.2-1.6Z"/>
+    </g>
+    <path d="M76 94H521Q532 94 532 105V121L542 130H532V167Q532 178 521 178H76Q65 178 65 167V105Q65 94 76 94Z" fill="#c8d8aa"/>
+    <path d="M38 197H484Q495 197 495 208V325Q495 336 484 336H38Q27 336 27 325V234H17L27 225V208Q27 197 38 197Z" fill="#f5f1e7"/>
+    <g font-family="Arial, sans-serif">
+      <text x="72" y="45" fill="#f5f1e7" font-size="25" font-weight="700">WhatsApp</text>
+      <text x="531" y="44" text-anchor="end" fill="#c8d8aa" font-size="17" font-weight="700" letter-spacing="1">ILUSTRACIÓN</text>
+      <g fill="#19382b" font-size="19" font-weight="700">
+        <text x="86" y="122">Ingeniero agrónomo</text>
+        <text x="48" y="225">RoVertito</text>
+      </g>
+      <g fill="#232b26" font-size="23">
+        <text x="86" y="155">¿Qué observó el T.A.T.U. en la misión?</text>
+        <text x="48" y="255">Registró un indicio de daño visible en
+          <tspan x="48" dy="23">hojas, en el sector noroeste del lote.</tspan>
+          <tspan x="48" dy="23">Falta confirmar la causa al revisar</tspan>
+          <tspan x="48" dy="23">las plantas en campo.</tspan>
+        </text>
+      </g>
+    </g>
+  </g>
+  <rect x=".5" y=".5" width="559" height="359" rx="15.5" fill="none" stroke="#56665a"/>
+</svg>
