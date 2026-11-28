@@ -55,7 +55,10 @@ describe('landing estática', () => {
     );
     assert.ok(refs.length > 0);
     for (const ref of refs) {
-      assert.ok(existsSync(join(publicDir, ref)), `activo inexistente: ${ref}`);
+      assert.ok(
+        existsSync(join(publicDir, ref)) || existsSync(join(publicDir, `${ref}.html`)),
+        `activo inexistente: ${ref}`,
+      );
     }
   });
 
@@ -114,6 +117,50 @@ describe('recorrido visitante → comprensión del servicio', () => {
     const ahorro = text.match(/[^.]*ahorr[^.]*\./gi) ?? [];
     for (const sentence of ahorro) {
       assert.match(sentence, /\bNo\b/, `mención de ahorro sin negar: "${sentence.trim()}"`);
+    }
+  });
+});
+
+describe('mapa de humedad del suelo por profundidad', () => {
+  it('se abre desde la landing mediante Ver cómo funciona, sin iniciar una misión', () => {
+    const section = html.match(/<section id="mapa-de-calor"[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.match(section, /<a\b[^>]*href="\/mapa-de-calor"[^>]*>\s*Ver cómo funciona\s*<\/a>/);
+    const page = readFileSync(join(publicDir, 'mapa-de-calor.html'), 'utf8');
+    assert.match(page, /<h1>Mapa de humedad del suelo por profundidad<\/h1>/);
+    assert.match(page, /Misión de demostración/);
+    assert.match(page, /<a\b[^>]*href="\/"/);
+  });
+
+  it('ofrece controles para la grabación y explica el recorrido aunque todavía no se publique', () => {
+    const page = readFileSync(join(publicDir, 'mapa-de-calor.html'), 'utf8');
+    const player = attributesOf(page.match(/<video\b[^>]*>/)?.[0] ?? '');
+    assert.ok('controls' in player);
+    assert.ok('playsinline' in player);
+    assert.ok(!('autoplay' in player));
+    assert.equal(player['data-src'], 'assets/mapa-de-calor.mp4');
+    assert.doesNotMatch(page, /\ssrc="[^"]*mapa-de-calor\.mp4"/);
+    assert.match(page, /grabación no está disponible/);
+    assert.match(page, /Ver en el mapa/);
+    assert.match(page, /10 y 20 cm/);
+    assert.match(page, /punto de referencia y otro de contraste/);
+
+    const recording = join(publicDir, player['data-src']);
+    if (existsSync(recording)) {
+      assert.equal(readFileSync(recording).toString('ascii', 4, 8), 'ftyp');
+      assert.ok(statSync(recording).size <= 25 * 1024 * 1024, 'supera el límite de Static Assets');
+    }
+  });
+
+  it('reserva en el pitch la captura del dashboard y la rotula como demostración', () => {
+    const research = join(publicDir, '../../../docs/research');
+    const pitch = readFileSync(join(research, 'agrover-pitch-aleph-rosario.html'), 'utf8');
+    const slide = pitch.match(/<section class="slide demo"[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.match(slide, /Misión de demostración/);
+    assert.match(slide, /data-src="mapa-de-calor-dashboard\.png"/);
+    assert.doesNotMatch(slide, /\ssrc="[^"]*mapa-de-calor-dashboard\.png"/);
+    const screenshot = join(research, 'mapa-de-calor-dashboard.png');
+    if (existsSync(screenshot)) {
+      assert.equal(readFileSync(screenshot).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
     }
   });
 });
