@@ -141,8 +141,11 @@ export function NoticeReview({
         ) : (
           <ul className="list">
             {notice.associatedMeasurements.map((reading) => (
-              <li key={`${reading.observationId}:${reading.measurementKey}`}>
-                <strong>{reading.label}</strong>
+              <li key={`${reading.observationId}:${reading.measurementKey}:${reading.depthCm ?? ''}`}>
+                <strong>
+                  {reading.label}
+                  {reading.depthCm !== undefined ? ` · ${reading.depthCm} cm` : ''}
+                </strong>
                 {reading.unit ? ` (${reading.unit})` : ''}:{' '}
                 {reading.validity === 'valid' ? reading.value : '—'}{' '}
                 <span className={`badge badge-${reading.validity}`}>

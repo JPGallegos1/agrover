@@ -1,6 +1,6 @@
 import type { MissionObservation, MissionWsServerMessage } from '@agrover/contracts';
 import { evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test';
-import { exports } from 'cloudflare:workers';
+import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 
 import '../src/index';
@@ -32,6 +32,11 @@ describe('Simulación viva (comportamiento público T2)', () => {
     const history = await listObservations(created.runId);
     expect(history.observations.length).toBeGreaterThan(0);
     expect(history.confirmedSequence).toBe(history.observations.length);
+    expect(
+      created.scenario.parameters
+        .filter((parameter) => parameter.key === 'soil_moisture')
+        .map((parameter) => parameter.depthCm),
+    ).toEqual([10, 20]);
 
     const sequences = history.observations.map((item) => item.sequence);
     expect(sequences).toEqual([...sequences].sort((a, b) => a - b));
@@ -46,6 +51,11 @@ describe('Simulación viva (comportamiento público T2)', () => {
       expect(observation.payload.batteryPercent).toBeGreaterThan(0);
       expect(observation.payload.position.latitude).toBeTypeOf('number');
       expect(observation.payload.measurements.length).toBeGreaterThan(0);
+      const moisture = observation.payload.measurements.filter(
+        (reading) => reading.key === 'soil_moisture',
+      );
+      expect(moisture.map((reading) => reading.depthCm)).toEqual([10, 20]);
+      expect(moisture.every((reading) => reading.unit === '% vol')).toBe(true);
       for (const reading of observation.payload.measurements) {
         expect(['valid', 'missing', 'invalid']).toContain(reading.validity);
         if (reading.validity === 'valid') {
@@ -77,6 +87,41 @@ describe('Simulación viva (comportamiento público T2)', () => {
     expect(historyAgain.observations.map((item) => item.observationId)).toEqual(
       history.observations.map((item) => item.observationId),
     );
+  });
+
+  it('una ejecución histórica en curso sigue produciendo lecturas sin profundidad al reanudarse', async () => {
+    const created = await createRun();
+    // Fixture con el snapshot de escenario del formato anterior, antes de arrancar el coordinador.
+    const scenario = {
+      ...created.scenario,
+      parameters: [
+        { key: 'soil_moisture', label: 'Humedad del suelo', unit: '% vol' },
+        ...created.scenario.parameters.filter((parameter) => parameter.key !== 'soil_moisture'),
+      ],
+    };
+    await env.DB.prepare('UPDATE mission_runs SET scenario_json = ? WHERE id = ?')
+      .bind(JSON.stringify(scenario), created.runId)
+      .run();
+    await startRun(created.runId);
+    await drainAlarms(created.runId, 2);
+    const before = await listObservations(created.runId);
+    expect(before.observations.length).toBeGreaterThan(0);
+    expect((await getRun(created.runId)).status).toBe('running');
+
+    await evictDurableObject(stubFor(created.runId) as never);
+    expect((await startRun(created.runId)).scenario).toEqual(scenario);
+    await drainAlarms(created.runId);
+
+    const after = await listObservations(created.runId);
+    expect(after.observations.length).toBeGreaterThan(before.observations.length);
+    expect(after.observations.slice(0, before.observations.length)).toEqual(before.observations);
+    for (const observation of after.observations) {
+      const moisture = observation.payload.measurements.filter(
+        (reading) => reading.key === 'soil_moisture',
+      );
+      expect(moisture).toHaveLength(1);
+      expect(moisture[0]).not.toHaveProperty('depthCm');
+    }
   });
 
   it('tolera alarmas repetidas sin duplicar observaciones', async () => {

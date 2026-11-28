@@ -48,7 +48,7 @@ function assertAssociatedMatchSource(
 
   for (const reading of sameObservation) {
     const sourceReading = source.payload.measurements.find(
-      (item) => item.key === reading.measurementKey,
+      (item) => item.key === reading.measurementKey && item.depthCm === reading.depthCm,
     );
     expect(sourceReading).toBeTruthy();
     if (!sourceReading) {
@@ -87,7 +87,7 @@ function assertCrossPointAssociation(
   expect(crossPoint.position).not.toEqual(notice.position);
 
   const sourceReading = prior.payload.measurements.find(
-    (item) => item.key === crossPoint.measurementKey,
+    (item) => item.key === crossPoint.measurementKey && item.depthCm === crossPoint.depthCm,
   );
   expect(sourceReading).toBeTruthy();
   if (!sourceReading) {
@@ -212,6 +212,18 @@ describe('Hallazgos y contingencias (comportamiento público T3)', () => {
     const detail = await getNotice(created.runId, damage.noticeId);
     expect(detail.noticeId).toBe(damage.noticeId);
     expect(detail.evidence?.objectKey).toBe(damage.evidence?.objectKey);
+    expect(
+      detail.associatedMeasurements
+        .filter(
+          (reading) =>
+            reading.observationId === detail.observationId &&
+            reading.measurementKey === 'soil_moisture',
+        )
+        .map((reading) => ({ depthCm: reading.depthCm, validity: reading.validity })),
+    ).toEqual([
+      { depthCm: 10, validity: 'missing' },
+      { depthCm: 20, validity: 'missing' },
+    ]);
   });
 
   it('expone el efecto de la contingencia (sector pendiente) sin exigir observación continua', async () => {

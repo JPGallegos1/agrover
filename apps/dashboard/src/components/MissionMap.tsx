@@ -4,19 +4,45 @@ import { useEffect, useMemo, useState } from 'react';
 interface MissionMapProps {
   observations: MissionObservation[];
   zoneCenter: GeoPosition;
+  moistureDepths: number[];
+  depthCm: number | null;
+  onDepthChange: (depthCm: number | null) => void;
 }
 
 interface Point {
   x: number;
   y: number;
-  roverId: string;
+  observation: MissionObservation;
+}
+
+const moistureScale = [
+  { label: '0–<20', upperBound: 20, color: '#e8f4fb' },
+  { label: '20–<30', upperBound: 30, color: '#a1d2eb' },
+  { label: '30–<40', upperBound: 40, color: '#508fb6' },
+  { label: '40–100', upperBound: 101, color: '#184573' },
+];
+
+function validMoisture(observation: MissionObservation, depthCm: number): number | null {
+  const reading = observation.payload.measurements.find(
+    (item) => item.key === 'soil_moisture' && item.depthCm === depthCm && item.unit === '% vol',
+  );
+  if (reading?.validity !== 'valid' || reading.value == null) {
+    return null;
+  }
+  return reading.value >= 0 && reading.value <= 100 ? reading.value : null;
 }
 
 /**
  * Mapa SVG del recorrido confirmado.
  * La animación interpola entre las últimas dos muestras persistidas: no crea registros.
  */
-export function MissionMap({ observations, zoneCenter }: MissionMapProps) {
+export function MissionMap({
+  observations,
+  zoneCenter,
+  moistureDepths,
+  depthCm,
+  onDepthChange,
+}: MissionMapProps) {
   const byRover = useMemo(() => {
     const map = new Map<string, MissionObservation[]>();
     for (const observation of observations) {
@@ -65,7 +91,7 @@ export function MissionMap({ observations, zoneCenter }: MissionMapProps) {
     for (const [roverId, list] of byRover) {
       const points = list.map((observation) => {
         const projected = project(observation.payload.position);
-        return { ...projected, roverId };
+        return { ...projected, observation };
       });
       result.push({
         roverId,
@@ -115,42 +141,142 @@ export function MissionMap({ observations, zoneCenter }: MissionMapProps) {
   }, [paths]);
 
   const palette = ['#1f6b3a', '#0b4f8a'];
+  const moisturePoints = useMemo(() => {
+    if (depthCm === null) {
+      return [];
+    }
+    return paths.flatMap(({ points }) =>
+      points.map((point) => ({ ...point, value: validMoisture(point.observation, depthCm) })),
+    );
+  }, [depthCm, paths]);
+  const validCount = moisturePoints.filter((point) => point.value !== null).length;
+  const delayedCount = moisturePoints.filter((point) => point.observation.delayedDelivery).length;
 
   return (
-    <div className="map-shell" aria-label="Recorrido confirmado de la misión">
-      <svg viewBox="0 0 100 100" className="map-svg" role="img">
-        <title>Recorrido de T.A.T.U. (muestras persistidas)</title>
-        <rect x="0" y="0" width="100" height="100" className="map-bg" />
-        {paths.map((path, index) => {
-          const d = path.points.map((point, i) => `${i === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
-          const tip = animatedTips[path.roverId] ?? path.points[path.points.length - 1];
-          const color = palette[index % palette.length];
-          return (
-            <g key={path.roverId}>
-              <path d={d} fill="none" stroke={color} strokeWidth="1.2" strokeLinecap="round" />
-              {path.points.map((point, pointIndex) => (
-                <circle
-                  key={`${path.roverId}-${pointIndex}`}
-                  cx={point.x}
-                  cy={point.y}
-                  r="1.1"
-                  fill={color}
-                  opacity="0.55"
-                />
+    <div className="map-shell">
+      {moistureDepths.length > 0 ? (
+        <div className="button-row map-controls" role="group" aria-label="Capa del mapa">
+          <button
+            type="button"
+            className={`button${depthCm === null ? '' : ' button-secondary'}`}
+            aria-pressed={depthCm === null}
+            onClick={() => onDepthChange(null)}
+          >
+            Recorrido
+          </button>
+          {moistureDepths.map((depth) => (
+            <button
+              key={depth}
+              type="button"
+              className={`button${depthCm === depth ? '' : ' button-secondary'}`}
+              aria-pressed={depthCm === depth}
+              onClick={() => onDepthChange(depth)}
+            >
+              {depth} cm
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="map-caption meta">Esta ejecución no tiene capas de humedad por profundidad.</p>
+      )}
+      <div className="map-layout">
+        <svg
+          viewBox="0 0 100 100"
+          className={`map-svg${depthCm === null ? '' : ' map-svg-moisture'}`}
+          role="img"
+          aria-label={
+            depthCm === null
+              ? 'Recorrido confirmado de T.A.T.U.'
+              : `Humedad del suelo a ${depthCm} cm en el recorrido confirmado`
+          }
+        >
+          {paths.map((path, index) => {
+            const d = path.points
+              .map((point, i) => `${i === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
+              .join(' ');
+            const tip = animatedTips[path.roverId] ?? path.points[path.points.length - 1];
+            const color = depthCm === null ? palette[index % palette.length] : '#65766a';
+            return (
+              <g key={path.roverId}>
+                <path d={d} fill="none" stroke={color} strokeWidth="1.2" strokeLinecap="round" />
+                {depthCm === null &&
+                  path.points.map((point) => (
+                    <circle
+                      key={point.observation.observationId}
+                      cx={point.x}
+                      cy={point.y}
+                      r="1.1"
+                      fill={color}
+                      opacity="0.55"
+                    />
+                  ))}
+                {depthCm === null && tip && (
+                  <circle cx={tip.x} cy={tip.y} r="2.4" fill={color} className="map-tip">
+                    <title>{path.label}</title>
+                  </circle>
+                )}
+              </g>
+            );
+          })}
+          {moisturePoints.map(({ x, y, value, observation }) => {
+            const band =
+              value === null ? undefined : moistureScale.find(({ upperBound }) => value < upperBound);
+            const readingLabel = value === null ? 'Sin lectura válida' : `${value} % vol`;
+            const capture = new Date(observation.capturedAt).toLocaleString();
+            return (
+              <circle
+                key={observation.observationId}
+                cx={x}
+                cy={y}
+                r="2.1"
+                fill={band?.color ?? 'var(--map-unsampled)'}
+                stroke="#334c40"
+                strokeWidth="0.5"
+                strokeDasharray={band ? undefined : '1 0.75'}
+              >
+                <title>
+                  {`${observation.payload.roverLabel} · ${depthCm} cm · ${readingLabel} · captura ${capture}`}
+                  {observation.delayedDelivery
+                    ? ` · recepción tardía ${new Date(observation.receivedAt).toLocaleString()}`
+                    : ''}
+                </title>
+              </circle>
+            );
+          })}
+        </svg>
+        {depthCm !== null && (
+          <div className="map-legend">
+            <h3 className="subheading">Humedad del suelo · {depthCm} cm</h3>
+            <p className="meta">Escala fija (% vol)</p>
+            <ul role="list" aria-label="Escala de humedad (% vol)" className="map-scale">
+              {moistureScale.map(({ label, color }) => (
+                <li key={label}>
+                  <span className="map-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
+                  {label}
+                </li>
               ))}
-              {tip && (
-                <circle cx={tip.x} cy={tip.y} r="2.4" fill={color} className="map-tip">
-                  <title>{path.label}</title>
-                </circle>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <p className="map-caption meta">
-        Solo muestra posiciones confirmadas en D1. La animación interpola entre muestras; no genera
-        observaciones por fotograma.
-      </p>
+            </ul>
+            <ul role="list" className="map-coverage">
+              <li>Lecturas válidas: {validCount}</li>
+              <li>
+                <span className="map-swatch map-swatch-missing" aria-hidden="true" />
+                Sin lectura válida: {moisturePoints.length - validCount}
+              </li>
+              <li>Zonas sin observaciones: sin marcas</li>
+              <li>Línea gris: trayecto confirmado</li>
+              {delayedCount > 0 && <li>Observaciones con entrega tardía: {delayedCount}</li>}
+            </ul>
+          </div>
+        )}
+      </div>
+      {depthCm === null ? (
+        <p className="map-caption meta">El trayecto conecta posiciones confirmadas de cada rover.</p>
+      ) : (
+        <p className="map-caption meta">
+          Humedad simulada a profundidad nominal. Solo se colorean muestras confirmadas con lectura
+          válida; no se interpola entre puntos. La escala describe humedad, no riesgo de plaga.
+        </p>
+      )}
     </div>
   );
 }
