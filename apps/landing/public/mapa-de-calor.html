@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Cómo comparar dos puntos en el mapa de humedad del suelo por profundidad de Agrover."
+    />
+    <title>Mapa de humedad por profundidad · Agrover</title>
+    <link rel="icon" href="assets/logo/favicon.ico" sizes="any" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="band">
+      <article class="wrap">
+        <p><a href="/">Volver a Agrover</a></p>
+        <h1>Mapa de humedad del suelo por profundidad</h1>
+        <p><span class="badge badge-sim">Misión de demostración</span></p>
+        <p class="lede">
+          El mapa del dashboard reúne lecturas de humedad del suelo para dar contexto a la revisión
+          de un hallazgo.
+        </p>
+        <video
+          id="map-demo-video"
+          class="map-demo-video"
+          aria-label="Grabación del mapa de humedad en una misión de demostración"
+          data-src="assets/mapa-de-calor.mp4"
+          controls
+          playsinline
+          preload="metadata"
+          hidden
+        ></video>
+        <p id="map-demo-unavailable" hidden>
+          La grabación no está disponible. Podés leer el recorrido acá.
+        </p>
+        <section aria-labelledby="recorrido-title">
+          <h2 id="recorrido-title">Del hallazgo a la comparación</h2>
+          <ol class="prose">
+            <li>Abrí un hallazgo y elegí <strong>Ver en el mapa</strong> para ubicarlo.</li>
+            <li>Alterná entre 10 y 20 cm de profundidad nominal en el recorrido.</li>
+            <li>
+              Elegí un punto de referencia y otro de contraste para compararlos a la misma
+              profundidad.
+            </li>
+          </ol>
+          <p class="note">
+            Las lecturas corresponden a puntos muestreados. La humedad da contexto al
+            hallazgo y no confirma la causa del daño ni indica un tratamiento.
+          </p>
+        </section>
+      </article>
+    </main>
+    <script>
+      const video = document.querySelector('#map-demo-video');
+      const unavailable = document.querySelector('#map-demo-unavailable');
+
+      video.addEventListener('loadedmetadata', () => {
+        video.hidden = false;
+        unavailable.hidden = true;
+      });
+      video.addEventListener('error', () => {
+        video.hidden = true;
+        unavailable.hidden = false;
+      });
+      video.src = video.dataset.src;
+    </script>
+  </body>
+</html>

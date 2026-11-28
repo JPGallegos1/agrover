@@ -79,18 +79,9 @@
     .demo h2 { font-size: clamp(2.4rem, 5vw, 5rem); margin-bottom: clamp(1rem, 2.6vh, 1.8rem); }
     .navigation button { padding: .48rem .8rem; border: 1px solid var(--line); border-radius: 8px; background: transparent; }
     button:not(:disabled):hover { border-color: var(--sage); }
-    .feature-placeholder {
-      display: grid;
-      place-content: center;
-      gap: .35rem;
-      aspect-ratio: 16 / 9;
-      min-height: 10rem;
-      padding: 1rem;
-      border: 1px dashed var(--line);
-      border-radius: 14px;
-      background: var(--forest);
-      text-align: center;
-    }
+    .map-capture img { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 14px; }
+    .map-capture figcaption { margin-top: .5rem; }
+    .map-capture[hidden] + .field-note { grid-column: 1 / -1; }
     .field-note { display: grid; gap: .75rem; padding: .95rem 0 0; border-top: 1px solid var(--line); }
     .field-note .verdict { font-size: clamp(1.12rem, 1.85vw, 1.5rem); line-height: 1.26; }
     .fleet .copy { gap: 1rem; }
@@ -209,13 +200,13 @@
       <section class="slide demo" data-title="Mapa de humedad" aria-labelledby="demo-title">
         <h2 id="demo-title">Un hallazgo, <span class="accent">dos profundidades.</span></h2>
         <div class="split">
-          <!-- Reemplazar este bloque por la captura del mapa en el dashboard. -->
-          <div class="feature-placeholder">
-            <p class="label">Captura pendiente</p>
-            <p class="caption">Mapa de humedad por profundidad</p>
-          </div>
+          <figure class="map-capture" hidden>
+            <img data-src="mapa-de-calor-dashboard.png" alt="Mapa de humedad en el dashboard de Agrover con el hallazgo y dos puntos muestreados para comparar.">
+            <figcaption class="caption">Captura del dashboard de Agrover.</figcaption>
+          </figure>
           <div class="field-note">
-            <p class="verdict">El mapa permite comparar la humedad a distintas profundidades cerca de un hallazgo y en otro sector muestreado.</p>
+            <p class="label">Misión de demostración</p>
+            <p class="verdict">El mapa permite comparar la humedad de dos puntos a una misma profundidad y alternar entre 10 y 20 cm nominales.</p>
           </div>
         </div>
       </section>
@@ -336,6 +327,11 @@
     </footer>
   </div>
   <script>
+    const mapCapture = document.querySelector(".map-capture");
+    const mapImage = mapCapture.querySelector("img");
+    mapImage.addEventListener("load", () => { mapCapture.hidden = false; });
+    mapImage.src = mapImage.dataset.src;
+
     const slides = Array.from(document.querySelectorAll(".slide"));
     const previous = document.querySelector("#previous");
     const next = document.querySelector("#next");
