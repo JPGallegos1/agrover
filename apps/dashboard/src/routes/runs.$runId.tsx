@@ -7,7 +7,7 @@ import type {
 } from '@agrover/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { MissionMap } from '../components/MissionMap';
 import { NoticeReview } from '../components/NoticeReview';
@@ -115,6 +115,9 @@ function MissionRun({ runId }: { runId: string }) {
   const [liveLink, setLiveLink] = useState<MissionLinkState | null>(null);
   const [selectedNoticeId, setSelectedNoticeId] = useState<string | null>(null);
   const [depthCm, setDepthCm] = useState<number | null>(null);
+  const [preferredDepthCm, setPreferredDepthCm] = useState<number | null>(null);
+  const [mapFinding, setMapFinding] = useState<MissionNotice | null>(null);
+  const mapHeading = useRef<HTMLHeadingElement>(null);
   const [socketConnected, setSocketConnected] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -290,6 +293,13 @@ function MissionRun({ runId }: { runId: string }) {
       : [],
   );
 
+  function showFindingOnMap(notice: MissionNotice) {
+    setMapFinding(notice);
+    setDepthCm(preferredDepthCm ?? moistureDepths.find((depth) => depth === 10) ?? null);
+    mapHeading.current?.focus({ preventScroll: true });
+    mapHeading.current?.scrollIntoView?.({ block: 'start' });
+  }
+
   return (
     <>
       <p className="crumb">
@@ -368,13 +378,21 @@ function MissionRun({ runId }: { runId: string }) {
           </section>
 
           <section className="panel" aria-labelledby="map-heading">
-            <h2 id="map-heading">Recorrido</h2>
+            <h2 id="map-heading" ref={mapHeading} tabIndex={-1}>
+              Recorrido
+            </h2>
             <MissionMap
               observations={observations}
               zoneCenter={runQuery.data.scenario.zone}
               moistureDepths={moistureDepths}
               depthCm={depthCm}
-              onDepthChange={setDepthCm}
+              onDepthChange={(depth) => {
+                setDepthCm(depth);
+                if (depth !== null) {
+                  setPreferredDepthCm(depth);
+                }
+              }}
+              finding={mapFinding}
             />
           </section>
 
@@ -596,6 +614,11 @@ function MissionRun({ runId }: { runId: string }) {
                     notice={selectedNotice}
                     analysis={selectedAnalysis}
                     openaiConfigured={analysesQuery.data?.openaiConfigured}
+                    onLocateFinding={
+                      selectedNotice.kind === 'visible_damage_indication'
+                        ? () => showFindingOnMap(selectedNotice)
+                        : undefined
+                    }
                     onRetryAnalysis={() => retryAnalysis.mutate(selectedNotice.noticeId)}
                     retryPending={retryAnalysis.isPending}
                   />

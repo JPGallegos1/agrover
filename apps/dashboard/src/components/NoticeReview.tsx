@@ -41,12 +41,14 @@ export function NoticeReview({
   notice,
   analysis,
   openaiConfigured,
+  onLocateFinding,
   onRetryAnalysis,
   retryPending,
 }: {
   notice: MissionNotice;
   analysis?: EventAnalysis | null;
   openaiConfigured?: boolean;
+  onLocateFinding?: () => void;
   onRetryAnalysis?: () => void;
   retryPending?: boolean;
 }) {
@@ -105,6 +107,12 @@ export function NoticeReview({
           </dd>
         </div>
       </dl>
+
+      {onLocateFinding && (
+        <button type="button" className="button button-secondary" onClick={onLocateFinding}>
+          Ver en el mapa
+        </button>
+      )}
 
       {notice.evidence && (
         <section aria-labelledby={`notice-${notice.noticeId}-evidence`}>
