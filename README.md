@@ -92,6 +92,8 @@ Los informes de investigación reflejan su fecha y pueden incluir recomendacione
 
 El monorepo incluye T1–T8 de la [spec del MVP](https://github.com/JPGallegos1/agrover/issues/3): crear/recuperar ejecución, misión viva, hallazgos/contingencias, corte de comunicación con recuperación de pendientes, antecedentes regionales reales de NASA POWER, consultas reales de RoVertito con conversación persistida, análisis de eventos relevantes y canal WhatsApp simulado en el dashboard. El [backlog #2](https://github.com/JPGallegos1/agrover/issues/2) permanece fuera del MVP.
 
+**Alcance acordado para Aleph Rosario:** [mapa de humedad del suelo por profundidad](docs/adr/0011-humedad-por-profundidad-como-contexto-de-mision.md), integrado al recorrido para comparar puntos al revisar un hallazgo. La [spec #36](https://github.com/JPGallegos1/agrover/issues/36) contempla un video del flujo en la landing y una conversación ilustrativa de WhatsApp en el pitch, sin ampliar el alcance de RoVertito.
+
 ### Probar misión viva (T1–T8)
 
 1. Aplicar migraciones D1 locales (`0000` + `0001` de T1, luego `0002` del cursor T2):  
