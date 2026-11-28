@@ -36,6 +36,8 @@ export interface ScenarioParameter {
   key: string;
   label: string;
   unit?: string;
+  /** Profundidad nominal de muestreo; ausente en parámetros históricos sin profundidad. */
+  depthCm?: number;
   description?: string;
 }
 
@@ -75,6 +77,7 @@ export interface MeasurementReading {
   key: string;
   label: string;
   unit?: string;
+  depthCm?: number;
   /** Presente sólo cuando `validity === 'valid'`. */
   value: number | null;
   validity: MeasurementValidity;
@@ -360,6 +363,7 @@ export interface AssociatedMeasurement {
   measurementKey: string;
   label: string;
   unit?: string;
+  depthCm?: number;
   value: number | null;
   validity: MeasurementValidity;
   capturedAt: string;
